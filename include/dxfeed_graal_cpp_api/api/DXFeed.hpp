@@ -677,7 +677,7 @@ struct DXFCPP_EXPORT DXFeed : SharedEntity {
         }
 
         auto contexts = createLastEventsPromisesContexts(E::TYPE, symbols);
-        auto list = SymbolWrapper::SymbolListUtils::toGraalListUnique(symbols.begin(), symbols.end());
+        auto list = SymbolWrapper::SymbolListUtils::toGraalListInArenaUnique(symbols.begin(), symbols.end());
 
         return PromiseList<E>::create(getLastEventsPromisesImpl(E::TYPE, list.get()), contexts);
     }
