@@ -18,6 +18,8 @@ DXFCXX_DISABLE_MSC_WARNINGS_PUSH(4251)
 #include <memory>
 #include <optional>
 #include <ostream>
+#include <string_view>
+#include <type_traits>
 #include <utility>
 #include <variant>
 
@@ -139,7 +141,108 @@ struct DXFCPP_EXPORT SymbolWrapper final {
         static std::unique_ptr<void, decltype(&freeGraalList)>
         toGraalListUnique(std::initializer_list<SymbolWrapper> collection);
 
+        /**
+         * Frees a list made by toGraalListInArenaUnique(): the arena of the list and the symbols that are not in it.
+         *
+         * @param graalList The list or nullptr.
+         */
+        static void freeGraalListInArena(void *graalList) noexcept;
+
+        /**
+         * Converts the symbols to the native list of the dxFeed Graal SDK, as toGraalListUnique() does, but the list, its
+         * array and the string symbols (their structures and strings) take their memory from one arena: a few heap
+         * operations per list instead of two per symbol. A string symbol is copied into the arena straight from the
+         * element (`std::string`, `std::string_view`, a C string, StringSymbol or SymbolWrapper) without a copy into a
+         * SymbolWrapper first. The other symbols (candle, wildcard, indexed event and time series subscription symbols)
+         * are converted on the heap, as by toGraalListUnique(). The pointer frees the list with freeGraalListInArena().
+         *
+         * The iterators are walked once more after `std::distance`, as by toGraalListUnique(); an element is read
+         * before the iterator moves to the next one.
+         *
+         * @tparam SymbolIt The iterator of the symbols.
+         * @param begin The beginning of the symbols.
+         * @param end The end of the symbols.
+         * @return The list.
+         * @throws InvalidArgumentException if a symbol is not valid UTF-8 or the conversion of a symbol returns null;
+         * nothing is left allocated then.
+         */
+        template <typename SymbolIt>
+        static std::unique_ptr<void, decltype(&freeGraalListInArena)> toGraalListInArenaUnique(SymbolIt begin,
+                                                                                               SymbolIt end) {
+            struct Range {
+                SymbolIt it;
+                bool started;
+            };
+
+            Range range{begin, false};
+
+            // Called once per symbol by the library. The iterator moves on at the next call, so that the element read
+            // (for example, the string of an input iterator) is still there while the library copies it.
+            NextSymbolFunction next = [](void *state, SymbolWrapper &scratch) -> NextSymbol {
+                auto &r = *static_cast<Range *>(state);
+
+                if (r.started) {
+                    ++r.it;
+                } else {
+                    r.started = true;
+                }
+
+                using Reference = decltype(*r.it);
+                using Element = std::remove_cvref_t<Reference>;
+                constexpr bool isLvalue = std::is_lvalue_reference_v<Reference>;
+                // A string that does not own its characters may be used as it is even if it is not an lvalue.
+                constexpr bool isView = std::is_same_v<Element, std::string_view> ||
+                                        std::is_same_v<std::decay_t<Element>, const char *> ||
+                                        std::is_same_v<std::decay_t<Element>, char *>;
+
+                if constexpr (isLvalue && std::is_same_v<Element, SymbolWrapper>) {
+                    return {NextSymbol::Kind::WRAPPER, {}, &*r.it, nullptr};
+                } else if constexpr (isLvalue && std::is_same_v<Element, StringSymbol>) {
+                    const std::string_view string = (*r.it).getData();
+
+                    return {NextSymbol::Kind::STRING, string, nullptr, nullptr};
+                } else if constexpr ((isLvalue || isView) && std::is_convertible_v<Reference, std::string_view>) {
+                    // Copy-initialization: a C string (a char array too) up to its NUL, as StringSymbol takes it.
+                    const std::string_view string = *r.it;
+
+                    return {NextSymbol::Kind::STRING, string, nullptr, nullptr};
+                } else if constexpr (std::is_same_v<Element, SymbolWrapper> || std::is_same_v<Element, StringSymbol> ||
+                                     ConvertibleToStringSymbol<Element>) {
+                    // A temporary: kept in the scratch wrapper of the library until the symbol is copied.
+                    scratch = SymbolWrapper(*r.it);
+
+                    return {NextSymbol::Kind::WRAPPER, {}, &scratch, nullptr};
+                } else if constexpr (requires { (*r.it).toGraal(); }) {
+                    // A candle, wildcard, indexed event or time series subscription symbol: on the heap, as by
+                    // toGraalListUnique(), without a copy into a SymbolWrapper.
+                    return {NextSymbol::Kind::GRAAL, {}, nullptr, (*r.it).toGraal()};
+                } else {
+                    scratch = SymbolWrapper(*r.it);
+
+                    return {NextSymbol::Kind::WRAPPER, {}, &scratch, nullptr};
+                }
+            };
+
+            return {newGraalListInArena(calculateGraalListSize(std::distance(begin, end)), next, &range),
+                    freeGraalListInArena};
+        }
+
         static std::vector<SymbolWrapper> fromGraalList(void *graalList);
+
+        private:
+        // One symbol of a list for newGraalListInArena(): a string, a wrapped symbol, or a symbol converted already.
+        struct NextSymbol {
+            enum class Kind : std::uint8_t { STRING, WRAPPER, GRAAL };
+
+            Kind kind;
+            std::string_view string;
+            const SymbolWrapper *wrapper;
+            void *graal;
+        };
+
+        using NextSymbolFunction = NextSymbol (*)(void *state, SymbolWrapper &scratch);
+
+        static void *newGraalListInArena(std::ptrdiff_t size, NextSymbolFunction next, void *state);
     };
 
     private:

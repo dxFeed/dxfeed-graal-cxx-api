@@ -105,6 +105,7 @@ set(DXFC_TEST_SOURCES
         promise/PromisesTest.cpp
         promise/PromiseTimeoutTest.cpp
         schedule/ScheduleTest.cpp
+        symbols/SymbolListArenaTest.cpp
         symbols/SymbolWrapperTest.cpp
         system/SystemTest.cpp
         tools/DiagnoseToolTest.cpp
@@ -184,7 +185,7 @@ foreach (DXFC_TEST_SOURCE ${DXFC_TEST_SOURCES})
     endif ()
 
     # The tests build or read the structures of the C API of the dxFeed Graal SDK by hand, or call it.
-    if (DXFC_TEST_SOURCE MATCHES "^(event/(UnsupportedEvent|StringFields|EventMapperArena)|exceptions/JavaExceptionState)Test\\.cpp$")
+    if (DXFC_TEST_SOURCE MATCHES "^(event/(UnsupportedEvent|StringFields|EventMapperArena)|exceptions/JavaExceptionState|symbols/SymbolListArena)Test\\.cpp$")
         target_include_directories(${DXFC_TEST_BASENAME} SYSTEM PRIVATE
                 $<TARGET_PROPERTY:DxFeedGraalNativeSdk,INTERFACE_INCLUDE_DIRECTORIES>)
     endif ()

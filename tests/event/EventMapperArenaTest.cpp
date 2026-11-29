@@ -141,6 +141,53 @@ TEST_CASE("EventMapper: the list in an arena holds the same events as the list o
     CHECK(fromArena == stringsOf(events));
 }
 
+// The list in an arena frees on their own only the events of other classes: an event of a library class must take all
+// its memory from the arena, or it leaks.
+TEST_CASE("EventMapper: an event of every library class is converted in the arena") {
+    const std::vector<std::shared_ptr<EventType>> events{
+        std::make_shared<Trade>("SYMBOL"),
+        std::make_shared<TradeETH>("SYMBOL"),
+        std::make_shared<Quote>("SYMBOL"),
+        std::make_shared<Profile>("SYMBOL"),
+        std::make_shared<Summary>("SYMBOL"),
+        std::make_shared<TimeAndSale>("SYMBOL"),
+        std::make_shared<Order>("SYMBOL"),
+        std::make_shared<SpreadOrder>("SYMBOL"),
+        std::make_shared<AnalyticOrder>("SYMBOL"),
+        std::make_shared<OtcMarketsOrder>("SYMBOL"),
+        std::make_shared<MarketMaker>("SYMBOL"),
+        std::make_shared<OptionSale>("SYMBOL"),
+        std::make_shared<OrderImbalance>("SYMBOL"),
+        std::make_shared<Candle>(CandleSymbol::valueOf("SYMBOL{=d}")),
+        std::make_shared<Greeks>("SYMBOL"),
+        std::make_shared<Series>("SYMBOL"),
+        std::make_shared<TheoPrice>("SYMBOL"),
+        std::make_shared<Underlying>("SYMBOL"),
+        std::make_shared<Message>("SYMBOL"),
+        std::make_shared<TextMessage>("SYMBOL"),
+        std::make_shared<TextConfiguration>("SYMBOL"),
+        std::make_shared<NuamOrder>("SYMBOL"),
+        std::make_shared<NuamTrade>("SYMBOL"),
+        std::make_shared<NuamTimeAndSale>("SYMBOL"),
+    };
+
+    for (const auto &event : events) {
+        auto *arena = GraalArena::create(GraalArena::BLOCK_CAPACITY);
+
+        {
+            const GraalArena::Scope scope(arena);
+
+            CHECK_MESSAGE(arena->owns(event->toGraal()), event->toString());
+        }
+
+        GraalArena::destroy(arena);
+    }
+
+    const auto list = EventMapper::toGraalListInArenaUnique(events.begin(), events.end());
+
+    CHECK(stringsOf(EventMapper::fromGraalList(list.get())) == stringsOf(events));
+}
+
 TEST_CASE("EventMapper: the list in an arena takes events by value and by pointer") {
     std::vector<Trade> values{Trade{"A"}, Trade{"B"}};
     std::vector<Trade *> pointers{&values[0], &values[1]};

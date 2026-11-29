@@ -509,7 +509,7 @@ class DXFCPP_EXPORT DXFeedSubscription : public RequireMakeShared<DXFeedSubscrip
      * @param end The end of the symbol collection.
      */
     template <typename SymbolIt> void setSymbols(SymbolIt begin, SymbolIt end) const {
-        auto list = SymbolWrapper::SymbolListUtils::toGraalListUnique(begin, end);
+        auto list = SymbolWrapper::SymbolListUtils::toGraalListInArenaUnique(begin, end);
 
         setSymbolsImpl(list.get());
     }
@@ -579,7 +579,7 @@ class DXFCPP_EXPORT DXFeedSubscription : public RequireMakeShared<DXFeedSubscrip
      * @param end The end of the symbol collection.
      */
     template <typename SymbolIt> void addSymbols(SymbolIt begin, SymbolIt end) const {
-        auto list = SymbolWrapper::SymbolListUtils::toGraalListUnique(begin, end);
+        auto list = SymbolWrapper::SymbolListUtils::toGraalListInArenaUnique(begin, end);
 
         addSymbolsImpl(list.get());
     }
@@ -646,7 +646,7 @@ class DXFCPP_EXPORT DXFeedSubscription : public RequireMakeShared<DXFeedSubscrip
      * @param end The end of the symbol collection.
      */
     template <typename SymbolIt> void removeSymbols(SymbolIt begin, SymbolIt end) const {
-        auto list = SymbolWrapper::SymbolListUtils::toGraalListUnique(begin, end);
+        auto list = SymbolWrapper::SymbolListUtils::toGraalListInArenaUnique(begin, end);
 
         removeSymbolsImpl(list.get());
     }

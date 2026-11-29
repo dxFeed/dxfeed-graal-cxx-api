@@ -435,8 +435,11 @@ bool EventMapper::freeGraalListElements(void *graalList, std::ptrdiff_t count) {
 namespace {
 
 // The list of an arena with the arena before it, so that freeGraalListInArena() finds the arena by the list.
+// `outside` marks the events converted on the heap (a byte per event), or is nullptr when all are in the arena: the list
+// is freed without a look at each event (GraalArena::owns() walks the blocks, a large list takes hundreds).
 struct ArenaList {
     GraalArena *arena;
+    unsigned char *outside;
     dxfg_v4_event_type_list list;
 };
 
@@ -482,10 +485,14 @@ bool isLibraryEventClass(const EventType &event, const std::type_info *&lastFoun
 }
 
 // The events whose conversion did not take its memory from the arena are freed on their own.
-void freeEventsOutsideArena(const GraalArena *arena, dxfg_v4_event_type_t *const *elements,
+void freeEventsOutsideArena(const unsigned char *outside, dxfg_v4_event_type_t *const *elements,
                             std::size_t count) noexcept {
+    if (outside == nullptr) {
+        return;
+    }
+
     for (std::size_t i = 0; i < count; i++) {
-        if (elements[i] != nullptr && !arena->owns(elements[i])) {
+        if (outside[i] != 0 && elements[i] != nullptr) {
             try {
                 EventMapper::freeGraal(elements[i]);
             } catch (...) {
@@ -506,11 +513,12 @@ void *EventMapper::newGraalListInArena(std::ptrdiff_t size, NextEvent next, void
                                      FIRST_BLOCK_MIN_CAPACITY, GraalArena::BLOCK_CAPACITY);
     auto *arena = GraalArena::create(capacity);
     ElementType **elements = nullptr;
+    unsigned char *outside = nullptr;
     std::size_t converted = 0;
 
     try {
         auto *arenaList = new (arena->allocate(sizeof(ArenaList), alignof(ArenaList)))
-            ArenaList{arena, {static_cast<SizeType>(count), nullptr}};
+            ArenaList{arena, nullptr, {static_cast<SizeType>(count), nullptr}};
 
         // Zero size is needed, for example, to clear the list of symbols.
         if (count == 0) {
@@ -532,10 +540,11 @@ void *EventMapper::newGraalListInArena(std::ptrdiff_t size, NextEvent next, void
             }
 
             ElementType *element = nullptr;
+            const bool inArena = isLibraryEventClass(*event, lastLibraryClass);
 
             {
                 // Another class converts its event on the heap, even if a scope of another arena is open.
-                const GraalArena::Scope scope(isLibraryEventClass(*event, lastLibraryClass) ? arena : nullptr);
+                const GraalArena::Scope scope(inArena ? arena : nullptr);
 
                 element = static_cast<ElementType *>(event->toGraal());
             }
@@ -545,13 +554,32 @@ void *EventMapper::newGraalListInArena(std::ptrdiff_t size, NextEvent next, void
                                                " of the list: " + event->toString());
             }
 
+            if (!inArena) {
+                if (outside == nullptr) {
+                    // The marks of the events on the heap, made at the first of them. If this throws, the event is not
+                    // in the list yet: it is freed here.
+                    try {
+                        outside = static_cast<unsigned char *>(arena->allocate(count, 1));
+                    } catch (...) {
+                        freeGraal(element);
+
+                        throw;
+                    }
+
+                    std::fill_n(outside, count, static_cast<unsigned char>(0));
+                    arenaList->outside = outside;
+                }
+
+                outside[converted] = 1;
+            }
+
             elements[converted] = element;
         }
 
         return &arenaList->list;
     } catch (...) {
         if (elements != nullptr) {
-            freeEventsOutsideArena(arena, elements, converted);
+            freeEventsOutsideArena(outside, elements, converted);
         }
 
         GraalArena::destroy(arena);
@@ -569,7 +597,8 @@ void EventMapper::freeGraalListInArena(void *graalList) noexcept {
     auto *arena = arenaList->arena;
 
     if (arenaList->list.size > 0 && arenaList->list.elements != nullptr) {
-        freeEventsOutsideArena(arena, arenaList->list.elements, static_cast<std::size_t>(arenaList->list.size));
+        freeEventsOutsideArena(arenaList->outside, arenaList->list.elements,
+                               static_cast<std::size_t>(arenaList->list.size));
     }
 
     GraalArena::destroy(arena);

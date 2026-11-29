@@ -2,8 +2,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
 #include "../../include/dxfeed_graal_cpp_api/symbols/SymbolWrapper.hpp"
+#include "../../include/dxfeed_graal_cpp_api/exceptions/InvalidArgumentException.hpp"
 #include "../internal/utils/debug/Debug.hpp"
+#include "../internal/utils/GraalArena.hpp"
+#include "../internal/utils/StringUtils.hpp"
 #include "../internal/Common.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <new>
+#include <string>
+#include <string_view>
+#include <type_traits>
 
 #include <dxfg_v4_api.h>
 #include <fmt/format.h>
@@ -38,6 +48,172 @@ SymbolWrapper::SymbolListUtils::toGraalListUnique(std::initializer_list<SymbolWr
 
 std::vector<SymbolWrapper> SymbolWrapper::SymbolListUtils::fromGraalList(void *graalList) {
     return GraalListUtils<dxfg_v4_symbol_list, SymbolWrapper>::fromList(graalList);
+}
+
+namespace {
+
+// The list of an arena with the arena before it, so that freeGraalListInArena() finds the arena by the list.
+// `outside` marks the symbols converted on the heap (a byte per symbol), or is nullptr when all are in the arena: the
+// list is freed without a look at each symbol (GraalArena::owns() walks the blocks, a million symbols take hundreds).
+struct ArenaSymbolList {
+    GraalArena *arena;
+    unsigned char *outside;
+    dxfg_v4_symbol_list list;
+};
+
+static_assert(std::is_standard_layout_v<ArenaSymbolList>);
+
+// The first block holds the list, its array and this many bytes per symbol: a string symbol of up to 15 characters fits.
+constexpr std::size_t FIRST_BLOCK_BYTES_PER_SYMBOL = 32;
+constexpr std::size_t FIRST_BLOCK_MIN_CAPACITY = 1024;
+
+ArenaSymbolList *arenaSymbolListOf(void *graalList) noexcept {
+    return reinterpret_cast<ArenaSymbolList *>(static_cast<unsigned char *>(graalList) -
+                                               offsetof(ArenaSymbolList, list));
+}
+
+// The string symbol, its structure and its characters, in the arena. The string is checked before anything is allocated.
+dxfg_v4_symbol_t *newStringSymbolInArena(GraalArena *arena, std::string_view symbol) {
+    const GraalArena::Scope scope(arena);
+    auto *chars = createCString(symbol, "StringSymbol(symbol)");
+    auto *graalSymbol = new (arena->allocate(sizeof(dxfg_v4_string_symbol_t), alignof(dxfg_v4_string_symbol_t)))
+        dxfg_v4_string_symbol_t{{STRING}, chars};
+
+    return &graalSymbol->supper;
+}
+
+// The symbols whose conversion did not take its memory from the arena are freed on their own.
+void freeSymbolsOutsideArena(const unsigned char *outside, dxfg_v4_symbol_t *const *elements,
+                             std::size_t count) noexcept {
+    if (outside == nullptr) {
+        return;
+    }
+
+    for (std::size_t i = 0; i < count; i++) {
+        if (outside[i] != 0 && elements[i] != nullptr) {
+            try {
+                SymbolWrapper::freeGraal(elements[i]);
+            } catch (...) {
+                // Nothing else can be done with it.
+            }
+        }
+    }
+}
+
+} // namespace
+
+void *SymbolWrapper::SymbolListUtils::newGraalListInArena(std::ptrdiff_t size, NextSymbolFunction next, void *state) {
+    using SizeType = decltype(dxfg_v4_symbol_list::size);
+    using ElementType = dxfg_v4_symbol_t;
+
+    const auto count = static_cast<std::size_t>(std::max<std::ptrdiff_t>(size, 0));
+    const auto capacity =
+        std::clamp(sizeof(ArenaSymbolList) + count * (sizeof(ElementType *) + FIRST_BLOCK_BYTES_PER_SYMBOL),
+                   FIRST_BLOCK_MIN_CAPACITY, GraalArena::BLOCK_CAPACITY);
+    auto *arena = GraalArena::create(capacity);
+    ElementType **elements = nullptr;
+    unsigned char *outside = nullptr;
+    std::size_t converted = 0;
+
+    try {
+        auto *arenaList = new (arena->allocate(sizeof(ArenaSymbolList), alignof(ArenaSymbolList)))
+            ArenaSymbolList{arena, nullptr, {static_cast<SizeType>(count), nullptr}};
+
+        // Zero size is needed, for example, to clear the list of symbols.
+        if (count == 0) {
+            return &arenaList->list;
+        }
+
+        elements = static_cast<ElementType **>(arena->allocate(count * sizeof(ElementType *), alignof(ElementType *)));
+        std::fill_n(elements, count, nullptr);
+        arenaList->list.elements = elements;
+
+        // The elements and the symbols that are not strings are converted on the heap, even if a scope of another
+        // arena is open.
+        const GraalArena::Scope heap(nullptr);
+        SymbolWrapper scratch{};
+
+        for (; converted < count; converted++) {
+            const auto symbol = next(state, scratch);
+            ElementType *element = nullptr;
+            bool onHeap = false;
+
+            switch (symbol.kind) {
+            case NextSymbol::Kind::STRING:
+                element = newStringSymbolInArena(arena, symbol.string);
+
+                break;
+
+            case NextSymbol::Kind::WRAPPER:
+                if (const auto *stringSymbol = std::get_if<StringSymbol>(&symbol.wrapper->getData())) {
+                    element = newStringSymbolInArena(arena, stringSymbol->getData());
+                } else {
+                    element = static_cast<ElementType *>(symbol.wrapper->toGraal());
+                    onHeap = true;
+                }
+
+                break;
+
+            case NextSymbol::Kind::GRAAL:
+                element = static_cast<ElementType *>(symbol.graal);
+                onHeap = true;
+
+                break;
+            }
+
+            if (element == nullptr) {
+                throw InvalidArgumentException("Unable to convert the symbol " + std::to_string(converted) +
+                                               " of the list: the conversion returned null");
+            }
+
+            if (onHeap) {
+                if (outside == nullptr) {
+                    // The marks of the symbols on the heap, made at the first of them. If this throws, the symbol is
+                    // not in the list yet: it is freed here.
+                    try {
+                        outside = static_cast<unsigned char *>(arena->allocate(count, 1));
+                    } catch (...) {
+                        SymbolWrapper::freeGraal(element);
+
+                        throw;
+                    }
+
+                    std::fill_n(outside, count, static_cast<unsigned char>(0));
+                    arenaList->outside = outside;
+                }
+
+                outside[converted] = 1;
+            }
+
+            elements[converted] = element;
+        }
+
+        return &arenaList->list;
+    } catch (...) {
+        if (elements != nullptr) {
+            freeSymbolsOutsideArena(outside, elements, converted);
+        }
+
+        GraalArena::destroy(arena);
+
+        throw;
+    }
+}
+
+void SymbolWrapper::SymbolListUtils::freeGraalListInArena(void *graalList) noexcept {
+    if (graalList == nullptr) {
+        return;
+    }
+
+    const auto *arenaList = arenaSymbolListOf(graalList);
+    auto *arena = arenaList->arena;
+
+    if (arenaList->list.size > 0 && arenaList->list.elements != nullptr) {
+        freeSymbolsOutsideArena(arenaList->outside, arenaList->list.elements,
+                                static_cast<std::size_t>(arenaList->list.size));
+    }
+
+    GraalArena::destroy(arena);
 }
 
 SymbolWrapper::SymbolWrapper(const SymbolWrapper &) noexcept = default;
