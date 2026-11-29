@@ -5,6 +5,3 @@
   about 25 % faster.
     * Added `SymbolWrapper::SymbolListUtils::toGraalListInArenaUnique` and
       `SymbolWrapper::SymbolListUtils::freeGraalListInArena`.
-    * `DXPublisher::publishEvents` frees its list in an arena without a look at each event: a large list was freed in
-      time that grew with the number of events times the number of arena blocks. A batch of 100,000 events is published
-      about 20 % faster, a batch of a million about 4.5 times faster.
