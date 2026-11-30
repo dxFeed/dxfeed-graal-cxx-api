@@ -1126,8 +1126,11 @@ EXCLUDE_SYMLINKS       = NO
 # Note that the wildcards are matched against the file with absolute path, so to
 # exclude all test directories for example use the pattern */test/*
 
+# The C API is documented in its header: with the definitions of src/c_api, Doxygen does not resolve the references
+# to the dxfc_ functions.
 EXCLUDE_PATTERNS       = */src/internal/* \
-                         */src/isolated/*
+                         */src/isolated/* \
+                         */src/c_api/*
 
 # The EXCLUDE_SYMBOLS tag can be used to specify one or more symbol names
 # (namespaces, classes, functions, etc.) that should be excluded from the
