@@ -897,24 +897,24 @@ class DXFCPP_EXPORT NuamOrder final : public Order {
     NuamOrder &withTriggerSessionType(std::int32_t triggerSessionType) noexcept;
 
     /**
-     * Returns the type of this order: limit, market, best order, etc..
+     * Returns the type of this order: limit, market, best order, etc.
      *
-     * @return the type of this order: limit, market, best order, etc..
+     * @return the type of this order: limit, market, best order, etc.
      */
     const NuamOrderType &getOrderType() const & noexcept;
 
     /**
-     * Changes the type of this order: limit, market, best order, etc..
+     * Changes the type of this order: limit, market, best order, etc.
      *
-     * @param orderType the type of this order: limit, market, best order, etc..
+     * @param orderType the type of this order: limit, market, best order, etc.
      */
     void setOrderType(const NuamOrderType &orderType) noexcept;
 
     /**
-     * Changes the type of this order: limit, market, best order, etc..
+     * Changes the type of this order: limit, market, best order, etc.
      * Returns the current Nuam order.
      *
-     * @param orderType the type of this order: limit, market, best order, etc..
+     * @param orderType the type of this order: limit, market, best order, etc.
      * @return The current Nuam order.
      */
     NuamOrder &withOrderType(const NuamOrderType &orderType) noexcept;
