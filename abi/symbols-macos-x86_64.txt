@@ -1,6 +1,6 @@
 # Exported symbols of the shared library (macos), made by scripts/symbols.py compare --update.
 # Own symbols one per line; the std:: instantiations only as their number.
-std-total: 195
+std-total: 193
 VTT for dxfcpp::v9::AdditionalUnderlyings
 VTT for dxfcpp::v9::AuthOrderSource
 VTT for dxfcpp::v9::CFI

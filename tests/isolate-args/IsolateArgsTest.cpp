@@ -422,7 +422,9 @@ void envArgFile() {
     check(contains(message, "@file"), "the message does not name the reason: " + message);
 }
 
-// The system properties throw after the failed creation, the C functions return the error.
+// The system properties throw after the failed creation, the C functions return the error. With the shared dxfc the C
+// functions have an isolate of their own, which the Native SDK does not create after the failed one (the call does not
+// return): they are not called there.
 void systemProperty() {
     check(System::setIsolateArguments({"-Xmx64q"}), "the setter returned false before the creation");
 
@@ -444,11 +446,13 @@ void systemProperty() {
     check(getThrown, "System::getProperty() did not throw GraalException");
     check(setThrown, "System::setProperty() did not throw GraalException");
 
+#ifndef DXFC_TEST_SEPARATE_C_API_ISOLATE
     char buffer[16] = {'z', 0};
 
     check(dxfc_system_get_property("x", buffer, sizeof(buffer)) == DXFC_EC_ERROR,
           "dxfc_system_get_property() did not return the error");
     check(dxfc_system_set_property("x", "y") == DXFC_EC_ERROR, "dxfc_system_set_property() did not return the error");
+#endif
 }
 
 // The first call is of the C API: the error does not leave it as an exception. The next functions get the same error.

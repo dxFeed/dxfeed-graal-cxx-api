@@ -80,7 +80,10 @@ instances:
 - separate error handling: the error handler of the C API does not receive errors of the C++ API, and the reverse;
 - separate handles: a handle of one library means nothing to the other.
 
-The isolate arguments from the `DXFCPP_ISOLATE_ARGUMENTS` environment variable apply to both isolates.
+The isolate arguments from the `DXFCPP_ISOLATE_ARGUMENTS` environment variable apply to both isolates;
+`dxfcpp::System::setIsolateArguments` applies only to the isolate of the C++ API. When the creation of one isolate
+fails (for example, a wrong value of a heap option), do not use the other library: the Native SDK library does not
+return from the creation of an isolate after a failed one in the same process.
 
 The static `dxfc` has no core of its own: it links the static `dxfcxx`. An executable with both static libraries has
 one core and one instance, which the C API and the C++ API share: one isolate and the same system properties. The

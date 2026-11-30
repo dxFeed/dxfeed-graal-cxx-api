@@ -742,9 +742,12 @@ foreach (DXFC_ISOLATE_ARGS_VARIANT IN LISTS DXFC_ISOLATE_ARGS_VARIANTS)
     list(APPEND DXFC_TEST_TARGETS ${DXFC_ISOLATE_ARGS_TARGET})
     target_include_directories(${DXFC_ISOLATE_ARGS_TARGET} PRIVATE ${DXFC_TEST_INCLUDE_DIRS})
 
-    # The c-api scenario calls the C API: the library dxfc of the same kind.
+    # The c-api scenario calls the C API: the library dxfc of the same kind. The shared dxfc has its own core and isolate
+    # (C_API.md, "Two instances in one process"), so the scenarios that check the C API through the isolate of the C++
+    # API skip it there.
     if (DXFC_ISOLATE_ARGS_VARIANT STREQUAL "shared")
         target_link_libraries(${DXFC_ISOLATE_ARGS_TARGET} PRIVATE dxfcxx dxfc)
+        target_compile_definitions(${DXFC_ISOLATE_ARGS_TARGET} PRIVATE DXFC_TEST_SEPARATE_C_API_ISOLATE)
     else ()
         target_link_libraries(${DXFC_ISOLATE_ARGS_TARGET} PRIVATE dxfcxx::static dxfcxx::dxfc_static)
 
