@@ -7,8 +7,13 @@
 #   target_link_libraries(app PRIVATE dxfcxx::dxfcxx) # the shared library (not in the -static-mt packages)
 #   target_link_libraries(app PRIVATE dxfcxx::static) # the static library
 #
-# dxfcxx::graal is the library of the dxFeed Graal Native SDK, which both libraries load: the programs need its file
-# (and the file of the shared library) next to them or in the search path of the dynamic loader.
+# The C API (include/dxfeed_graal_c_api/api.h), a library of its own:
+#
+#   target_link_libraries(app PRIVATE dxfcxx::dxfc)        # the shared library, exports only the dxfc_* functions
+#   target_link_libraries(app PRIVATE dxfcxx::dxfc_static) # the static library, links dxfcxx::static
+#
+# dxfcxx::graal is the library of the dxFeed Graal Native SDK, which all the libraries load: the programs need its file
+# (and the file of the shared library they use) next to them or in the search path of the dynamic loader.
 
 @PACKAGE_INIT@
 

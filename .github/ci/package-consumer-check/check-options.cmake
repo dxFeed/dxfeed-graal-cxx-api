@@ -16,7 +16,7 @@ set(libraryOptions
         /bigobj /utf-8 /W4 /w44365 /sdl /guard:cf
         -Wall -Wextra -pedantic -Wshadow -Wsign-conversion -fPIC noexecstack
         _FORTIFY_SOURCE -fstack-protector -fstack-clash-protection -fcf-protection
-        DXFCXX_VERSION LIBDXFCPP_EXPORTS FMT_HEADER_ONLY DXFCXX_EXPORT_INTERNALS)
+        DXFCXX_VERSION LIBDXFCPP_EXPORTS LIBDXFC_EXPORTS FMT_HEADER_ONLY DXFCXX_EXPORT_INTERNALS)
 
 file(READ "${commandsFile}" commands)
 string(JSON count LENGTH "${commands}")
@@ -28,7 +28,7 @@ foreach (i RANGE ${last})
     string(JSON file GET "${commands}" ${i} file)
 
     # The project's own sources only: in the subdirectory modes the library's sources are there too.
-    if (NOT file MATCHES "(package-consumer-check/types|static-mt-check/main)\\.cpp$")
+    if (NOT file MATCHES "(package-consumer-check/(types\\.cpp|c_api\\.c)|static-mt-check/main\\.cpp)$")
         continue()
     endif ()
 

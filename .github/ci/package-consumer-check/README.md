@@ -14,6 +14,10 @@ For each library target it gets (`dxfcxx::static`, `dxfcxx::dxfcxx`) it builds a
 - `types_<kind>`: the types of the API across the library boundary (`dynamic_pointer_cast` of events, an exception of
   the API caught by its type).
 
+With each library of the C API (`dxfcxx::dxfc_static`, `dxfcxx::dxfc`) it builds and runs `c_api_<kind>`, a program
+in C (`c_api.c`): a system property and a `LOCAL_HUB` endpoint through the `dxfc_` functions. The shared library of the
+C API is expected in every package, the `-static-mt` ones too.
+
 The project compiles its own code with hidden visibility and sets no C++ standard: the library targets require C++20
 themselves. In the `package` mode it also checks that the package is found for its major version and not for the
 previous one. With the Ninja and Makefile generators it checks that the compile commands of its own sources have none

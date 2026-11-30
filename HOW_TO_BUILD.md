@@ -97,8 +97,8 @@ Add `-DDXFCXX_USE_DEBUG_DXFEED_GRAAL_NATIVE_SDK=ON` and build with `--config Deb
 
 With the static C runtime, `dxFeedGraalCxxApi.dll` is built but not installed: the DLL has its own C runtime, and the
 C++ API passes standard library objects (`std::string`, `std::shared_ptr`, etc.) between the DLL and the code that uses
-it. Link `dxFeedGraalCxxApi_static.lib` instead. Only the C API of the DLL (`include/dxfeed_graal_c_api/api.h`) can be
-used across this boundary; take the DLL and its import library from the build directory if you need it.
+it. Link `dxFeedGraalCxxApi_static.lib` instead. The library of the C API (`include/dxfeed_graal_c_api/api.h`),
+`dxFeedGraalCApi.dll`, passes no such objects, so it is built and installed with either C runtime.
 
 ## Run Tests
 

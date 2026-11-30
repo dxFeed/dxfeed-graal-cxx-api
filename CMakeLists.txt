@@ -990,9 +990,9 @@ target_link_libraries(${PROJECT_NAME}
 )
 
 # The users of the static library link the SDK library too (its CMake package has a target of it). The other
-# dependencies are header-only or options of this build ($<BUILD_INTERFACE:>: not in the CMake package).
-target_link_libraries(${PROJECT_NAME}_static
-        PRIVATE
+# dependencies are header-only or options of this build ($<BUILD_INTERFACE:>: not in the CMake package). The static
+# and the shared library of the C API link the same.
+set(DXFCXX_STATIC_PRIVATE_DEPENDENCIES
         DxFeedGraalNativeSdk
         $<BUILD_INTERFACE:dxfcxx_warnings>
         $<BUILD_INTERFACE:bits::bits>
@@ -1002,6 +1002,7 @@ target_link_libraries(${PROJECT_NAME}_static
         $<BUILD_INTERFACE:config::config>
         $<BUILD_INTERFACE:dxfcxx_mingw_debug_link_options_interface>
 )
+target_link_libraries(${PROJECT_NAME}_static PRIVATE ${DXFCXX_STATIC_PRIVATE_DEPENDENCIES})
 
 if (DXFCXX_FEATURE_STACKTRACE)
     LinkStacktrace(${PROJECT_NAME})
@@ -1066,8 +1067,91 @@ if (DXFCXX_BUILD_HEADER_CHECK)
     target_compile_definitions(dxfcxx_header_check PRIVATE FMT_HEADER_ONLY=1 _SILENCE_ALL_MS_EXT_DEPRECATION_WARNINGS=1)
 endif ()
 
+# The C API (include/dxfeed_graal_c_api/api.h, C_API.md): the library dxfc, shared and static, with its own version
+# (DXFC_API_VERSION_* of the header). Its C layer (src/c_api) is built on the static C++ library, whose core is compiled
+# without exports: the shared dxfc exports only the functions marked DXFC_EXPORT, the core linked into it stays hidden.
+# The static dxfc holds only the C layer and links the static C++ library.
+file(STRINGS include/dxfeed_graal_c_api/api.h DXFC_VERSION_LINES REGEX "^#define DXFC_API_VERSION_[A-Z]+ [0-9]+")
+
+foreach (part MAJOR MINOR PATCH)
+    if (NOT DXFC_VERSION_LINES MATCHES "#define DXFC_API_VERSION_${part} ([0-9]+)")
+        message(FATAL_ERROR "No DXFC_API_VERSION_${part} in include/dxfeed_graal_c_api/api.h")
+    endif ()
+
+    set(DXFC_VERSION_${part} ${CMAKE_MATCH_1})
+endforeach ()
+
+set(DXFC_VERSION "${DXFC_VERSION_MAJOR}.${DXFC_VERSION_MINOR}.${DXFC_VERSION_PATCH}")
+set(DXFC_SOURCES src/c_api/endpoint.cpp src/c_api/system.cpp)
+
+add_library(dxFeedGraalCApi SHARED ${DXFC_SOURCES})
+add_library(dxFeedGraalCApi_static STATIC ${DXFC_SOURCES})
+
+# The names of the targets, the same as in the CMake package: dxfcxx::dxfc (dxfc) and dxfcxx::dxfc_static.
+add_library(dxfc ALIAS dxFeedGraalCApi)
+add_library(dxfcxx::dxfc ALIAS dxFeedGraalCApi)
+add_library(dxfcxx::dxfc_static ALIAS dxFeedGraalCApi_static)
+
+# libdxFeedGraalCApi.so.0 (SONAME) -> .so.0.1.0, libdxFeedGraalCApi.0.dylib (install name) -> .0.1.0.dylib.
+set_target_properties(dxFeedGraalCApi PROPERTIES
+        EXPORT_NAME dxfc
+        VERSION ${DXFC_VERSION}
+        SOVERSION ${DXFC_VERSION_MAJOR}
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON)
+set_target_properties(dxFeedGraalCApi_static PROPERTIES EXPORT_NAME dxfc_static POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(dxFeedGraalCApi PRIVATE LIBDXFC_EXPORTS)
+
+if (WIN32)
+    set(DXFC_SHARED_LIBRARY_RUNTIME_FILE "$<TARGET_FILE:dxfc>")
+else ()
+    set(DXFC_SHARED_LIBRARY_RUNTIME_FILE "$<TARGET_SONAME_FILE:dxfc>")
+endif ()
+
+foreach (target dxFeedGraalCApi dxFeedGraalCApi_static)
+    target_include_directories(${target} PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+    target_include_directories(${target} SYSTEM PRIVATE third_party/range-v3-${RANGE_VERSION}/include)
+    # The C layer is compiled as the core it is built on: the same definitions and options.
+    target_compile_definitions(${target} PRIVATE $<TARGET_PROPERTY:${PROJECT_NAME}_static,COMPILE_DEFINITIONS>)
+    target_compile_options(${target} PRIVATE $<TARGET_PROPERTY:${PROJECT_NAME}_static,COMPILE_OPTIONS>)
+    # A static library passes its PRIVATE dependencies on to the link of its users only: the users of the static dxfc
+    # link the static C++ library and the SDK library, without its include directories and its C++ standard.
+    target_link_libraries(${target} PRIVATE ${PROJECT_NAME}_static ${DXFCXX_STATIC_PRIVATE_DEPENDENCIES})
+endforeach ()
+
+if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC"))
+    SetupStaticRuntimeMSVC(dxFeedGraalCApi_static ${DXFCXX_LINK_STATIC_RUNTIME} ${DXFCXX_NODEFAULTLIB})
+    # The DLL links the static C runtime itself, so no /NODEFAULTLIB. It passes no C++ objects to its users, so it is
+    # also shipped with the static C runtime.
+    SetupStaticRuntimeMSVC(dxFeedGraalCApi ${DXFCXX_LINK_STATIC_RUNTIME} OFF)
+endif ()
+
+# Only the dxfc_* functions are exported. The exported names are listed (a version script on ELF, a pattern on Mach-O):
+# hidden visibility alone keeps the std:: instantiations of the C layer exported, since libstdc++ marks its namespace
+# with default visibility. ELF also hides the symbols of the static libraries linked into it (the core, the standard
+# library parts of gcc-toolset, Boost.Stacktrace). Windows exports only DXFC_EXPORT (dllexport).
+set(DXFC_LINK_OPTIONS "")
+
+if (APPLE)
+    set(DXFC_LINK_OPTIONS "-Wl,-exported_symbol,_dxfc_*")
+elseif (NOT WIN32)
+    set(DXFC_VERSION_SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/dxfc.map")
+    file(CONFIGURE OUTPUT "${DXFC_VERSION_SCRIPT}" CONTENT "{\n  global: dxfc_*;\n  local: *;\n};\n")
+    set(DXFC_LINK_OPTIONS ${DXFCXX_GCC_LIKE_LINK_OPTIONS} "-Wl,--exclude-libs,ALL"
+            "-Wl,--version-script=${DXFC_VERSION_SCRIPT}")
+    set_property(TARGET dxFeedGraalCApi APPEND PROPERTY LINK_DEPENDS "${DXFC_VERSION_SCRIPT}")
+endif ()
+
+target_link_options(dxFeedGraalCApi PRIVATE
+        $<$<AND:$<BOOL:${MSVC}>,$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>>:/PDBALTPATH:$<TARGET_PDB_FILE_NAME:dxFeedGraalCApi>>
+        ${DXFC_LINK_OPTIONS}
+)
+
+dxfcxx_harden(dxFeedGraalCApi dxFeedGraalCApi_static)
+
 dxfcxx_copy_runtime(dxfcxx_graal_runtime FILES $<TARGET_FILE:DxFeedGraalNativeSdk>
-        TARGETS ${PROJECT_NAME} ${PROJECT_NAME}_static)
+        TARGETS ${PROJECT_NAME} ${PROJECT_NAME}_static dxFeedGraalCApi dxFeedGraalCApi_static)
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
         DXFCXX_VERSION="${DXFCXX_VERSION}"
@@ -1187,8 +1271,11 @@ if (DXFCXX_INSTALL)
                 LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
                 ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 
-        # The CMake package (find_package(dxFeedGraalCxxApi)): the targets dxfcxx::dxfcxx and dxfcxx::static.
-        install(TARGETS ${PROJECT_NAME}_static EXPORT ${PROJECT_NAME}Targets ${DXFCXX_INSTALL_DESTINATIONS})
+        # The CMake package (find_package(dxFeedGraalCxxApi)): the targets dxfcxx::dxfcxx and dxfcxx::static, and of
+        # the C API dxfcxx::dxfc and dxfcxx::dxfc_static. The DLL of the C API passes no C++ objects to its users, so it
+        # is installed with either C runtime.
+        install(TARGETS ${PROJECT_NAME}_static dxFeedGraalCApi dxFeedGraalCApi_static EXPORT ${PROJECT_NAME}Targets
+                ${DXFCXX_INSTALL_DESTINATIONS})
 
         # With the static runtime on Windows the DLL has its own C runtime and heap, and the C++ API passes the objects
         # of the standard library across the DLL boundary, so the DLL is built but not installed: only its C API could

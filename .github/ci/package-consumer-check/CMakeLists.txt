@@ -8,8 +8,9 @@
 #   fetchcontent - the sources by FetchContent (SOURCE_DIR DXFCXX_SOURCE_DIR, no network).
 # It builds two programs with each library target it gets (dxfcxx::static, dxfcxx::dxfcxx): the publication and receipt
 # of a quote through a LOCAL_HUB endpoint (../static-mt-check/main.cpp) and the types of the API across the library
-# boundary (types.cpp), and registers them as tests. The project's own code is compiled with hidden visibility and with
-# the default options only: the library must not need options from its users.
+# boundary (types.cpp), and registers them as tests. With each library of the C API (dxfcxx::dxfc_static,
+# dxfcxx::dxfc) it builds a C program (c_api.c). The project's own code is compiled with hidden visibility and with the
+# default options only: the library must not need options from its users.
 # Usage:
 #   cmake -S .github/ci/package-consumer-check -B <dir> -DDXFCXX_CONSUMER_MODE=package -DCMAKE_PREFIX_PATH=<prefix>
 #     (a -static-mt package: add -DDXFCXX_CONSUMER_EXPECT_SHARED=OFF
@@ -20,7 +21,7 @@
 
 cmake_minimum_required(VERSION 3.21)
 
-project(dxfcxx_package_consumer_check LANGUAGES CXX)
+project(dxfcxx_package_consumer_check LANGUAGES C CXX)
 
 set(DXFCXX_CONSUMER_MODE "package" CACHE STRING "How the API is used: package, subdirectory or fetchcontent")
 set(DXFCXX_SOURCE_DIR "" CACHE PATH "The sources of the API (the subdirectory and fetchcontent modes)")
@@ -79,7 +80,9 @@ else ()
     message(FATAL_ERROR "DXFCXX_CONSUMER_MODE: package, subdirectory or fetchcontent, not '${DXFCXX_CONSUMER_MODE}'")
 endif ()
 
-foreach (target dxfcxx::static dxfcxx::graal)
+# The shared library of the C API is in every package, the -static-mt ones too: it passes no C++ objects across its
+# boundary.
+foreach (target dxfcxx::static dxfcxx::graal dxfcxx::dxfc dxfcxx::dxfc_static)
     if (NOT TARGET ${target})
         message(FATAL_ERROR "No target ${target}")
     endif ()
@@ -99,6 +102,23 @@ endif ()
 
 enable_testing()
 
+# A program linked with a library of the API, run as a test.
+function(add_check_program program source library)
+    add_executable(${program} ${source})
+    target_link_libraries(${program} PRIVATE ${library})
+    add_test(NAME ${program} COMMAND ${program})
+    set_tests_properties(${program} PROPERTIES TIMEOUT 120)
+
+    # Windows has no RUNPATH: the DLLs the program loads (the SDK library, the shared library of the API) go next to
+    # it. Linux and macOS find the libraries by RUNPATH.
+    if (WIN32)
+        add_custom_command(TARGET ${program} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:${program}>
+                "$<TARGET_FILE_DIR:${program}>"
+                COMMAND_EXPAND_LISTS VERBATIM)
+    endif ()
+endfunction()
+
 foreach (kind IN LISTS DXFCXX_CHECK_KINDS)
     if (kind STREQUAL "static")
         set(library dxfcxx::static)
@@ -106,24 +126,12 @@ foreach (kind IN LISTS DXFCXX_CHECK_KINDS)
         set(library dxfcxx::dxfcxx)
     endif ()
 
-    add_executable(local_hub_${kind} "${CMAKE_CURRENT_SOURCE_DIR}/../static-mt-check/main.cpp")
-    add_executable(types_${kind} types.cpp)
-
-    foreach (program local_hub_${kind} types_${kind})
-        target_link_libraries(${program} PRIVATE ${library})
-        add_test(NAME ${program} COMMAND ${program})
-        set_tests_properties(${program} PROPERTIES TIMEOUT 120)
-
-        # Windows has no RUNPATH: the DLLs the program loads (the SDK library, the shared library of the API) go next
-        # to it. Linux and macOS find the libraries by RUNPATH.
-        if (WIN32)
-            add_custom_command(TARGET ${program} POST_BUILD
-                    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:${program}>
-                    "$<TARGET_FILE_DIR:${program}>"
-                    COMMAND_EXPAND_LISTS VERBATIM)
-        endif ()
-    endforeach ()
+    add_check_program(local_hub_${kind} "${CMAKE_CURRENT_SOURCE_DIR}/../static-mt-check/main.cpp" ${library})
+    add_check_program(types_${kind} types.cpp ${library})
 endforeach ()
+
+add_check_program(c_api_static c_api.c dxfcxx::dxfc_static)
+add_check_program(c_api_shared c_api.c dxfcxx::dxfc)
 
 # The build options of the library do not reach this project (the generators that write compile_commands.json).
 if (CMAKE_GENERATOR MATCHES "Ninja|Makefiles")

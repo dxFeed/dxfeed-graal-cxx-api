@@ -3,7 +3,6 @@
 
 #include "../../../include/dxfeed_graal_cpp_api/event/market/Direction.hpp"
 
-#include "../../../include/dxfeed_graal_c_api/api.h"
 #include <array>
 #include <functional>
 #include <span>

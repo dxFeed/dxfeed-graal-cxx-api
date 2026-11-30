@@ -210,6 +210,16 @@ foreach (DXFC_TEST_SOURCE ${DXFC_TEST_SOURCES})
         target_link_libraries(${DXFC_TEST_BASENAME} PRIVATE nanobench)
     endif ()
 
+    # The tests that call the C API link the library dxfc too: the shared one has a core of its own (a second Graal
+    # isolate in the process), the static one links the static C++ library.
+    if (DXFC_TEST_SOURCE MATCHES "^(api/DXEndpoint|system/System)Test\\.cpp$")
+        if (DXFCXX_DYNAMICALLY_LINK_UNIT_TESTS)
+            target_link_libraries(${DXFC_TEST_BASENAME} PRIVATE dxfc)
+        else ()
+            target_link_libraries(${DXFC_TEST_BASENAME} PRIVATE dxfcxx::dxfc_static)
+        endif ()
+    endif ()
+
     if (DXFCXX_DYNAMICALLY_LINK_UNIT_TESTS)
         target_link_libraries(${DXFC_TEST_BASENAME} PRIVATE dxfcxx)
     else ()
@@ -646,6 +656,37 @@ foreach (DXFC_EXIT_VARIANT IN LISTS DXFC_EXIT_VARIANTS)
                     "UBSAN_OPTIONS=print_stacktrace=1;TSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/sanitizers/tsan.supp;${DXFC_EXIT_LSAN_OPTIONS}")
         endif ()
     endforeach ()
+
+    # The shared C API library at exit, with the C++ library of the variant: c-api-endpoint uses only the C API,
+    # two-libraries both, each with its own Graal isolate (C_API.md, "Two instances in one process").
+    set(DXFC_C_API_EXIT_TARGET dxFeedGraalCxxApi_CApiExit_${DXFC_EXIT_VARIANT})
+    add_executable(${DXFC_C_API_EXIT_TARGET} exit/CApiExitTest.cpp)
+    list(APPEND DXFC_TEST_TARGETS ${DXFC_C_API_EXIT_TARGET})
+
+    if (DXFC_EXIT_VARIANT STREQUAL "shared")
+        target_link_libraries(${DXFC_C_API_EXIT_TARGET} PRIVATE dxfcxx dxfc)
+    else ()
+        target_link_libraries(${DXFC_C_API_EXIT_TARGET} PRIVATE dxfcxx::static dxfc)
+
+        if (MSVC AND DXFCXX_LINK_STATIC_RUNTIME)
+            set_target_properties(${DXFC_C_API_EXIT_TARGET} PROPERTIES
+                    MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+        endif ()
+    endif ()
+
+    target_link_libraries(${DXFC_C_API_EXIT_TARGET} PRIVATE dxfcxx_mingw_debug_link_options_interface dxfcxx_warnings)
+    set_target_properties(${DXFC_C_API_EXIT_TARGET} PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
+
+    foreach (DXFC_EXIT_SCENARIO c-api-endpoint two-libraries)
+        set(DXFC_EXIT_TEST ${DXFC_C_API_EXIT_TARGET}_${DXFC_EXIT_SCENARIO})
+        add_test(NAME ${DXFC_EXIT_TEST} COMMAND ${DXFC_C_API_EXIT_TARGET} ${DXFC_EXIT_SCENARIO})
+        set_tests_properties(${DXFC_EXIT_TEST} PROPERTIES TIMEOUT 60)
+
+        if (DXFCXX_SANITIZERS_ENABLED)
+            set_tests_properties(${DXFC_EXIT_TEST} PROPERTIES ENVIRONMENT
+                    "UBSAN_OPTIONS=print_stacktrace=1;TSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/sanitizers/tsan.supp;${DXFC_LSAN_ISOLATE_ALIVE_OPTIONS}")
+        endif ()
+    endforeach ()
 endforeach ()
 
 # A test of a scenario: the environment of ctest has no DXFCPP_ISOLATE_ARGUMENTS, then the optional third argument
@@ -701,10 +742,11 @@ foreach (DXFC_ISOLATE_ARGS_VARIANT IN LISTS DXFC_ISOLATE_ARGS_VARIANTS)
     list(APPEND DXFC_TEST_TARGETS ${DXFC_ISOLATE_ARGS_TARGET})
     target_include_directories(${DXFC_ISOLATE_ARGS_TARGET} PRIVATE ${DXFC_TEST_INCLUDE_DIRS})
 
+    # The c-api scenario calls the C API: the library dxfc of the same kind.
     if (DXFC_ISOLATE_ARGS_VARIANT STREQUAL "shared")
-        target_link_libraries(${DXFC_ISOLATE_ARGS_TARGET} PRIVATE dxfcxx)
+        target_link_libraries(${DXFC_ISOLATE_ARGS_TARGET} PRIVATE dxfcxx dxfc)
     else ()
-        target_link_libraries(${DXFC_ISOLATE_ARGS_TARGET} PRIVATE dxfcxx::static)
+        target_link_libraries(${DXFC_ISOLATE_ARGS_TARGET} PRIVATE dxfcxx::static dxfcxx::dxfc_static)
 
         if (MSVC AND DXFCXX_LINK_STATIC_RUNTIME)
             set_target_properties(${DXFC_ISOLATE_ARGS_TARGET} PROPERTIES
@@ -758,8 +800,8 @@ endif ()
 add_subdirectory(compile-fail)
 
 # The libraries that the tests and the canary load, copied next to them once (see dxfcxx_copy_runtime).
-set(DXFC_TEST_RUNTIME_FILES $<TARGET_FILE:dxfcxx::graal>)
-set(DXFC_TEST_RUNTIME_DEPENDS "")
+set(DXFC_TEST_RUNTIME_FILES $<TARGET_FILE:dxfcxx::graal> ${DXFC_SHARED_LIBRARY_RUNTIME_FILE})
+set(DXFC_TEST_RUNTIME_DEPENDS dxfc)
 
 if (DXFCXX_DYNAMICALLY_LINK_UNIT_TESTS OR "shared" IN_LIST DXFC_STATIC_INIT_VARIANTS)
     list(APPEND DXFC_TEST_RUNTIME_FILES ${DXFCXX_SHARED_LIBRARY_RUNTIME_FILE})

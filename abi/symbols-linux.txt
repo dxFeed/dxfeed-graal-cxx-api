@@ -20,37 +20,6 @@ VTT for dxfcpp::v9::PriceIncrements
 VTT for dxfcpp::v9::PriceLevelService
 VTT for dxfcpp::v9::SubscriptionController
 VTT for dxfcpp::v9::TxModelListenerCommon
-dxfc_dxendpoint_add_state_change_listener
-dxfc_dxendpoint_await_not_connected
-dxfc_dxendpoint_await_processed
-dxfc_dxendpoint_builder_build
-dxfc_dxendpoint_builder_free
-dxfc_dxendpoint_builder_supports_property
-dxfc_dxendpoint_builder_with_name
-dxfc_dxendpoint_builder_with_properties
-dxfc_dxendpoint_builder_with_property
-dxfc_dxendpoint_builder_with_role
-dxfc_dxendpoint_close
-dxfc_dxendpoint_close_and_await_termination
-dxfc_dxendpoint_connect
-dxfc_dxendpoint_create
-dxfc_dxendpoint_create2
-dxfc_dxendpoint_disconnect
-dxfc_dxendpoint_disconnect_and_clear
-dxfc_dxendpoint_free
-dxfc_dxendpoint_get_feed
-dxfc_dxendpoint_get_instance
-dxfc_dxendpoint_get_instance2
-dxfc_dxendpoint_get_publisher
-dxfc_dxendpoint_get_role
-dxfc_dxendpoint_get_state
-dxfc_dxendpoint_new_builder
-dxfc_dxendpoint_password
-dxfc_dxendpoint_reconnect
-dxfc_dxendpoint_remove_state_change_listener
-dxfc_dxendpoint_user
-dxfc_system_get_property
-dxfc_system_set_property
 dxfcpp::v9::AdditionalUnderlyings::AdditionalUnderlyings(dxfcpp::v9::RequireMakeShared<dxfcpp::v9::AdditionalUnderlyings>::LockExternalConstructionTag, dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::AdditionalUnderlyings> (*)())
 dxfcpp::v9::AdditionalUnderlyings::AdditionalUnderlyings(dxfcpp::v9::RequireMakeShared<dxfcpp::v9::AdditionalUnderlyings>::LockExternalConstructionTag, dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::AdditionalUnderlyings>&&)
 dxfcpp::v9::AdditionalUnderlyings::EMPTY()

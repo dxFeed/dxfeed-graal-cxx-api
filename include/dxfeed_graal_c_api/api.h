@@ -16,25 +16,28 @@ extern "C" {
 
 #define DXFC_OUT
 
-#ifndef DXFCPP_EXPORT
-#    if defined(DXFCPP_USE_DLLS) && defined(_MSC_VER)
-#        if defined(LIBDXFCPP_EXPORTS)
-#            define DXFCPP_EXPORT __declspec(dllexport)
-#            define DXFCPP_EXPORT_TEMPLATE_DECLARE
-#            define DXFCPP_EXPORT_TEMPLATE_DEFINE __declspec(dllexport)
-#        else
-#            define DXFCPP_EXPORT __declspec(dllimport)
-#            define DXFCPP_EXPORT_TEMPLATE_DECLARE
-#            define DXFCPP_EXPORT_TEMPLATE_DEFINE __declspec(dllimport)
-#        endif // defined(LIBDXFCPP_EXPORTS)
-#    elif defined(DXFCPP_USE_DLLS) && (defined(LIBDXFCPP_EXPORTS) || !defined(_WIN32))
-#        define DXFCPP_EXPORT __attribute__((visibility("default")))
-#        define DXFCPP_EXPORT_TEMPLATE_DECLARE __attribute__((visibility("default")))
-#        define DXFCPP_EXPORT_TEMPLATE_DEFINE
+/**
+ * @brief The major version of the C API: the version of the library `dxfc`, independent of the C++ API.
+ *
+ * While the C API is preliminary, the major version is 0 and a minor version may change it.
+ */
+#define DXFC_API_VERSION_MAJOR 0
+/// The minor version of the C API.
+#define DXFC_API_VERSION_MINOR 1
+/// The patch version of the C API.
+#define DXFC_API_VERSION_PATCH 0
+/// The version of the C API as one number: major * 1000000 + minor * 1000 + patch.
+#define DXFC_API_VERSION (DXFC_API_VERSION_MAJOR * 1000000 + DXFC_API_VERSION_MINOR * 1000 + DXFC_API_VERSION_PATCH)
+
+// The shared library dxfc exports the functions of this header and nothing else (LIBDXFC_EXPORTS is defined only while
+// it is built). The users of the shared and of the static library need no definition.
+#ifndef DXFC_EXPORT
+#    if defined(LIBDXFC_EXPORTS) && defined(_WIN32)
+#        define DXFC_EXPORT __declspec(dllexport)
+#    elif defined(LIBDXFC_EXPORTS)
+#        define DXFC_EXPORT __attribute__((visibility("default")))
 #    else
-#        define DXFCPP_EXPORT
-#        define DXFCPP_EXPORT_TEMPLATE_DECLARE
-#        define DXFCPP_EXPORT_TEMPLATE_DEFINE
+#        define DXFC_EXPORT
 #    endif
 #endif
 
@@ -79,7 +82,7 @@ typedef enum dxfc_error_code_t {
  * @param value The value of the system property (UTF-8 string).
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_system_set_property(const char *key, const char *value);
+DXFC_EXPORT dxfc_error_code_t dxfc_system_set_property(const char *key, const char *value);
 
 /**
  * Gets the system property indicated by the specified key.
@@ -93,7 +96,7 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_system_set_property(const char *key, const 
  * @param buffer_size The buffer's size.
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_system_get_property(const char *key, DXFC_OUT char *buffer, size_t buffer_size);
+DXFC_EXPORT dxfc_error_code_t dxfc_system_get_property(const char *key, DXFC_OUT char *buffer, size_t buffer_size);
 
 /**
  * Represents the role of an endpoint that was specified during its @ref dxfc_dxendpoint_create() "creation".
@@ -142,8 +145,8 @@ typedef enum dxfc_dxendpoint_role_t {
      * `STREAM_PUBLISHER` endpoint is similar to ::DXFC_DXENDPOINT_ROLE_PUBLISHER and also connects to the remote
      * publisher hub, but is designed for bulk publishing of data. dxfc_dxendpoint_get_publisher() function returns a
      * publisher object that publishes events to all connected feeds. Published events are not conflated, are not
-     * skipped, and are processed as fast as possible. Note that in this role, the dxfc_dxfeed_get_last_event () function does not work,
-     *  and time-series subscription is not supported.
+     * skipped, and are processed as fast as possible. Note that in this role, the dxfc_dxfeed_get_last_event ()
+     * function does not work, and time-series subscription is not supported.
      */
     DXFC_DXENDPOINT_ROLE_STREAM_PUBLISHER = 4,
 
@@ -235,7 +238,7 @@ typedef void *dxfc_dxpublisher_t;
  * @param[out] builder The created endpoint's builder.
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_new_builder(DXFC_OUT dxfc_dxendpoint_builder_t *builder);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_new_builder(DXFC_OUT dxfc_dxendpoint_builder_t *builder);
 
 /**
  * Sets role for the created dxFeed endpoint.
@@ -245,8 +248,8 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_new_builder(DXFC_OUT dxfc_dxendp
  * @param role The endpoint's role
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_role(dxfc_dxendpoint_builder_t builder,
-                                                                  dxfc_dxendpoint_role_t role);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_role(dxfc_dxendpoint_builder_t builder,
+                                                                dxfc_dxendpoint_role_t role);
 
 /**
  * Changes the name used to distinguish multiple endpoints
@@ -256,7 +259,8 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_role(dxfc_dxendpoin
  * @param name The endpoint's name
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_name(dxfc_dxendpoint_builder_t builderHandle, const char *name);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_name(dxfc_dxendpoint_builder_t builderHandle,
+                                                                const char *name);
 
 /**
  * Sets the specified property. Unsupported properties are ignored.
@@ -266,8 +270,8 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_name(dxfc_dxendpoin
  * @param value The endpoint's property value
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_property(dxfc_dxendpoint_builder_t builder,
-                                                                      const char *key, const char *value);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_property(dxfc_dxendpoint_builder_t builder, const char *key,
+                                                                    const char *value);
 
 /**
  * Sets all supported properties from the provided properties object.
@@ -277,9 +281,9 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_property(dxfc_dxend
  * @param size The size of the endpoint's properties
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_properties(dxfc_dxendpoint_builder_t builder,
-                                                                        const dxfc_dxendpoint_property_t **properties,
-                                                                        size_t size);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_properties(dxfc_dxendpoint_builder_t builder,
+                                                                      const dxfc_dxendpoint_property_t **properties,
+                                                                      size_t size);
 
 /**
  * Checks if a property is supported
@@ -289,8 +293,8 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_properties(dxfc_dxe
  * @param[out] supports `1` if the corresponding property key is supported.
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_supports_property(dxfc_dxendpoint_builder_t builder,
-                                                                          const char *key, DXFC_OUT int *supports);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_supports_property(dxfc_dxendpoint_builder_t builder,
+                                                                        const char *key, DXFC_OUT int *supports);
 
 /**
  * Builds the new dxFeed endpoint instance.
@@ -300,8 +304,8 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_supports_property(dxfc_d
  * @param[out] endpoint The created endpoint
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_build(dxfc_dxendpoint_builder_t builder, void *user_data,
-                                                              DXFC_OUT dxfc_dxendpoint_t *endpoint);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_build(dxfc_dxendpoint_builder_t builder, void *user_data,
+                                                            DXFC_OUT dxfc_dxendpoint_t *endpoint);
 
 /**
  * Removes a builder from the registry.
@@ -309,7 +313,7 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_build(dxfc_dxendpoint_bu
  * @param builder The endpoint's builder
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_free(dxfc_dxendpoint_builder_t builder);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_free(dxfc_dxendpoint_builder_t builder);
 
 /**
  * Returns a default application-wide singleton instance of dxFeed endpoint with a @ref DXFC_DXENDPOINT_ROLE_FEED "FEED"
@@ -328,7 +332,7 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_free(dxfc_dxendpoint_bui
  * @param[out] endpoint The created endpoint
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_instance(void *user_data, DXFC_OUT dxfc_dxendpoint_t *endpoint);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_instance(void *user_data, DXFC_OUT dxfc_dxendpoint_t *endpoint);
 
 /**
  * Returns a default application-wide singleton instance of DXEndpoint for a specific role.
@@ -351,8 +355,8 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_instance(void *user_data, DX
  * @param[out] endpoint The created endpoint
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_instance2(dxfc_dxendpoint_role_t role, void *user_data,
-                                                              DXFC_OUT dxfc_dxendpoint_t *endpoint);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_instance2(dxfc_dxendpoint_role_t role, void *user_data,
+                                                            DXFC_OUT dxfc_dxendpoint_t *endpoint);
 
 /**
  * Creates an endpoint with @ref DXFC_DXENDPOINT_ROLE_FEED "FEED" role.
@@ -370,7 +374,7 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_instance2(dxfc_dxendpoint_ro
  * @param[out] endpoint The created endpoint
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_create(void *user_data, DXFC_OUT dxfc_dxendpoint_t *endpoint);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_create(void *user_data, DXFC_OUT dxfc_dxendpoint_t *endpoint);
 
 /**
  * Creates an endpoint with a specified role.
@@ -389,12 +393,12 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_create(void *user_data, DXFC_OUT
  * @param[out] endpoint The created endpoint
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_create2(dxfc_dxendpoint_role_t role, void *user_data,
-                                                        DXFC_OUT dxfc_dxendpoint_t *endpoint);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_create2(dxfc_dxendpoint_role_t role, void *user_data,
+                                                      DXFC_OUT dxfc_dxendpoint_t *endpoint);
 
 /**
- * Closes this endpoint. All network connections are terminated as with the dxfc_dxendpoint_disconnect () function, and no
- * further connections can be established.
+ * Closes this endpoint. All network connections are terminated as with the dxfc_dxendpoint_disconnect () function, and
+ * no further connections can be established.
  *
  * The endpoint @ref dxfc_dxendpoint_get_state() "state" immediately becomes @ref DXFC_DXENDPOINT_STATE_CLOSED "CLOSED".
  * All resources associated with this endpoint are released.
@@ -402,21 +406,21 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_create2(dxfc_dxendpoint_role_t r
  * @param endpoint The dxFeed endpoint to close
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_close(dxfc_dxendpoint_t endpoint);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_close(dxfc_dxendpoint_t endpoint);
 
 /**
  * Closes this endpoint and wait until all pending data processing tasks are completed.
  * This function performs the same actions as dxfc_dxendpoint_close() but also awaits
  * termination of all outstanding data processing tasks. It is designed to be used
- * with @ref DXFC_DXENDPOINT_ROLE_STREAM_FEED "STREAM_FEED" role after the dxfc_dxendpoint_await_not_connected () function
- * returns to make sure that the file was completely processed.
+ * with @ref DXFC_DXENDPOINT_ROLE_STREAM_FEED "STREAM_FEED" role after the dxfc_dxendpoint_await_not_connected ()
+ * function returns to make sure that the file was completely processed.
  *
  * <p><b>This function is blocking.</b>
  *
  * @param endpoint The dxFeed endpoint
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_close_and_await_termination(dxfc_dxendpoint_t endpoint);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_close_and_await_termination(dxfc_dxendpoint_t endpoint);
 
 /**
  * Returns the role of this endpoint.
@@ -425,8 +429,8 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_close_and_await_termination(dxfc
  * @param[out] role The role of this endpoint
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_role(dxfc_dxendpoint_t endpoint,
-                                                         DXFC_OUT dxfc_dxendpoint_role_t *role);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_role(dxfc_dxendpoint_t endpoint,
+                                                       DXFC_OUT dxfc_dxendpoint_role_t *role);
 
 /**
  * Changes username for this endpoint.
@@ -437,7 +441,7 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_role(dxfc_dxendpoint_t endpo
  * @param user The username
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_user(dxfc_dxendpoint_t endpoint, const char *user);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_user(dxfc_dxendpoint_t endpoint, const char *user);
 
 /**
  * Changes password for this endpoint.
@@ -448,7 +452,7 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_user(dxfc_dxendpoint_t endpoint,
  * @param password The user password
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_password(dxfc_dxendpoint_t endpoint, const char *password);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_password(dxfc_dxendpoint_t endpoint, const char *password);
 
 /**
  * Connects to the specified remote address. Previously established connections are closed if
@@ -483,7 +487,7 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_password(dxfc_dxendpoint_t endpo
  * @param address The data source address
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_connect(dxfc_dxendpoint_t endpoint, const char *address);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_connect(dxfc_dxendpoint_t endpoint, const char *address);
 
 /**
  * Terminates all established network connections and initiates connecting again with the same address.
@@ -502,7 +506,7 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_connect(dxfc_dxendpoint_t endpoi
  * @param endpoint The dxFeed endpoint to reconnect
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_reconnect(dxfc_dxendpoint_t endpoint);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_reconnect(dxfc_dxendpoint_t endpoint);
 
 /**
  * Terminates all remote network connections.
@@ -516,7 +520,7 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_reconnect(dxfc_dxendpoint_t endp
  * @param endpoint The dxFeed endpoint to disconnect
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_disconnect(dxfc_dxendpoint_t endpoint);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_disconnect(dxfc_dxendpoint_t endpoint);
 
 /**
  * Terminates all remote network connections and clears stored data.
@@ -530,7 +534,7 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_disconnect(dxfc_dxendpoint_t end
  * @param endpoint The dxFeed endpoint
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_disconnect_and_clear(dxfc_dxendpoint_t endpoint);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_disconnect_and_clear(dxfc_dxendpoint_t endpoint);
 
 /**
  * Waits until this endpoint stops processing data (becomes quiescent).
@@ -540,7 +544,7 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_disconnect_and_clear(dxfc_dxendp
  * @param endpoint The dxFeed endpoint
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_await_processed(dxfc_dxendpoint_t endpoint);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_await_processed(dxfc_dxendpoint_t endpoint);
 
 /**
  * Waits while this endpoint @ref dxfc_dxendpoint_get_state() "state" becomes @ref DXFC_DXENDPOINT_STATE_NOT_CONNECTED
@@ -555,7 +559,7 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_await_processed(dxfc_dxendpoint_
  * @param endpoint The dxFeed endpoint
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_await_not_connected(dxfc_dxendpoint_t endpoint);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_await_not_connected(dxfc_dxendpoint_t endpoint);
 
 /**
  * Returns the state of this endpoint.
@@ -564,8 +568,8 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_await_not_connected(dxfc_dxendpo
  * @param[out] state The state of this endpoint
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_state(dxfc_dxendpoint_t endpoint,
-                                                          DXFC_OUT dxfc_dxendpoint_state_t *state);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_state(dxfc_dxendpoint_t endpoint,
+                                                        DXFC_OUT dxfc_dxendpoint_state_t *state);
 
 /**
  * Adds a listener notified about changes in @ref dxfc_dxendpoint_get_state() "state" property.
@@ -576,8 +580,8 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_state(dxfc_dxendpoint_t endp
  * @param listener The listener to add
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t
-dxfc_dxendpoint_add_state_change_listener(dxfc_dxendpoint_t endpoint, dxfc_dxendpoint_state_change_listener listener);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_add_state_change_listener(dxfc_dxendpoint_t endpoint,
+                                                                        dxfc_dxendpoint_state_change_listener listener);
 
 /**
  * Removes a listener notified about changes in @ref dxfc_dxendpoint_get_state() "state" property.
@@ -587,7 +591,7 @@ dxfc_dxendpoint_add_state_change_listener(dxfc_dxendpoint_t endpoint, dxfc_dxend
  * @param listener The listener to remove
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_remove_state_change_listener(
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_remove_state_change_listener(
     dxfc_dxendpoint_t endpoint, dxfc_dxendpoint_state_change_listener listener);
 
 /**
@@ -596,7 +600,7 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_remove_state_change_listener(
  * @param[out] feed
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_feed(dxfc_dxendpoint_t endpoint, DXFC_OUT dxfc_dxfeed_t *feed);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_feed(dxfc_dxendpoint_t endpoint, DXFC_OUT dxfc_dxfeed_t *feed);
 
 /**
  *
@@ -604,15 +608,15 @@ DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_feed(dxfc_dxendpoint_t endpo
  * @param[out] publisher
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_publisher(dxfc_dxendpoint_t endpoint,
-                                                              DXFC_OUT dxfc_dxpublisher_t *publisher);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_publisher(dxfc_dxendpoint_t endpoint,
+                                                            DXFC_OUT dxfc_dxpublisher_t *publisher);
 
 /**
  * Removes the dxFeed endpoint from the registry.
  * @param endpoint The dxFeed endpoint to remove
  * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
  */
-DXFCPP_EXPORT dxfc_error_code_t dxfc_dxendpoint_free(dxfc_dxendpoint_t endpoint);
+DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_free(dxfc_dxendpoint_t endpoint);
 
 #ifdef __cplusplus
 }

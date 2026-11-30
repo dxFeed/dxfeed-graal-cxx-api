@@ -840,9 +840,9 @@ jobs:
 
   # The Release packages as their users get them: a CMake project finds the unpacked package and builds and runs
   # programs with its libraries (.github/ci/package-consumer-check), the shared library exports the symbols of
-  # abi/symbols-<os>.txt (the std:: total is checked by build.yml, on the compiler the lists are made with), and it has
-  # its version in the name and the hardening of a Release build (.github/ci/library-check). Each architecture has its
-  # own list (see the symbols job of build.yml).
+  # abi/symbols-<os>.txt (the std:: total is checked by build.yml, on the compiler the lists are made with) and the
+  # shared library of the C API those of abi/dxfc-symbols.txt, and both have their version in the name and the hardening
+  # of a Release build (.github/ci/library-check). Each architecture has its own list (see the symbols job of build.yml).
   check_packages:
     name: "${{ matrix.config.name }}: Check the Release packages"
     needs: [ get_version, build_package_and_upload ]
@@ -855,6 +855,7 @@ jobs:
             os: windows
             python: python
             library: bin/dxFeedGraalCxxApi.dll
+            dxfc: bin/dxFeedGraalCApi.dll
             symbols: windows
           - name: macos-15-intel-xcode-16-4
             image: macos-15-intel
@@ -862,22 +863,25 @@ jobs:
             xcode: '16.4'
             python: python3
             library: lib/libdxFeedGraalCxxApi.dylib
+            dxfc: lib/libdxFeedGraalCApi.dylib
             symbols: macos-x86_64
           - name: oraclelinux-8-gcc-toolset-14
             image: ubuntu-24.04
             container: oraclelinux:8
             os: linux
             python: python3.11
-            cmakeArgs: -DCMAKE_CXX_COMPILER=g++
+            cmakeArgs: -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
             library: lib/libdxFeedGraalCxxApi.so
+            dxfc: lib/libdxFeedGraalCApi.so
             symbols: linux
           - name: oraclelinux-8-arm-gcc-toolset-14
             image: ubuntu-24.04-arm
             container: oraclelinux:8
             os: linux
             python: python3.11
-            cmakeArgs: -DCMAKE_CXX_COMPILER=g++
+            cmakeArgs: -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
             library: lib/libdxFeedGraalCxxApi.so
+            dxfc: lib/libdxFeedGraalCApi.so
             symbols: linux-aarch64
           - name: macos-15-xcode-16-4
             image: macos-15
@@ -885,6 +889,7 @@ jobs:
             xcode: '16.4'
             python: python3
             library: lib/libdxFeedGraalCxxApi.dylib
+            dxfc: lib/libdxFeedGraalCApi.dylib
             symbols: macos
     runs-on: ${{ matrix.config.image }}
     container: ${{ matrix.config.container }}
@@ -951,6 +956,11 @@ jobs:
         run: >
           ${{ matrix.config.python }} scripts/symbols.py compare --no-std-total
           unpacked/*-Release/${{ matrix.config.library }} abi/symbols-${{ matrix.config.symbols }}.txt
+
+      - name: Compare the exported symbols of the C API with abi/dxfc-symbols.txt
+        run: >
+          ${{ matrix.config.python }} scripts/symbols.py compare
+          unpacked/*-Release/${{ matrix.config.dxfc }} abi/dxfc-symbols.txt
 
       - name: Check the version and the hardening of the shared library
         run: bash .github/ci/library-check/check.sh unpacked/*-Release "${{ needs.get_version.outputs.version }}"
