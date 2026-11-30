@@ -23,9 +23,10 @@
 
 # The functions of the C API (dxfc_) moved to the library of their own, dxFeedGraalCApi, with its own version: the C++
 # library no longer exports them, and the C API is preliminary. Only their removal is suppressed; the suppression has
-# no effect once the reference release is one without them.
+# no effect once the reference release is one without them. By the symbol name: it also covers the functions without
+# debug info (a function folded with an identical one stays only as a symbol).
 [suppress_function]
-  name_regexp = ^dxfc_
+  symbol_name_regexp = ^dxfc_
   change_kind = deleted-function
 
 # The run-time type information and the virtual tables of the standard classes are emitted into the library by the
