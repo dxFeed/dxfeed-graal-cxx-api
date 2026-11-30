@@ -28,6 +28,7 @@ the [Overview](#overview) section.<br>
   * [Implementation Details](#implementation-details)
   * [Architectural Restrictions and Other Limitations in the Old Version](#architectural-restrictions-and-other-limitations-of-the-old-version)
 - [Documentation](#documentation)
+  * [C API](#c-api)
 - [Requirements](#requirements)
 - [Installation](#installation)
   * [With CMake](#with-cmake)
@@ -44,6 +45,7 @@ the [Overview](#overview) section.<br>
 - [Troubleshooting](TROUBLESHOOTING.md)
 - [Performance](PERFORMANCE.md)
 - [Data Model](DATA_MODEL.md)
+- [C API Design](C_API.md)
 - [Dependencies](DEPENDENCIES.md)
 - [How To Build](HOW_TO_BUILD.md)
 - [How To Develop](HOW_TO_DEVELOP.md)
@@ -123,6 +125,8 @@ Find useful information in our self-service dxFeed Knowledge Base or CXX API doc
 - [Troubleshooting](TROUBLESHOOTING.md): no data, connection errors, latency, what is restored after a reconnect
 - [Performance](PERFORMANCE.md): where the time goes, the `-O3` variant of the SDK, batches, threads, the allocator
 - [Data Model](DATA_MODEL.md): conflated events, event flags and snapshots, `NaN`, time precision, order sources
+- [C API Design](C_API.md): the contract of the preliminary C API: errors, handles, callbacks, `NULL` arguments,
+  endpoint states
 - [dxFeed Knowledge Base](https://kb.dxfeed.com/index.html?lang=en)
   * [Getting Started](https://kb.dxfeed.com/en/getting-started.html)
   * [Troubleshooting](https://kb.dxfeed.com/en/troubleshooting-guidelines.html)
@@ -133,6 +137,15 @@ Find useful information in our self-service dxFeed Knowledge Base or CXX API doc
   * [Order Sources](https://kb.dxfeed.com/en/data-model/qd-model-of-market-events.html#order-x)
   * [Order Book reconstruction](https://kb.dxfeed.com/en/data-model/dxfeed-order-book/order-book-reconstruction.html)
   * [Symbology Guide](https://kb.dxfeed.com/en/data-model/symbology-guide.html)
+
+### C API
+
+The library also has a C API: the `dxfc_` functions of `include/dxfeed_graal_c_api/api.h`. It is preliminary: its
+functions and binary interface may change in a minor release until a version of it is declared ready, and today it
+covers only system properties and endpoints. Take `dxfc_` to write a C program, or a binding of your own, without
+managing Graal isolates; it is the successor of the old dxFeed C API. To build a wrapper for another language that
+needs the whole Java API and its own control over isolates, take the C API of the Graal Native SDK, the `dxfg_v4_`
+functions. The rules of the `dxfc_` functions are in [C API Design](C_API.md).
 
 ## Requirements
 

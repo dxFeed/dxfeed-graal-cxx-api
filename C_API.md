@@ -1,0 +1,422 @@
+# dxFeed Graal C API Design
+
+This document is the contract of the C API of the library: the functions with the `dxfc_` prefix declared in
+[`include/dxfeed_graal_c_api/api.h`](include/dxfeed_graal_c_api/api.h). It states the rules that every function follows
+and that the tests check: errors, handles, strings, callbacks, `NULL` arguments, endpoint states and process exit.
+
+> **Preliminary.** The C API is preliminary. Its functions, types and binary interface may change in a minor release until a version of
+> the C API is declared ready. The C++ API is not affected by this status.
+
+This document describes the target contract. The header of the current release does not follow all of it yet:
+today, every failure returns `DXFC_EC_ERROR`, there is no last error, handles are `void *`, and the C functions are
+exported from the C++ library. The release notes name each change as it lands.
+
+- [Choosing between the two C interfaces](#choosing-between-the-two-c-interfaces)
+- [Layers and libraries](#layers-and-libraries)
+- [Two instances in one process](#two-instances-in-one-process)
+- [Binary interface and versions](#binary-interface-and-versions)
+- [Naming](#naming)
+- [Errors](#errors)
+- [Handles](#handles)
+- [Strings](#strings)
+- [Callbacks](#callbacks)
+- [NULL arguments](#null-arguments)
+- [Endpoint states](#endpoint-states)
+- [Threads](#threads)
+- [Process exit](#process-exit)
+- [How the contract is checked](#how-the-contract-is-checked)
+
+## Choosing between the two C interfaces
+
+Two C interfaces reach dxFeed through the Graal Native SDK:
+
+| | `dxfc_` (this library) | `dxfg_v4_` (Graal Native SDK) |
+|---|---|---|
+| Meant for | Applications written in C, and bindings that the user writes for another language | Maintained wrappers for other languages (.NET, Swift, Go, C++, Rust) |
+| Graal isolates | Hidden: no isolate or thread arguments | Every call takes an isolate thread |
+| Errors | A code, plus the last error of the thread and an error handler | A status code, plus an out parameter for the exception |
+| Binary interface | Versioned on its own, independent of the generations of the SDK | Follows the SDK; earlier generations are deprecated |
+| Idioms | Plain C: typed handles, caller buffers, `user_data` in callbacks | Mirrors the Java classes |
+
+Take `dxfc_` to write a C program, or a binding of your own, without managing Graal isolates and threads. It is also the
+replacement for the earlier dxFeed C API (dxfeed-c-api). Take `dxfg_v4_` to build a wrapper that needs the whole Java
+API surface and its own control over isolates.
+
+## Layers and libraries
+
+```text
+ C application                           C++ application
+      |                                        |
+ dxfc  (shared or static)                dxfcxx  (shared or static)
+   exports only dxfc_* symbols             exports the C++ API, no dxfc_* symbols
+   C layer: argument checks, errors,       |
+   handles, listeners                      |
+   C++ core, built in, not exported        C++ core
+      |                                        |
+      +-------------------+--------------------+
+                          |
+               DxFeedGraalNativeSdk (dxfg_)
+```
+
+- `dxfc` is a separate library with its own version. Its shared build exports only the `dxfc_*` functions; the C++ core
+  is linked into it and stays hidden. On Windows it is shipped with the static and the dynamic C runtime, because a C
+  interface does not pass C++ objects across the library boundary.
+- `dxfcxx` is the C++ library. It no longer exports `dxfc_*` functions.
+- Both libraries use the same Graal Native SDK library.
+
+## Two instances in one process
+
+A process may use both libraries, for example a C++ application with a plugin written against the C API. When at
+least one of the two libraries is shared, each of them carries its own copy of the C++ core, and the process has two
+independent instances:
+
+- two Graal isolates over the one loaded Native SDK library, each with its own heap and threads;
+- separate system properties: `dxfc_system_set_property` does not change what the C++ API sees, and the reverse;
+- separate endpoints and connections: a C++ `DXEndpoint` and a `dxfc_dxendpoint_t` are never the same endpoint, and
+  the default endpoint of one library is not the default endpoint of the other;
+- separate error handling: the error handler of the C API does not receive errors of the C++ API, and the reverse;
+- separate handles: a handle of one library means nothing to the other.
+
+The isolate arguments from the `DXFCPP_ISOLATE_ARGUMENTS` environment variable apply to both isolates.
+
+Linking the static `dxfc` and the static `dxfcxx` into one executable is not supported: both archives carry the same
+core, so the linker merges the two copies into one or fails.
+
+## Binary interface and versions
+
+- `DXFC_API_VERSION` in the header and the `VERSION` and `SOVERSION` of `dxfc` are independent of the version of the
+  C++ library.
+- While the C API is preliminary, its version is `0.y` and the `SOVERSION` is `0`: a minor release may change it.
+- Once a version is declared ready, a major version only adds: new functions, new error codes, new enumerators at the
+  end of an enumeration. Existing values never change.
+- A structure added to the interface starts with a `size_t struct_size` member: the caller sets it to `sizeof` of the
+  structure it was compiled with, so the library can add members at the end.
+- Handles are pointer-sized. A typed handle has the same size and passing convention as the earlier `void *` handle.
+
+## Naming
+
+- Functions: `dxfc_<entity>_<verb>`, for example `dxfc_dxendpoint_connect`, `dxfc_system_get_property`. Functions of
+  the whole library have no entity: `dxfc_get_last_error`, `dxfc_set_error_handler`.
+- Types: `dxfc_<name>_t`. Enumerators: `DXFC_<abbreviation>_<NAME>`, for example `DXFC_EC_SUCCESS`,
+  `DXFC_DXENDPOINT_STATE_CLOSED`.
+- Every function returns `dxfc_error_code_t`, except `dxfc_get_last_error` (returns the stored code) and
+  `dxfc_clear_last_error` (returns nothing). Results go to out parameters, which come last.
+- A function that creates a handle has a pair that releases it: `..._new_builder` and `..._builder_free`,
+  `..._create` and `..._free`.
+
+## Errors
+
+### Error codes
+
+| Code | Meaning |
+|---|---|
+| `DXFC_EC_SUCCESS` (0) | The call succeeded. |
+| `DXFC_EC_G_ERR` | An error of the Graal runtime, for example the isolate could not be created or the thread could not be attached to it. |
+| `DXFC_EC_ERROR` (10000) | A failure that no other code describes. |
+| `DXFC_EC_INVALID_ARGUMENT` | A `NULL` pointer that is not allowed, a value out of range, or a handle that is freed, unknown or of another type. |
+| `DXFC_EC_ILLEGAL_STATE` | The call is not allowed in the current state: a closed endpoint, a blocking call inside a callback, or a call after the library shut down at process exit. |
+| `DXFC_EC_JAVA_EXCEPTION` | The Java code threw an exception; its class and stack trace are in the last error. |
+| `DXFC_EC_OUT_OF_MEMORY` | Memory allocation failed. |
+| `DXFC_EC_BUFFER_TOO_SMALL` | The caller buffer is too small; the required size is reported. |
+| `DXFC_EC_NOT_IMPLEMENTED` | The function is declared but not implemented yet. |
+
+The new codes are added after the existing ones; the values of `DXFC_EC_SUCCESS`, `DXFC_EC_G_ERR` and `DXFC_EC_ERROR`
+do not change.
+
+### Rules of every function
+
+Each function runs its body inside one internal barrier, in this order:
+
+1. Check the arguments: `NULL` pointers, enumeration values, handles. A failed check returns
+   `DXFC_EC_INVALID_ARGUMENT` before any work is done.
+2. Do the work.
+3. On success, write the out parameters and clear the last error of the thread.
+4. On failure, fill the last error of the thread and return the code. Out parameters are not written, with one
+   exception: the required size of a buffer, see [Caller buffers](#caller-buffers).
+
+No exception leaves a C function. The barrier maps a C++ exception to a code in this order:
+
+| Exception | Code |
+|---|---|
+| A Java exception | `DXFC_EC_JAVA_EXCEPTION` |
+| A Graal error that means the isolate shut down | `DXFC_EC_ILLEGAL_STATE` |
+| Any other Graal error | `DXFC_EC_G_ERR` |
+| An invalid argument found by the C++ layer | `DXFC_EC_INVALID_ARGUMENT` |
+| `std::bad_alloc` | `DXFC_EC_OUT_OF_MEMORY` |
+| Anything else | `DXFC_EC_ERROR` |
+
+### Last error of the thread
+
+Each thread has its own last error. It holds the code, the function that failed, the component of the library, the
+message, and for a Java exception its class and stack trace.
+
+```c
+// Returns the code of the last error of the calling thread, DXFC_EC_SUCCESS when there is none.
+dxfc_error_code_t dxfc_get_last_error(void);
+
+// Copies one text field of the last error into the caller buffer.
+dxfc_error_code_t dxfc_get_last_error_message(dxfc_error_field_t field, char *buffer, size_t buffer_size,
+                                              size_t *required_size);
+
+// Clears the last error of the calling thread.
+void dxfc_clear_last_error(void);
+```
+
+`dxfc_error_field_t` selects the field: `DXFC_EF_MESSAGE`, `DXFC_EF_FUNCTION`, `DXFC_EF_COMPONENT`,
+`DXFC_EF_JAVA_CLASS_NAME`, `DXFC_EF_JAVA_STACK_TRACE`. A field without a value is an empty string.
+
+Rules:
+
+- A successful call of any other `dxfc_*` function clears the last error. After a success, `dxfc_get_last_error`
+  returns `DXFC_EC_SUCCESS` and every field is empty.
+- A failed call replaces the last error.
+- The three functions above never change the last error, even when `dxfc_get_last_error_message` itself fails, for
+  example on a small buffer.
+- The message of an argument check names the function and the parameter, for example
+  `dxfc_dxendpoint_connect: address is NULL`.
+- The library returns no pointers into its per-thread storage: the text is copied into the caller buffer, so it has no
+  lifetime to track.
+- Callbacks of the library run on other threads and do not touch the last error of the thread that registered them.
+  An error inside a callback goes to the [error handler](#error-handler).
+- A thread that never called a failing function has an empty last error.
+
+### Caller buffers
+
+`dxfc_system_get_property` and `dxfc_get_last_error_message` write a string into a caller buffer:
+`char *buffer, size_t buffer_size, size_t *required_size`. The required size is in bytes and includes the terminating
+NUL.
+
+| Call | Result |
+|---|---|
+| The buffer fits the value | `DXFC_EC_SUCCESS`; the value and the NUL are written; `*required_size` is written when not `NULL`. |
+| The buffer is shorter than the value | `DXFC_EC_BUFFER_TOO_SMALL`; the buffer is not changed; `*required_size` is written when not `NULL`. |
+| `buffer` is `NULL` and `buffer_size` is 0 (size query) | `DXFC_EC_SUCCESS`; `*required_size` is written. `required_size` must not be `NULL`. |
+| `buffer` is `NULL` and `buffer_size` is not 0 | `DXFC_EC_INVALID_ARGUMENT`. |
+| `buffer` is not `NULL` and `buffer_size` is 0 | `DXFC_EC_BUFFER_TOO_SMALL`. |
+
+A value is never shortened. The required size written with `DXFC_EC_BUFFER_TOO_SMALL` is the one out parameter that a
+failure writes.
+
+### Error handler
+
+Some errors have no caller to return to: an exception in a callback, a failure while the library releases an object, a
+warning. They go to the error handler of the library.
+
+```c
+typedef enum dxfc_error_level_t {
+    DXFC_EL_ERROR = 0,
+    DXFC_EL_WARN,
+    DXFC_EL_INFO,
+} dxfc_error_level_t;
+
+typedef struct dxfc_error_info_t {
+    size_t struct_size;            // sizeof(dxfc_error_info_t) of the library
+    dxfc_error_level_t level;
+    uint64_t id;                   // from 1, increasing in the order of the reports
+    int64_t time;                  // milliseconds since the UNIX epoch (UTC)
+    uint64_t thread_id;            // a hash of the id of the reporting thread
+    const char *component;         // for example "DXEndpoint"
+    const char *location;          // source file and line of the report
+    const char *message;
+    const char *java_class_name;   // empty when the error is not a Java exception
+    const char *java_stack_trace;  // empty when the error is not a Java exception
+} dxfc_error_info_t;
+
+typedef void (*dxfc_error_handler_t)(const dxfc_error_info_t *info, void *user_data);
+
+dxfc_error_code_t dxfc_set_error_handler(dxfc_error_handler_t handler, void *user_data);
+```
+
+- The process has one handler for the C API. Setting a handler replaces the previous one.
+- Setting `NULL` turns delivery off. Called outside callbacks of the library, it returns after every running call of
+  the previous handler on other threads has finished; called inside a callback, including the handler itself, it does
+  not wait. Without a handler, errors go to the standard error stream.
+- The handler runs on the thread that reported the error, often a thread of the SDK, and may run on several threads at
+  once: it must be thread-safe.
+- `info` and its strings are valid only during the call; copy what you need to keep. All strings are UTF-8 and never
+  `NULL`.
+- The handler may call `dxfc_*` functions. An error that such a call reports to the handler is not delivered again; the
+  call returns its code as usual. The handler does not change the last error of any thread.
+- The struct only grows at the end; read `struct_size` before reading a member added in a later version.
+
+## Handles
+
+```c
+typedef struct dxfc_dxendpoint_builder_s *dxfc_dxendpoint_builder_t;
+typedef struct dxfc_dxendpoint_s *dxfc_dxendpoint_t;
+typedef struct dxfc_dxfeed_s *dxfc_dxfeed_t;
+typedef struct dxfc_dxpublisher_s *dxfc_dxpublisher_t;
+```
+
+- Each kind of handle is a distinct type: a builder handle passed where an endpoint handle is expected does not
+  compile without a cast.
+- The library checks every handle at run time. A handle is a type tag plus an id from one counter of the process; ids
+  are not reused. A freed, unknown or foreign handle, or a handle of another type passed through a cast, returns
+  `DXFC_EC_INVALID_ARGUMENT`. A double free returns `DXFC_EC_INVALID_ARGUMENT`; it does not crash.
+- A handle is not a pointer to memory: never dereference it.
+- `dxfc_dxendpoint_free` releases the handle. An endpoint created by `dxfc_dxendpoint_create`,
+  `dxfc_dxendpoint_create2` or `dxfc_dxendpoint_builder_build` is closed when its last handle is freed. The default
+  endpoint returned by `dxfc_dxendpoint_get_instance` is shared by the process and stays open; each call returns a new
+  handle to it with its own `user_data`, freed on its own.
+- `dxfc_dxendpoint_builder_free` releases a builder; building an endpoint does not free the builder.
+- Handles are not shared between the C API and the C++ API, see
+  [Two instances in one process](#two-instances-in-one-process).
+
+## Strings
+
+- Every string is UTF-8 and NUL-terminated. An argument string that is not valid UTF-8 is rejected with
+  `DXFC_EC_JAVA_EXCEPTION`, because the Java side checks it.
+- The library copies every argument string before the function returns; the caller may free it at once.
+- The library never returns a pointer to a string it owns, except in `dxfc_error_info_t` during a call of the error
+  handler. Strings are returned by copying into caller buffers, see [Caller buffers](#caller-buffers).
+- An empty string is a valid argument; whether it is a valid value is decided by the function (an empty property key,
+  for example, fails in the Java code).
+
+## Callbacks
+
+### State change listeners
+
+```c
+typedef void (*dxfc_dxendpoint_state_change_listener)(dxfc_dxendpoint_state_t old_state,
+                                                      dxfc_dxendpoint_state_t new_state, void *user_data);
+```
+
+- `user_data` is the value given when the endpoint was created; the library never reads it.
+- A listener runs on a thread of the SDK, never on the thread that added it.
+- Adding, removing and calling listeners are thread-safe.
+- Adding a listener that is already registered does nothing: it is called once per change. Removing a listener that
+  is not registered returns `DXFC_EC_SUCCESS`. A listener removed and added again is registered again.
+- Called outside callbacks of the library, `dxfc_dxendpoint_remove_state_change_listener` returns after the running
+  calls of that listener on other threads have finished. Called inside any callback of the library, it does not wait,
+  so two listeners that remove each other on two threads cannot block each other forever: no new call of the listener
+  starts, but a call already in progress on another thread may still run.
+- A listener may call `dxfc_*` functions, except the blocking ones: `dxfc_dxendpoint_await_processed`,
+  `dxfc_dxendpoint_await_not_connected` and `dxfc_dxendpoint_close_and_await_termination` return
+  `DXFC_EC_ILLEGAL_STATE` inside any callback of the library instead of waiting forever.
+
+### Freeing an endpoint with live listeners
+
+`dxfc_dxendpoint_free` follows this protocol:
+
+1. Mark the handle freed: new calls with it return `DXFC_EC_INVALID_ARGUMENT`, and no new call of the listeners added
+   through it starts.
+2. Remove the listeners added through the handle, waiting for their calls that run on other threads.
+3. Release the handle. If it was the handle of an endpoint created by `dxfc_dxendpoint_create`,
+   `dxfc_dxendpoint_create2` or `dxfc_dxendpoint_builder_build`, the endpoint is closed.
+
+Listeners and `user_data` belong to the handle. Each handle of the default endpoint has its own `user_data` and its own
+listeners, and freeing one of them does not touch the others or close the endpoint.
+
+Called outside callbacks of the library, `dxfc_dxendpoint_free` returns when no listener added through the handle runs
+on another thread, and none will be called again. After that, `user_data` may be freed.
+
+Called inside any callback of the library, including a listener of the same handle, `dxfc_dxendpoint_free` cannot wait.
+No new call of the listeners starts after it returns, but the listener that called it runs to its end, and a call
+already in progress on another thread may still run. The handle is released when those calls have returned. To free
+`user_data` right after `free`, call `free` outside callbacks.
+
+`free` removes the listeners before the endpoint is closed, so they do not receive the `CLOSED` notification. To see
+it, call `dxfc_dxendpoint_close` first and free the handle after the notification.
+
+## NULL arguments
+
+Every pointer argument is checked. A `NULL` where the table does not allow it returns `DXFC_EC_INVALID_ARGUMENT`.
+A `NULL` handle is always invalid. A value of an enumeration out of its range returns `DXFC_EC_INVALID_ARGUMENT`.
+
+| Function | May be `NULL` | Must not be `NULL` |
+|---|---|---|
+| `dxfc_system_set_property` | | `key`, `value` |
+| `dxfc_system_get_property` | `buffer` (only with `buffer_size` 0), `required_size` (except in a size query) | `key` |
+| `dxfc_dxendpoint_new_builder` | | `builder` (out) |
+| `dxfc_dxendpoint_builder_with_role` | | `builder` |
+| `dxfc_dxendpoint_builder_with_name` | | `builder`, `name` |
+| `dxfc_dxendpoint_builder_with_property` | | `builder`, `key`, `value` |
+| `dxfc_dxendpoint_builder_with_properties` | `properties` (only with `size` 0) | `builder`; each `properties[i]` and its `key` and `value` |
+| `dxfc_dxendpoint_builder_supports_property` | | `builder`, `key`, `supports` (out) |
+| `dxfc_dxendpoint_builder_build` | `user_data` | `builder`, `endpoint` (out) |
+| `dxfc_dxendpoint_builder_free` | | `builder` |
+| `dxfc_dxendpoint_get_instance` | `user_data` | `endpoint` (out) |
+| `dxfc_dxendpoint_get_instance2` | `user_data` | `endpoint` (out) |
+| `dxfc_dxendpoint_create` | `user_data` | `endpoint` (out) |
+| `dxfc_dxendpoint_create2` | `user_data` | `endpoint` (out) |
+| `dxfc_dxendpoint_close` | | `endpoint` |
+| `dxfc_dxendpoint_close_and_await_termination` | | `endpoint` |
+| `dxfc_dxendpoint_get_role` | | `endpoint`, `role` (out) |
+| `dxfc_dxendpoint_user` | | `endpoint`, `user` |
+| `dxfc_dxendpoint_password` | | `endpoint`, `password` |
+| `dxfc_dxendpoint_connect` | | `endpoint`, `address` |
+| `dxfc_dxendpoint_reconnect` | | `endpoint` |
+| `dxfc_dxendpoint_disconnect` | | `endpoint` |
+| `dxfc_dxendpoint_disconnect_and_clear` | | `endpoint` |
+| `dxfc_dxendpoint_await_processed` | | `endpoint` |
+| `dxfc_dxendpoint_await_not_connected` | | `endpoint` |
+| `dxfc_dxendpoint_get_state` | | `endpoint`, `state` (out) |
+| `dxfc_dxendpoint_add_state_change_listener` | | `endpoint`, `listener` |
+| `dxfc_dxendpoint_remove_state_change_listener` | | `endpoint`, `listener` |
+| `dxfc_dxendpoint_get_feed` | | `endpoint`, `feed` (out) |
+| `dxfc_dxendpoint_get_publisher` | | `endpoint`, `publisher` (out) |
+| `dxfc_dxendpoint_free` | | `endpoint` |
+| `dxfc_get_last_error` | (no parameters) | |
+| `dxfc_get_last_error_message` | `buffer` (only with `buffer_size` 0), `required_size` (except in a size query) | |
+| `dxfc_clear_last_error` | (no parameters) | |
+| `dxfc_set_error_handler` | `handler` (turns delivery off), `user_data` | |
+
+`dxfc_system_get_property` gains the `required_size` parameter. A property that is not set reads as an empty string.
+
+`dxfc_dxendpoint_builder_with_properties` checks every pair for `NULL` before it sets any. A pair that the Java code
+rejects (for example, a key that is not valid UTF-8) fails the call, and the pairs before it stay set.
+
+## Endpoint states
+
+The rows are the functions that take an endpoint handle. "Open" is any of `NOT_CONNECTED`, `CONNECTING` and
+`CONNECTED`; "Closed" is `CLOSED`. A freed handle returns `DXFC_EC_INVALID_ARGUMENT` from every function; after the
+library shut down at process exit, every function returns `DXFC_EC_ILLEGAL_STATE`.
+
+| Function | Open | Closed | Inside a callback of the library |
+|---|---|---|---|
+| `close` | `SUCCESS`, becomes `CLOSED` | `SUCCESS` | as in the state |
+| `close_and_await_termination` | `SUCCESS`, becomes `CLOSED` | `SUCCESS` | `ILLEGAL_STATE` |
+| `get_role`, `get_state` | `SUCCESS` | `SUCCESS` (state `CLOSED`) | as in the state |
+| `user`, `password` | `SUCCESS` | `ILLEGAL_STATE` | as in the state |
+| `connect`, `reconnect` | `SUCCESS` | `ILLEGAL_STATE` | as in the state |
+| `disconnect`, `disconnect_and_clear` | `SUCCESS`, becomes `NOT_CONNECTED` | `SUCCESS` | as in the state |
+| `await_processed`, `await_not_connected` | waits, then `SUCCESS` | `SUCCESS` at once | `ILLEGAL_STATE` |
+| `add_state_change_listener` | `SUCCESS` | `ILLEGAL_STATE` | as in the state |
+| `remove_state_change_listener` | `SUCCESS` | `SUCCESS` | `SUCCESS`, does not wait |
+| `get_feed`, `get_publisher` | `NOT_IMPLEMENTED` | `NOT_IMPLEMENTED` | `NOT_IMPLEMENTED` |
+| `free` | `SUCCESS` | `SUCCESS` | `SUCCESS`, does not wait, see [Freeing an endpoint](#freeing-an-endpoint-with-live-listeners) |
+
+`dxfc_dxendpoint_get_feed` and `dxfc_dxendpoint_get_publisher` return `DXFC_EC_NOT_IMPLEMENTED` and do not write the
+out handle until the feed and the publisher are implemented. `connect` reports an invalid address as
+`DXFC_EC_JAVA_EXCEPTION`.
+
+## Threads
+
+- Every function may be called from any thread. The library attaches the thread to its Graal isolate on the first
+  call; the caller does not manage isolate threads.
+- A handle may be used from several threads at once. A call that races with `free` of the same handle either completes
+  normally or returns `DXFC_EC_INVALID_ARGUMENT`; it never touches released memory.
+- The last error is per thread; the error handler and the listeners are per process.
+
+## Process exit
+
+- The C API does not require freeing handles before exit.
+- At exit, the library closes its endpoints, waits a bounded time for callbacks that are still running, and then shuts
+  down the isolate. The registries of handles, listeners and the error handler are never destroyed, so a callback that
+  runs during exit finds them alive.
+- After the isolate has shut down, every `dxfc_*` function returns `DXFC_EC_ILLEGAL_STATE`, including calls from
+  handlers registered with `atexit`.
+- Calling `dxfc_*` functions from `DllMain`, or from the destructor of a static object of a shared library while that
+  library is unloaded, is not supported.
+
+## How the contract is checked
+
+- A test program in C11, built under AddressSanitizer and UndefinedBehaviorSanitizer, calls every function with every
+  `NULL` argument that the [NULL arguments](#null-arguments) table forbids, checks the code and the last error, and
+  checks that a success clears it.
+- Two threads get different errors at the same time and each reads its own, under ThreadSanitizer.
+- The listener and `free` rules are tested from several threads under ThreadSanitizer.
+- A scenario fuzzer runs random sequences of `dxfc_*` calls with random and `NULL` arguments on a pool of live, freed
+  and foreign handles, in one process with one isolate, on a `LOCAL_HUB` endpoint without network. Its invariants: the
+  process stays alive, a failure leaves a non-empty last error, a success leaves it empty.
+- The shared `dxfc` is checked on every platform to export only `dxfc_*` symbols.

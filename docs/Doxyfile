@@ -999,6 +999,7 @@ INPUT                  = ../src \
                          ../TROUBLESHOOTING.md \
                          ../PERFORMANCE.md \
                          ../DATA_MODEL.md \
+                         ../C_API.md \
                          ../THIRD_PARTY_LICENSES.md
 
 # This tag can be used to specify the character encoding of the source files
