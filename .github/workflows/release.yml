@@ -567,14 +567,20 @@ jobs:
         run: |
           ls ${{github.workspace}}
 
-      # The README links to the samples and images by paths relative to the repository: in the docs, the samples point
-      # to their sources of this release on GitHub, and the images are copied next to the main page.
+      # The Markdown pages link to the samples and images by paths relative to the repository: in the docs, the samples
+      # and the pages that are not in the docs point to their sources of this release on GitHub (see
+      # docs/prepare-markdown.sh), and the images are copied next to the main page.
       - name: Run Doxygen
         env:
           VERSION: ${{needs.get_version.outputs.version}}
         run: |
           cd "${{github.workspace}}"
-          sed -i "s#](samples/#](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${VERSION}/samples/#g" README.md
+          # Tags made before the script have only the samples links to rewrite.
+          if [ -f docs/prepare-markdown.sh ]; then
+            bash docs/prepare-markdown.sh "${VERSION}"
+          else
+            sed -i "s#](samples/#](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${VERSION}/samples/#g" README.md
+          fi
           cd docs
           doxygen ./Doxyfile
           mkdir -p html/docs

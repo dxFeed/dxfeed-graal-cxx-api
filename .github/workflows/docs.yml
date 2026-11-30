@@ -1,0 +1,63 @@
+# Copyright (c) 2025 Devexperts LLC.
+# SPDX-License-Identifier: MPL-2.0
+
+name: Docs
+
+# Builds the Doxygen documentation as the release does and fails on any Doxygen warning, so that a broken reference,
+# an undocumented parameter or a mismatched definition is found in the pull request and not in the release.
+on:
+  pull_request:
+  push:
+    branches: [ main, 'release/**' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  doxygen:
+    name: Doxygen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Install Doxygen
+        timeout-minutes: 10
+        run: |
+          mkdir "${RUNNER_TEMP}/dox"
+          cd "${RUNNER_TEMP}/dox"
+          wget --tries=3 --timeout=60 \
+            https://github.com/doxygen/doxygen/releases/download/Release_1_18_0/doxygen-1.18.0.linux.bin.tar.gz
+          echo "14fa81bdc34171edb5f1f02b1d60e74802f0439b77fa44e592565d517d72df90  doxygen-1.18.0.linux.bin.tar.gz" \
+            | sha256sum -c -
+          tar -xf doxygen-1.18.0.linux.bin.tar.gz
+          echo "${RUNNER_TEMP}/dox/doxygen-1.18.0/bin" >> "${GITHUB_PATH}"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The same preparation of the Markdown pages as in the release, at the commit under test. The LaTeX output is not
+      # needed for the check.
+      #
+      # The errors of the clang-assisted parsing (marked [clang]) do not fail the check: the libclang of the Doxygen
+      # binary does not find its own headers (stddef.h), and the Graal SDK header is downloaded only by the CMake build.
+      # The release has the same errors. Every other line of the log does.
+      - name: Run Doxygen
+        run: |
+          doxygen --version
+          bash docs/prepare-markdown.sh "${GITHUB_SHA}"
+          cd docs
+          log="${RUNNER_TEMP}/doxygen-warnings.log"
+          { cat Doxyfile; printf '%s\n' 'GENERATE_LATEX = NO' "WARN_LOGFILE = ${log}"; } | doxygen -
+          echo "::group::Errors of the clang-assisted parsing"
+          grep '\[clang\]$' "${log}" || true
+          echo "::endgroup::"
+          # grep exits with 1 when nothing is left; any other failure (no log) fails the step.
+          warnings="$(grep -vE '\[clang\]$|^[[:space:]]*$' "${log}" || test $? -eq 1)"
+          if [ -n "${warnings}" ]; then
+            printf '%s\n' "${warnings}"
+            echo "::error::Doxygen reported warnings, see the log above"
+            exit 1
+          fi

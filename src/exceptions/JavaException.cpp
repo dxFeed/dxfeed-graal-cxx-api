@@ -41,9 +41,12 @@ void throwIfThreadExceptionExists(graal_isolatethread_t *thread) {
 
 namespace isolated {
 
+// Doxygen skips src/isolated, where this type is declared, and would warn on the definition.
+/// @cond
 void ThreadExceptionDeleter::operator()(dxfg_v4_exception_t *exception) const noexcept {
     dxfg_v4_Exception_release(thread, exception);
 }
+/// @endcond
 
 std::optional<ThreadException> fetchThreadException(graal_isolatethread_t *thread) noexcept {
     dxfg_v4_exception_t *exception = nullptr;

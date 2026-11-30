@@ -57,8 +57,11 @@ void EventSourceWrapper::freeGraal(void *graalNative) {
     IndexedEventSource::freeGraal(graalNative);
 }
 
+// Doxygen does not match an explicit instantiation to the declaration of the template and would warn on it.
+/// @cond
 template void *EventSourceWrapper::ListUtils::toGraalList<EventSourceWrapper const *>(EventSourceWrapper const *,
                                                                                       EventSourceWrapper const *);
+/// @endcond
 
 EventSourceWrapper EventSourceWrapper::fromGraal(void *graalNative) {
     switch (static_cast<dxfg_v4_indexed_event_source_t *>(graalNative)->type) {

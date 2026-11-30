@@ -261,8 +261,11 @@ SymbolWrapper::SymbolWrapper(const CandleSymbol &candleSymbol) noexcept : data_{
     }
 }
 
+// Doxygen does not match an explicit instantiation to the declaration of the template and would warn on it.
+/// @cond
 template void *SymbolWrapper::SymbolListUtils::toGraalList<SymbolWrapper const *>(SymbolWrapper const *,
                                                                                   SymbolWrapper const *);
+/// @endcond
 
 void SymbolWrapper::freeGraal(void *graalNative) {
     if constexpr (Debugger::isDebug) {
