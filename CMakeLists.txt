@@ -1072,6 +1072,7 @@ endif ()
 # without exports: the shared dxfc exports only the functions marked DXFC_EXPORT, the core linked into it stays hidden.
 # The static dxfc holds only the C layer and links the static C++ library.
 file(STRINGS include/dxfeed_graal_c_api/api.h DXFC_VERSION_LINES REGEX "^#define DXFC_API_VERSION_[A-Z]+ [0-9]+")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS include/dxfeed_graal_c_api/api.h)
 
 foreach (part MAJOR MINOR PATCH)
     if (NOT DXFC_VERSION_LINES MATCHES "#define DXFC_API_VERSION_${part} ([0-9]+)")
@@ -1278,8 +1279,8 @@ if (DXFCXX_INSTALL)
                 ${DXFCXX_INSTALL_DESTINATIONS})
 
         # With the static runtime on Windows the DLL has its own C runtime and heap, and the C++ API passes the objects
-        # of the standard library across the DLL boundary, so the DLL is built but not installed: only its C API could
-        # be used safely, and those who need it build the DLL themselves.
+        # of the standard library across the DLL boundary, so the DLL is built but not installed; the C API has its own
+        # DLL (above).
         if (NOT (WIN32 AND DXFCXX_LINK_STATIC_RUNTIME))
             install(TARGETS ${PROJECT_NAME} EXPORT ${PROJECT_NAME}Targets ${DXFCXX_INSTALL_DESTINATIONS})
         endif ()

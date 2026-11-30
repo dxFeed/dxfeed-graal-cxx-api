@@ -224,10 +224,12 @@ The archives of a release are `.tar.gz` on Linux and macOS, which keeps the unve
 `GNUInstallDirs`, which is `lib64` on the Red Hat family of Linux distributions; `-DCMAKE_INSTALL_LIBDIR=lib` keeps
 `lib/`.
 
-Both libraries load the library of the dxFeed Graal Native SDK at run time: ship it with your program, next to it or
-in the search path of the dynamic loader (`PATH`, `RPATH`/`RUNPATH`, `LD_LIBRARY_PATH`), and the shared library of
-the API too when you use it. The major version in the name of the shared library changes with every incompatible
-change of its interface. Neither library passes its compiler options to your code: compile it with your own.
+All the libraries of the API load the library of the dxFeed Graal Native SDK at run time: ship it with your program,
+next to it or in the search path of the dynamic loader (`PATH`, `RPATH`/`RUNPATH`, `LD_LIBRARY_PATH`), and the shared
+library of the API too when you use one. The major version in the name of a shared library changes with every
+incompatible change of its interface, except the C API: while it is preliminary, its major version stays `0` and a
+minor release may change it (see [C API Design](C_API.md)). No library passes its compiler options to your code:
+compile it with your own.
 
 ### With CMake
 
@@ -278,7 +280,12 @@ Add the `include` directory to the include path and link the libraries of the ta
 - A package built with `DXFCXX_FEATURE_STACKTRACE=ON` (the releases) links its static library with Boost.Stacktrace:
   link `lib/libboost_stacktrace_backtrace.a -ldl -lbacktrace` (Linux), `lib/libboost_stacktrace_addr2line.a -ldl`
   (macOS) or `lib\boost_stacktrace_windbg.lib ole32.lib dbgeng.lib` (Windows) too, whichever is in `lib`.
-- MSVC: compile with `/std:c++20 /EHsc`; `/utf-8` is not needed.
+- The shared library of the C API: link `lib\dxFeedGraalCApi.lib` (Windows) or `-ldxFeedGraalCApi` (Linux, macOS),
+  ship it and the SDK library. No definitions are needed.
+- The static library of the C API: link `dxFeedGraalCApi_static` before the static C++ library, then the libraries
+  of the static C++ library above. It contains C++ code: on Linux and macOS, link a C program with the C++ compiler
+  (`g++`, `clang++`) or add its standard library (`-lstdc++`, `-lc++`).
+- MSVC: compile C++ code with `/std:c++20 /EHsc`; `/utf-8` is not needed.
 
 ### Windows without the Visual C++ Redistributable
 
@@ -303,8 +310,9 @@ etc.) between them. The shared library of the C API, `dxFeedGraalCApi.dll`, pass
 archives too. To build the libraries yourself, use the static-mt Full Source Bundle (see "Full Source Bundles" in
 [HOW_TO_BUILD.md](HOW_TO_BUILD.md)).
 
-With CMake, `find_package(dxFeedGraalCxxApi CONFIG)` gives `dxfcxx::static` (the first way) and `dxfcxx::graal`; set
-`CMAKE_MSVC_RUNTIME_LIBRARY` to `MultiThreaded$<$<CONFIG:Debug>:Debug>` in your project.
+With CMake, `find_package(dxFeedGraalCxxApi CONFIG)` gives `dxfcxx::static` (the first way) and `dxfcxx::graal`, and
+for the C API `dxfcxx::dxfc` and `dxfcxx::dxfc_static`; set `CMAKE_MSVC_RUNTIME_LIBRARY` to
+`MultiThreaded$<$<CONFIG:Debug>:Debug>` in your project.
 
 For example, a `build.cmd` run from the x64 Native Tools Command Prompt (`%1` is the unpacked archive):
 

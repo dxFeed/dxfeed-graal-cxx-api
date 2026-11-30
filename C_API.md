@@ -51,8 +51,8 @@ API surface and its own control over isolates.
    exports only dxfc_* symbols             exports the C++ API, no dxfc_* symbols
    C layer: argument checks, errors,       |
    handles, listeners                      |
-   C++ core: built in and hidden (shared), C++ core
-   the static dxfcxx (static)              |
+   C++ core: shared dxfc: built in, hidden  C++ core
+             static dxfc: static dxfcxx    |
       |                                        |
       +-------------------+--------------------+
                           |
