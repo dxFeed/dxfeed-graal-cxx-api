@@ -178,6 +178,38 @@ std::size_t LoopbackTcpServer::getAcceptedConnectionCount() const {
     return clientSockets_.size();
 }
 
+std::size_t LoopbackTcpServer::getClosedConnectionCount() const {
+    std::lock_guard lock{mutex_};
+    std::size_t closed{};
+
+    for (const auto client : clientSockets_) {
+        const auto s = toNative(client);
+
+        // The client sends its handshake, which the server never reads: drain it until the end of the stream or until
+        // nothing more is ready.
+        while (true) {
+            fd_set readSet{};
+            FD_ZERO(&readSet);
+            FD_SET(s, &readSet);
+            timeval timeout{0, 0};
+
+            if (select(static_cast<int>(s) + 1, &readSet, nullptr, nullptr, &timeout) <= 0) {
+                break;
+            }
+
+            char buffer[4096];
+
+            if (recv(s, buffer, static_cast<int>(sizeof(buffer)), 0) <= 0) {
+                closed++;
+
+                break;
+            }
+        }
+    }
+
+    return closed;
+}
+
 std::string LoopbackTcpServer::getAddress() const {
     return "127.0.0.1:" + std::to_string(port_);
 }

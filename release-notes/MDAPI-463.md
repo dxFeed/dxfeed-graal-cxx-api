@@ -26,6 +26,15 @@
       the process, every function returns `DXFC_EC_ILLEGAL_STATE`; the functions of the last error keep working.
     * **\[BREAKING]** `dxfc_dxendpoint_get_feed()` and `dxfc_dxendpoint_get_publisher()` return
       `DXFC_EC_NOT_IMPLEMENTED` instead of `DXFC_EC_SUCCESS` without a handle.
+    * `dxfc_set_error_handler()` receives the errors that have no caller to return to (a failure in a callback, a
+      failure while an object is released), the warnings and the INFO messages, as `dxfc_error_info_t`; `NULL` turns
+      the delivery off.
+    * The state change listeners are thread-safe, and a listener removed by
+      `dxfc_dxendpoint_remove_state_change_listener()` can be added again (adding it did nothing before).
+    * **\[BREAKING]** `dxfc_dxendpoint_free()` removes the listeners added through the handle, waiting for their calls
+      in progress, so `user_data` may be freed after it returns; an endpoint of `dxfc_dxendpoint_create()`,
+      `dxfc_dxendpoint_create2()` or `dxfc_dxendpoint_builder_build()` is closed (it stayed open before). The listeners
+      are removed before the endpoint is closed, so they do not receive the `CLOSED` notification.
     * **\[BREAKING]** The functions of the header are marked `DXFC_EXPORT` instead of `DXFCPP_EXPORT`; the header no
       longer defines `DXFCPP_EXPORT`.
     * Windows: `dxFeedGraalCApi.dll` is built and installed with the static C runtime too, and is in the `-static-mt`

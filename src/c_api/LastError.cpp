@@ -5,6 +5,7 @@
 
 #include <cstring>
 #include <string>
+#include <utility>
 
 DXFCPP_BEGIN_NAMESPACE
 
@@ -98,6 +99,46 @@ void clearLastError() noexcept {
     if (threadLastError != nullptr) {
         threadLastError->clear();
     }
+}
+
+SavedLastError saveLastError() noexcept {
+    SavedLastError saved{};
+
+    saved.code = threadLastErrorCode;
+
+    if (const auto *lastError = threadLastError; lastError != nullptr) {
+        try {
+            saved.message = lastError->message;
+            saved.function = lastError->function;
+            saved.component = lastError->component;
+            saved.javaClassName = lastError->javaClassName;
+            saved.javaStackTrace = lastError->javaStackTrace;
+        } catch (...) {
+            // std::bad_alloc: the code is kept, the texts are dropped.
+            saved = SavedLastError{};
+            saved.code = threadLastErrorCode;
+        }
+    }
+
+    return saved;
+}
+
+void restoreLastError(SavedLastError &saved) noexcept {
+    threadLastErrorCode = saved.code;
+
+    // No texts to restore: the storage is not created for them.
+    auto *lastError = saved.message.empty() && threadLastError == nullptr ? nullptr : lastErrorForWrite();
+
+    if (lastError == nullptr) {
+        return;
+    }
+
+    // Moved, not copied: nothing allocates here.
+    lastError->message = std::move(saved.message);
+    lastError->function = std::move(saved.function);
+    lastError->component = std::move(saved.component);
+    lastError->javaClassName = std::move(saved.javaClassName);
+    lastError->javaStackTrace = std::move(saved.javaStackTrace);
 }
 
 dxfc_error_code_t getLastErrorCode() noexcept {

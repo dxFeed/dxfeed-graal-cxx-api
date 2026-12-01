@@ -7,9 +7,9 @@ and that the tests check: errors, handles, strings, callbacks, `NULL` arguments,
 > **Preliminary.** The C API is preliminary. Its functions, types and binary interface may change in a minor release until a version of
 > the C API is declared ready. The C++ API is not affected by this status.
 
-This document describes the target contract. The header of the current release does not follow all of it yet:
-the error handler (`dxfc_set_error_handler`) is not there yet, and the state change listeners do not follow all of
-[Callbacks](#callbacks) yet. The release notes name each change as it lands.
+This document describes the target contract. The scenario fuzzer of
+[How the contract is checked](#how-the-contract-is-checked) is not there yet. The release notes name each change as it
+lands.
 
 - [Choosing between the two C interfaces](#choosing-between-the-two-c-interfaces)
 - [Layers and libraries](#layers-and-libraries)
@@ -240,7 +240,7 @@ dxfc_error_code_t dxfc_set_error_handler(dxfc_error_handler_t handler, void *use
 - The process has one handler for the C API. Setting a handler replaces the previous one.
 - Setting `NULL` turns delivery off. Called outside callbacks of the library, it returns after every running call of
   the previous handler on other threads has finished; called inside a callback, including the handler itself, it does
-  not wait. Without a handler, errors go to the standard error stream.
+  not wait. Until a handler is set, errors go to the standard error stream.
 - The handler runs on the thread that reported the error, often a thread of the SDK, and may run on several threads at
   once: it must be thread-safe.
 - `info` and its strings are valid only during the call; copy what you need to keep. All strings are UTF-8 and never
@@ -265,7 +265,7 @@ typedef struct dxfc_dxpublisher_s *dxfc_dxpublisher_t;
   `DXFC_EC_INVALID_ARGUMENT`. A double free returns `DXFC_EC_INVALID_ARGUMENT`; it does not crash.
 - A handle is not a pointer to memory: never dereference it.
 - `dxfc_dxendpoint_free` releases the handle. An endpoint created by `dxfc_dxendpoint_create`,
-  `dxfc_dxendpoint_create2` or `dxfc_dxendpoint_builder_build` is closed when its last handle is freed. The default
+  `dxfc_dxendpoint_create2` or `dxfc_dxendpoint_builder_build` is closed when its handle is freed. The default
   endpoint returned by `dxfc_dxendpoint_get_instance` is shared by the process and stays open; each call returns a new
   handle to it with its own `user_data`, freed on its own.
 - `dxfc_dxendpoint_builder_free` releases a builder; building an endpoint does not free the builder.
@@ -409,7 +409,8 @@ out handle until the feed and the publisher are implemented. `connect` reports a
   APIs, is used by one thread at a time.
 - A call that races with `free` of the same handle either completes normally or returns `DXFC_EC_INVALID_ARGUMENT`; it
   never touches released memory.
-- The last error is per thread; the error handler and the listeners are per process.
+- The last error is per thread, the error handler is per process, and the state change listeners belong to the handle
+  they were added through.
 
 ## Process exit
 

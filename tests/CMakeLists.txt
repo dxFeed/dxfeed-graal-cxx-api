@@ -825,7 +825,11 @@ else ()
 endif ()
 
 add_test(NAME ${DXFC_C_API_TEST_TARGET} COMMAND ${DXFC_C_API_TEST_TARGET})
-set_tests_properties(${DXFC_C_API_TEST_TARGET} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "FAILED")
+# The library reports one message by itself, once per process: the scenario of an error handler that replaces itself
+# runs in a process of its own.
+add_test(NAME ${DXFC_C_API_TEST_TARGET}_ErrorHandlerReentry COMMAND ${DXFC_C_API_TEST_TARGET} error-handler-reentry)
+set_tests_properties(${DXFC_C_API_TEST_TARGET} ${DXFC_C_API_TEST_TARGET}_ErrorHandlerReentry PROPERTIES TIMEOUT 120
+        FAIL_REGULAR_EXPRESSION "FAILED")
 
 if (DXFCXX_UBSAN_ACTIVE)
     # The library is built with the vptr check of UBSan, whose runtime the C driver does not link.
@@ -833,7 +837,7 @@ if (DXFCXX_UBSAN_ACTIVE)
 endif ()
 
 if (DXFCXX_SANITIZERS_ENABLED)
-    set_tests_properties(${DXFC_C_API_TEST_TARGET} PROPERTIES ENVIRONMENT
+    set_tests_properties(${DXFC_C_API_TEST_TARGET} ${DXFC_C_API_TEST_TARGET}_ErrorHandlerReentry PROPERTIES ENVIRONMENT
             "UBSAN_OPTIONS=print_stacktrace=1;TSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/sanitizers/tsan.supp:second_deadlock_stack=1;${DXFC_LSAN_ISOLATE_ALIVE_OPTIONS}")
 endif ()
 

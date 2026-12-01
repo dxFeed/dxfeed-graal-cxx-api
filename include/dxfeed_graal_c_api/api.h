@@ -149,6 +149,85 @@ DXFC_EXPORT dxfc_error_code_t dxfc_get_last_error_message(dxfc_error_field_t fie
 DXFC_EXPORT void dxfc_clear_last_error(void);
 
 /**
+ * @brief The level of a report to the error handler, see dxfc_set_error_handler().
+ */
+typedef enum dxfc_error_level_t {
+    /// A failure.
+    DXFC_EL_ERROR = 0,
+
+    /// A warning: the call that reported it went on.
+    DXFC_EL_WARN,
+
+    /// A message of the library that is not a problem, for example the versions at the creation of the first endpoint.
+    DXFC_EL_INFO,
+} dxfc_error_level_t;
+
+/**
+ * @brief An error without a caller, passed to the error handler. It and its strings are valid only during the call of
+ * the handler.
+ *
+ * The struct only grows at the end: read `struct_size` before reading a member added in a later version.
+ */
+typedef struct dxfc_error_info_t {
+    /// The size of this struct in the library, `sizeof(dxfc_error_info_t)` of its version.
+    size_t struct_size;
+
+    /// The level of the report.
+    dxfc_error_level_t level;
+
+    /// The number of the report, from 1, increasing in the order of the reports.
+    uint64_t id;
+
+    /// The time of the report, in milliseconds since the UNIX epoch (UTC).
+    int64_t time;
+
+    /// A hash of the id of the thread that reported the error.
+    uint64_t thread_id;
+
+    /// The component of the library, for example `DXEndpoint`.
+    const char *component;
+
+    /// The source file and the line of the report.
+    const char *location;
+
+    /// The message.
+    const char *message;
+
+    /// The class of the Java exception, empty when the error is not a Java exception.
+    const char *java_class_name;
+
+    /// The stack trace of the Java exception, empty when the error is not a Java exception.
+    const char *java_stack_trace;
+} dxfc_error_info_t;
+
+/**
+ * @brief The error handler, see dxfc_set_error_handler().
+ *
+ * @param info The error; all its strings are UTF-8 and never `NULL`.
+ * @param user_data The value given to dxfc_set_error_handler().
+ */
+typedef void (*dxfc_error_handler_t)(const dxfc_error_info_t *info, void *user_data);
+
+/**
+ * Sets the error handler of the library: it receives the errors that have no caller to return to (a failure in a
+ * callback of the SDK, a failure while the library releases an object), the warnings and the INFO messages. Until a
+ * handler is set, they go to the standard error stream.
+ *
+ * The process has one handler: setting a handler replaces the previous one, `NULL` turns the delivery off. Called
+ * outside the callbacks of the library, the function returns after the running calls of the previous handler on the
+ * other threads have finished; called inside a callback, including the handler itself, it does not wait.
+ *
+ * The handler runs on the thread that reported the error, often a thread of the SDK, and may run on several threads at
+ * once: it must be thread-safe. It may call the functions of the library: an error that such a call reports is not
+ * delivered again. A call of the handler does not change the last error of the thread.
+ *
+ * @param handler The handler, or `NULL` to turn the delivery off.
+ * @param user_data The value passed to the handler; the library never reads it.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_set_error_handler(dxfc_error_handler_t handler, void *user_data);
+
+/**
  * Sets the system property indicated by the specified key.
  *
  * @param key The name of the system property (UTF-8 string).
@@ -656,6 +735,10 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_state(dxfc_dxendpoint_t endpoi
  * <p>Installed listener can be removed by dxfc_dxendpoint_remove_state_change_listener() function.
  * A @ref DXFC_DXENDPOINT_STATE_CLOSED "CLOSED" endpoint returns DXFC_EC_ILLEGAL_STATE.
  *
+ * <p>The listener is called on a thread of the library with the `user_data` of the handle. Adding a listener that the
+ * handle already has does nothing: it is called once per change. The listeners belong to the handle: another handle of
+ * the same endpoint has its own. The function is thread-safe and may be called from a listener.
+ *
  * @param endpoint The dxFeed endpoint
  * @param listener The listener to add
  * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
@@ -666,6 +749,11 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_add_state_change_listener(dxfc_dxe
 /**
  * Removes a listener notified about changes in @ref dxfc_dxendpoint_get_state() "state" property.
  * It removes the listener previously installed with the dxfc_dxendpoint_add_state_change_listener () function.
+ *
+ * <p>The listener is not called after this function returns: it waits for the calls of the listener in progress on the
+ * other threads. Called from a listener or another callback of the library, it does not wait, so a call in progress on
+ * another thread may still run. Removing a listener that the handle does not have does nothing; a removed listener can
+ * be added again. The function is thread-safe.
  *
  * @param endpoint The dxFeed endpoint
  * @param listener The listener to remove
@@ -696,8 +784,17 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_publisher(dxfc_dxendpoint_t en
                                                             DXFC_OUT dxfc_dxpublisher_t *publisher);
 
 /**
- * Removes the dxFeed endpoint from the registry.
- * @param endpoint The dxFeed endpoint to remove
+ * Frees the handle of an endpoint.
+ *
+ * <p>The listeners added through the handle are removed as by dxfc_dxendpoint_remove_state_change_listener(): they are
+ * not called after this function returns, and it does not wait when called from a callback of the library. An endpoint
+ * of dxfc_dxendpoint_create(), dxfc_dxendpoint_create2() or dxfc_dxendpoint_builder_build() is closed (on another
+ * thread when the function is called from a callback of the library); the default endpoint of
+ * dxfc_dxendpoint_get_instance() stays open. The listeners are removed before the endpoint is closed, so they do not
+ * receive the DXFC_DXENDPOINT_STATE_CLOSED notification: close the endpoint first (dxfc_dxendpoint_close()) to see it.
+ * The handle is invalid afterwards, even when the function fails.
+ *
+ * @param endpoint The dxFeed endpoint to free
  * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_free(dxfc_dxendpoint_t endpoint);

@@ -204,14 +204,19 @@ TEST_CASE("dxfc_dxendpoint_builder_t: the state follows connect, disconnect and 
     }));
     REQUIRE(waitForChangeTo(DXFC_DXENDPOINT_STATE_CONNECTED, 2));
 
-    // Remove the listener before close(): a notification can still arrive after dxfc_dxendpoint_free() and would
-    // use the dangling userData (static analysis report, API-14; fixed in the lifetime ticket).
-    REQUIRE(dxfc_dxendpoint_remove_state_change_listener(endpoint, stateChangeListener) == DXFC_EC_SUCCESS);
-    REQUIRE(dxfc_dxendpoint_close(endpoint) == DXFC_EC_SUCCESS);
-    REQUIRE(cApiGetState(endpoint) == DXFC_DXENDPOINT_STATE_CLOSED);
-
+    // Freed while connected, with the listener: free() removes it and closes the endpoint, and the listener is not
+    // called afterwards, so its userData may go away.
     REQUIRE(dxfc_dxendpoint_free(endpoint) == DXFC_EC_SUCCESS);
     REQUIRE(dxfc_dxendpoint_builder_free(builder) == DXFC_EC_SUCCESS);
+
+    const auto changesAfterFree = changes.toString();
+
+    // The endpoint was created through the C API, so free() closed it: the server sees every connection closed.
+    CHECK(test::waitUntil([&] {
+        return server.getClosedConnectionCount() == server.getAcceptedConnectionCount();
+    }));
+    CHECK(changes.toString() == changesAfterFree);
+    CHECK(changes.countChangesTo(DXFC_DXENDPOINT_STATE_CLOSED) == 0);
 }
 
 TEST_CASE("dxfc_dxendpoint_t: invalid UTF-8 is an error code, not an exception") {

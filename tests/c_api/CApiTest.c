@@ -3,8 +3,9 @@
 
 /*
  * The contract of the C API (C_API.md) from a program in C11 that sees only the C header: every NULL argument that the
- * table of the document forbids, the last error of the thread, the handles, the caller buffers and the states of an
- * endpoint. A failed check prints "FAILED" and the program returns 1.
+ * table of the document forbids, the last error of the thread, the error handler, the handles, the caller buffers, the
+ * states of an endpoint, its listeners and freeing it while they run. A failed check prints "FAILED" and the program
+ * returns 1.
  */
 
 #ifndef _WIN32
@@ -588,9 +589,346 @@ static void test_two_threads(void) {
     EXPECT_SUCCESS(dxfc_dxendpoint_free(java_endpoint));
 }
 
-int main(void) {
-    printf("C API %d.%d.%d\n", DXFC_API_VERSION_MAJOR, DXFC_API_VERSION_MINOR, DXFC_API_VERSION_PATCH);
+/* Waits up to 10 seconds until the value reaches the expected one. */
+static int wait_for(test_atomic_t *value, long long expected) {
+    int waited = 0;
 
+    while (atomic_load_value(value) < expected && waited < 10000) {
+        sleep_ms(10);
+        waited += 10;
+    }
+
+    return atomic_load_value(value) >= expected;
+}
+
+/*
+ * The error handler. The library reports one message by itself: the INFO line of the versions at the first creation of
+ * an endpoint in the process, on the creating thread. So the handler is checked first, and the scenario of a handler
+ * that sets the handler again runs in a process of its own (see main).
+ */
+static int handler_marker;
+static test_atomic_t handler_calls;
+static test_atomic_t handler_entered;
+static test_atomic_t handler_done;
+static test_atomic_t handler_fields_valid;
+
+static void blocking_handler(const dxfc_error_info_t *info, void *user_data) {
+    dxfc_dxendpoint_role_t role = DXFC_DXENDPOINT_ROLE_FEED;
+    int valid = 1;
+
+    atomic_increment(&handler_calls);
+
+    valid = valid && user_data == &handler_marker;
+    valid = valid && info->struct_size == sizeof(dxfc_error_info_t);
+    valid = valid && info->level == DXFC_EL_INFO;
+    valid = valid && info->id >= 1 && info->time > 0;
+    valid = valid && info->component != NULL && strcmp(info->component, "DXEndpoint") == 0;
+    valid = valid && info->message != NULL && strstr(info->message, "dxFeed Graal") != NULL;
+    valid = valid && info->location != NULL && info->java_class_name != NULL && info->java_class_name[0] == '\0';
+    valid = valid && info->java_stack_trace != NULL && info->java_stack_trace[0] == '\0';
+
+    /* The handler may call the library. */
+    valid = valid && dxfc_dxendpoint_get_role(NULL, &role) == DXFC_EC_INVALID_ARGUMENT;
+    valid = valid && dxfc_get_last_error() == DXFC_EC_INVALID_ARGUMENT;
+    atomic_store_value(&handler_fields_valid, valid ? 1 : 2);
+
+    /* Long enough for the main thread to replace the handler meanwhile: the replacement waits for this call. */
+    atomic_store_value(&handler_entered, 1);
+    sleep_ms(300);
+    atomic_store_value(&handler_done, 1);
+}
+
+THREAD_FUNCTION(first_endpoint_thread) {
+    dxfc_dxendpoint_t endpoint = NULL;
+
+    (void)argument;
+    EXPECT_SUCCESS(dxfc_dxendpoint_create(NULL, &endpoint));
+    EXPECT_SUCCESS(dxfc_dxendpoint_free(endpoint));
+
+    THREAD_RETURN;
+}
+
+static void test_error_handler(void) {
+    test_thread_t thread;
+
+    EXPECT_SUCCESS(dxfc_set_error_handler(blocking_handler, &handler_marker));
+
+    if (!start_thread(&thread, first_endpoint_thread)) {
+        CHECK(!"the thread was not started");
+
+        return;
+    }
+
+    CHECK(wait_for(&handler_entered, 1));
+
+    /* Called outside callbacks, the replacement returns after the running call of the previous handler. */
+    EXPECT_SUCCESS(dxfc_set_error_handler(NULL, NULL));
+    CHECK(atomic_load_value(&handler_done) == 1);
+
+    join_thread(thread);
+    CHECK(atomic_load_value(&handler_calls) == 1);
+    CHECK(atomic_load_value(&handler_fields_valid) == 1);
+}
+
+static test_atomic_t reentry_calls;
+static test_atomic_t reentry_results_valid;
+
+static void reentrant_handler(const dxfc_error_info_t *info, void *user_data) {
+    int valid = 1;
+
+    (void)info;
+    (void)user_data;
+    atomic_increment(&reentry_calls);
+
+    /* Inside the handler, replacing it does not wait for the call that runs on this thread. */
+    valid = valid && dxfc_set_error_handler(reentrant_handler, NULL) == DXFC_EC_SUCCESS;
+    valid = valid && dxfc_set_error_handler(NULL, NULL) == DXFC_EC_SUCCESS;
+    atomic_store_value(&reentry_results_valid, valid ? 1 : 2);
+}
+
+/* A process of its own: the handler that receives the INFO line sets the handler from inside. */
+static void test_error_handler_reentry(void) {
+    dxfc_dxendpoint_t endpoint = NULL;
+
+    EXPECT_SUCCESS(dxfc_set_error_handler(reentrant_handler, NULL));
+    EXPECT_SUCCESS(dxfc_dxendpoint_create(NULL, &endpoint));
+    CHECK(atomic_load_value(&reentry_calls) == 1);
+    CHECK(atomic_load_value(&reentry_results_valid) == 1);
+    EXPECT_SUCCESS(dxfc_dxendpoint_free(endpoint));
+    EXPECT_SUCCESS(dxfc_set_error_handler(NULL, NULL));
+}
+
+/*
+ * Listeners added, added again, removed and added again: each is called once per change. The calls of the first
+ * listener are compared with those of a listener added once, so the retries of the connection do not matter.
+ */
+static int listener_marker;
+static test_atomic_t first_listener_calls;
+static test_atomic_t second_listener_calls;
+static test_atomic_t listener_user_data_valid;
+
+static void count_connecting(test_atomic_t *calls, dxfc_dxendpoint_state_t new_state, void *user_data) {
+    if (user_data != &listener_marker) {
+        atomic_store_value(&listener_user_data_valid, 2);
+    }
+
+    if (new_state == DXFC_DXENDPOINT_STATE_CONNECTING) {
+        atomic_increment(calls);
+    }
+}
+
+static void first_listener(dxfc_dxendpoint_state_t old_state, dxfc_dxendpoint_state_t new_state, void *user_data) {
+    (void)old_state;
+    count_connecting(&first_listener_calls, new_state, user_data);
+}
+
+static void second_listener(dxfc_dxendpoint_state_t old_state, dxfc_dxendpoint_state_t new_state, void *user_data) {
+    (void)old_state;
+    count_connecting(&second_listener_calls, new_state, user_data);
+}
+
+static void test_listeners(void) {
+    dxfc_dxendpoint_t endpoint = NULL;
+    long long calls = 0;
+
+    atomic_store_value(&listener_user_data_valid, 1);
+    EXPECT_SUCCESS(dxfc_dxendpoint_create2(DXFC_DXENDPOINT_ROLE_FEED, &listener_marker, &endpoint));
+    EXPECT_SUCCESS(dxfc_dxendpoint_add_state_change_listener(endpoint, first_listener));
+    EXPECT_SUCCESS(dxfc_dxendpoint_add_state_change_listener(endpoint, first_listener));
+    EXPECT_SUCCESS(dxfc_dxendpoint_remove_state_change_listener(endpoint, first_listener));
+    EXPECT_SUCCESS(dxfc_dxendpoint_remove_state_change_listener(endpoint, first_listener));
+    EXPECT_SUCCESS(dxfc_dxendpoint_add_state_change_listener(endpoint, first_listener));
+    EXPECT_SUCCESS(dxfc_dxendpoint_add_state_change_listener(endpoint, first_listener));
+    EXPECT_SUCCESS(dxfc_dxendpoint_add_state_change_listener(endpoint, second_listener));
+
+    EXPECT_SUCCESS(dxfc_dxendpoint_connect(endpoint, "127.0.0.1:1"));
+    CHECK(wait_for(&second_listener_calls, 1));
+    EXPECT_SUCCESS(dxfc_dxendpoint_disconnect(endpoint));
+    sleep_ms(200);
+    CHECK(atomic_load_value(&first_listener_calls) == atomic_load_value(&second_listener_calls));
+    CHECK(atomic_load_value(&first_listener_calls) >= 1);
+
+    /* A removed listener is not called. */
+    EXPECT_SUCCESS(dxfc_dxendpoint_remove_state_change_listener(endpoint, first_listener));
+    calls = atomic_load_value(&second_listener_calls);
+    EXPECT_SUCCESS(dxfc_dxendpoint_connect(endpoint, "127.0.0.1:1"));
+    CHECK(wait_for(&second_listener_calls, calls + 1));
+    EXPECT_SUCCESS(dxfc_dxendpoint_disconnect(endpoint));
+    sleep_ms(200);
+    CHECK(atomic_load_value(&first_listener_calls) < atomic_load_value(&second_listener_calls));
+
+    CHECK(atomic_load_value(&listener_user_data_valid) == 1);
+    EXPECT_SUCCESS(dxfc_dxendpoint_free(endpoint));
+}
+
+/* free() from another thread while the listener runs: it waits for the call, and the listener is not called again. */
+static test_atomic_t slow_listener_calls;
+static test_atomic_t slow_listener_entered;
+static test_atomic_t slow_listener_done;
+
+static void slow_listener(dxfc_dxendpoint_state_t old_state, dxfc_dxendpoint_state_t new_state, void *user_data) {
+    (void)old_state;
+    (void)new_state;
+    (void)user_data;
+    atomic_increment(&slow_listener_calls);
+
+    if (atomic_load_value(&slow_listener_entered) == 0) {
+        atomic_store_value(&slow_listener_entered, 1);
+        sleep_ms(300);
+        atomic_store_value(&slow_listener_done, 1);
+    }
+}
+
+static void test_free_waits_for_listeners(void) {
+    dxfc_dxendpoint_t endpoint = NULL;
+    long long calls = 0;
+
+    EXPECT_SUCCESS(dxfc_dxendpoint_create2(DXFC_DXENDPOINT_ROLE_FEED, NULL, &endpoint));
+    EXPECT_SUCCESS(dxfc_dxendpoint_add_state_change_listener(endpoint, slow_listener));
+    EXPECT_SUCCESS(dxfc_dxendpoint_connect(endpoint, "127.0.0.1:1"));
+    CHECK(wait_for(&slow_listener_entered, 1));
+
+    /* Freed while connecting, without removing the listener or closing the endpoint first. */
+    EXPECT_SUCCESS(dxfc_dxendpoint_free(endpoint));
+    CHECK(atomic_load_value(&slow_listener_done) == 1);
+
+    calls = atomic_load_value(&slow_listener_calls);
+    sleep_ms(200);
+    CHECK(atomic_load_value(&slow_listener_calls) == calls);
+}
+
+/* free() from a listener of the same handle: no deadlock, and the listener is not called again. */
+static test_atomic_t freeing_endpoint;
+static test_atomic_t freeing_listener_calls;
+static test_atomic_t freeing_listener_result;
+
+static void freeing_listener(dxfc_dxendpoint_state_t old_state, dxfc_dxendpoint_state_t new_state, void *user_data) {
+    dxfc_dxendpoint_t endpoint = (dxfc_dxendpoint_t)(uintptr_t)atomic_load_value(&freeing_endpoint);
+
+    (void)old_state;
+    (void)new_state;
+    (void)user_data;
+    atomic_increment(&freeing_listener_calls);
+
+    if (atomic_load_value(&freeing_listener_result) == 0) {
+        atomic_store_value(&freeing_listener_result, dxfc_dxendpoint_free(endpoint) == DXFC_EC_SUCCESS ? 1 : 2);
+    }
+}
+
+static void test_free_from_listener(void) {
+    dxfc_dxendpoint_t endpoint = NULL;
+    dxfc_dxendpoint_state_t state = DXFC_DXENDPOINT_STATE_NOT_CONNECTED;
+
+    EXPECT_SUCCESS(dxfc_dxendpoint_create2(DXFC_DXENDPOINT_ROLE_FEED, NULL, &endpoint));
+    atomic_store_value(&freeing_endpoint, (long long)(uintptr_t)endpoint);
+    EXPECT_SUCCESS(dxfc_dxendpoint_add_state_change_listener(endpoint, freeing_listener));
+    EXPECT_SUCCESS(dxfc_dxendpoint_connect(endpoint, "127.0.0.1:1"));
+    CHECK(wait_for(&freeing_listener_result, 1));
+    CHECK(atomic_load_value(&freeing_listener_result) == 1);
+
+    sleep_ms(200);
+    CHECK(atomic_load_value(&freeing_listener_calls) == 1);
+    EXPECT_INVALID(dxfc_dxendpoint_get_state(endpoint, &state), "dxfc_dxendpoint_get_state", "not a valid handle");
+}
+
+/* Listeners added and removed on two threads while a third connects and disconnects (run under ThreadSanitizer). */
+enum { STRESS_ITERATIONS = 100 };
+
+static dxfc_dxendpoint_t stress_endpoint;
+static test_atomic_t stress_threads_ready;
+
+static void wait_for_stress_threads(void) {
+    atomic_increment(&stress_threads_ready);
+
+    while (atomic_load_value(&stress_threads_ready) < 3) {
+        sleep_ms(1);
+    }
+}
+
+static void stress_add_remove(dxfc_dxendpoint_state_change_listener stress_listener) {
+    int i = 0;
+
+    wait_for_stress_threads();
+
+    for (i = 0; i < STRESS_ITERATIONS; i++) {
+        EXPECT_SUCCESS(dxfc_dxendpoint_add_state_change_listener(stress_endpoint, stress_listener));
+        EXPECT_SUCCESS(dxfc_dxendpoint_remove_state_change_listener(stress_endpoint, stress_listener));
+    }
+}
+
+THREAD_FUNCTION(stress_first_thread) {
+    (void)argument;
+    stress_add_remove(first_listener);
+
+    THREAD_RETURN;
+}
+
+THREAD_FUNCTION(stress_second_thread) {
+    (void)argument;
+    stress_add_remove(second_listener);
+
+    THREAD_RETURN;
+}
+
+THREAD_FUNCTION(stress_connect_thread) {
+    int i = 0;
+
+    (void)argument;
+    wait_for_stress_threads();
+
+    for (i = 0; i < STRESS_ITERATIONS; i++) {
+        EXPECT_SUCCESS(dxfc_dxendpoint_connect(stress_endpoint, "127.0.0.1:1"));
+        EXPECT_SUCCESS(dxfc_dxendpoint_disconnect(stress_endpoint));
+    }
+
+    THREAD_RETURN;
+}
+
+static void test_listener_threads(void) {
+    test_thread_t threads[3];
+    int started[3];
+    int i = 0;
+
+    EXPECT_SUCCESS(dxfc_dxendpoint_create2(DXFC_DXENDPOINT_ROLE_FEED, &listener_marker, &stress_endpoint));
+
+    started[0] = start_thread(&threads[0], stress_first_thread);
+    started[1] = start_thread(&threads[1], stress_second_thread);
+    started[2] = start_thread(&threads[2], stress_connect_thread);
+
+    for (i = 0; i < 3; i++) {
+        if (!started[i]) {
+            CHECK(!"a thread was not started");
+            /* The started threads do not wait for it. */
+            atomic_increment(&stress_threads_ready);
+        }
+    }
+
+    for (i = 0; i < 3; i++) {
+        if (started[i]) {
+            join_thread(threads[i]);
+        }
+    }
+
+    /* Freed with a listener left on it. */
+    EXPECT_SUCCESS(dxfc_dxendpoint_add_state_change_listener(stress_endpoint, second_listener));
+    EXPECT_SUCCESS(dxfc_dxendpoint_free(stress_endpoint));
+}
+
+/* The default endpoint is shared by the process: freeing one of its handles does not close it. */
+static void test_free_default_endpoint(void) {
+    dxfc_dxendpoint_t first = NULL;
+    dxfc_dxendpoint_t second = NULL;
+    dxfc_dxendpoint_state_t state = DXFC_DXENDPOINT_STATE_CLOSED;
+
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_instance2(DXFC_DXENDPOINT_ROLE_FEED, NULL, &first));
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_instance2(DXFC_DXENDPOINT_ROLE_FEED, NULL, &second));
+    EXPECT_SUCCESS(dxfc_dxendpoint_free(first));
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_state(second, &state));
+    CHECK(state != DXFC_DXENDPOINT_STATE_CLOSED);
+    EXPECT_SUCCESS(dxfc_dxendpoint_free(second));
+}
+
+static void test_c_api(void) {
     test_last_error();
     test_null_arguments();
     test_handles();
@@ -599,6 +937,23 @@ int main(void) {
     test_states();
     test_waits_inside_a_callback();
     test_two_threads();
+    test_listeners();
+    test_free_waits_for_listeners();
+    test_free_from_listener();
+    test_listener_threads();
+    test_free_default_endpoint();
+}
+
+int main(int argc, char **argv) {
+    printf("C API %d.%d.%d\n", DXFC_API_VERSION_MAJOR, DXFC_API_VERSION_MINOR, DXFC_API_VERSION_PATCH);
+
+    if (argc > 1 && strcmp(argv[1], "error-handler-reentry") == 0) {
+        test_error_handler_reentry();
+    } else {
+        /* First: the INFO line of the versions comes with the first endpoint of the process. */
+        test_error_handler();
+        test_c_api();
+    }
 
     if (atomic_load_value(&failures) != 0) {
         fprintf(stderr, "FAILED: %lld checks\n", atomic_load_value(&failures));

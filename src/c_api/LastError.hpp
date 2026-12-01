@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <string>
 #include <string_view>
 #include <type_traits>
 
@@ -34,6 +35,30 @@ void setLastError(dxfc_error_code_t code, std::string_view function, std::string
 
 /// Clears the last error of the calling thread; it does not allocate.
 void clearLastError() noexcept;
+
+/// A copy of the last error of a thread, see saveLastError().
+struct SavedLastError final {
+    dxfc_error_code_t code{DXFC_EC_SUCCESS};
+    std::string message{};
+    std::string function{};
+    std::string component{};
+    std::string javaClassName{};
+    std::string javaStackTrace{};
+};
+
+/**
+ * Copies the last error of the calling thread, to restore it after a callback of the user that may call the library.
+ *
+ * @return The copy. A failed allocation keeps the code and leaves the texts empty.
+ */
+SavedLastError saveLastError() noexcept;
+
+/**
+ * Makes a saved copy the last error of the calling thread again. The texts are moved out of the copy.
+ *
+ * @param saved The copy from saveLastError() on this thread.
+ */
+void restoreLastError(SavedLastError &saved) noexcept;
 
 /// @return The code of the last error of the calling thread, DXFC_EC_SUCCESS when there is none.
 dxfc_error_code_t getLastErrorCode() noexcept;
