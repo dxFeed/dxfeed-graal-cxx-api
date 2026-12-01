@@ -677,10 +677,17 @@ foreach (DXFC_EXIT_VARIANT IN LISTS DXFC_EXIT_VARIANTS)
     target_link_libraries(${DXFC_C_API_EXIT_TARGET} PRIVATE dxfcxx_mingw_debug_link_options_interface dxfcxx_warnings)
     set_target_properties(${DXFC_C_API_EXIT_TARGET} PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
 
-    foreach (DXFC_EXIT_SCENARIO c-api-endpoint two-libraries)
+    foreach (DXFC_EXIT_SCENARIO c-api-endpoint two-libraries after-shutdown)
         set(DXFC_EXIT_TEST ${DXFC_C_API_EXIT_TARGET}_${DXFC_EXIT_SCENARIO})
         add_test(NAME ${DXFC_EXIT_TEST} COMMAND ${DXFC_C_API_EXIT_TARGET} ${DXFC_EXIT_SCENARIO})
         set_tests_properties(${DXFC_EXIT_TEST} PROPERTIES TIMEOUT 60)
+
+        # The handler of std::atexit must have run: the test fails without its line.
+        if (DXFC_EXIT_SCENARIO STREQUAL "after-shutdown")
+            set_tests_properties(${DXFC_EXIT_TEST} PROPERTIES
+                    PASS_REGULAR_EXPRESSION "after-shutdown: DXFC_EC_ILLEGAL_STATE"
+                    FAIL_REGULAR_EXPRESSION "Exception:;Expected ")
+        endif ()
 
         if (DXFCXX_SANITIZERS_ENABLED)
             set_tests_properties(${DXFC_EXIT_TEST} PROPERTIES ENVIRONMENT
@@ -797,6 +804,37 @@ if (WIN32)
     set_target_properties(${DXFC_WINDOWS_MACROS_TARGET} PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
     add_test(NAME ${DXFC_WINDOWS_MACROS_TARGET} COMMAND ${DXFC_WINDOWS_MACROS_TARGET})
     set_tests_properties(${DXFC_WINDOWS_MACROS_TARGET} PROPERTIES TIMEOUT 60)
+endif ()
+
+# The contract of the C API (C_API.md) checked from a program in C11 that sees only the C header: the NULL arguments,
+# the last error of the thread, the handles, the caller buffers and the states of an endpoint.
+enable_language(C)
+set(DXFC_C_API_TEST_TARGET dxFeedGraalCxxApi_CApi)
+add_executable(${DXFC_C_API_TEST_TARGET} c_api/CApiTest.c)
+list(APPEND DXFC_TEST_TARGETS ${DXFC_C_API_TEST_TARGET})
+target_link_libraries(${DXFC_C_API_TEST_TARGET} PRIVATE dxfc $<BUILD_INTERFACE:dxfcxx_sanitizers>)
+set_target_properties(${DXFC_C_API_TEST_TARGET} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+
+if (MSVC)
+    target_compile_options(${DXFC_C_API_TEST_TARGET} PRIVATE /W4 $<$<BOOL:${DXFCXX_WARNINGS_AS_ERRORS}>:/WX>)
+else ()
+    target_compile_options(${DXFC_C_API_TEST_TARGET} PRIVATE -Wall -Wextra -pedantic
+            $<$<BOOL:${DXFCXX_WARNINGS_AS_ERRORS}>:-Werror>)
+    find_package(Threads REQUIRED)
+    target_link_libraries(${DXFC_C_API_TEST_TARGET} PRIVATE Threads::Threads)
+endif ()
+
+add_test(NAME ${DXFC_C_API_TEST_TARGET} COMMAND ${DXFC_C_API_TEST_TARGET})
+set_tests_properties(${DXFC_C_API_TEST_TARGET} PROPERTIES TIMEOUT 120 FAIL_REGULAR_EXPRESSION "FAILED")
+
+if (DXFCXX_UBSAN_ACTIVE)
+    # The library is built with the vptr check of UBSan, whose runtime the C driver does not link.
+    set_target_properties(${DXFC_C_API_TEST_TARGET} PROPERTIES LINKER_LANGUAGE CXX)
+endif ()
+
+if (DXFCXX_SANITIZERS_ENABLED)
+    set_tests_properties(${DXFC_C_API_TEST_TARGET} PROPERTIES ENVIRONMENT
+            "UBSAN_OPTIONS=print_stacktrace=1;TSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/sanitizers/tsan.supp:second_deadlock_stack=1;${DXFC_LSAN_ISOLATE_ALIVE_OPTIONS}")
 endif ()
 
 # Calls that must not compile (see compile-fail/CMakeLists.txt).

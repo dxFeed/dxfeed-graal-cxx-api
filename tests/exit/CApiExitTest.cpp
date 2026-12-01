@@ -3,8 +3,9 @@
 
 // The process ends when main() returns while the Graal threads of the shared C API library (dxfc) are still running.
 // c-api-endpoint uses only the C API. two-libraries uses the C API and the C++ library in one process: two Graal isolates
-// (C_API.md, "Two instances in one process"), each must work and keep its own system properties. Each scenario is a
-// separate process, and the test fails by its timeout when the process hangs at exit. Usage: <executable> <scenario>.
+// (C_API.md, "Two instances in one process"), each must work and keep its own system properties. after-shutdown calls
+// the C API from a handler of std::atexit that runs after the library has shut down. Each scenario is a separate
+// process, and the test fails by its timeout when the process hangs at exit. Usage: <executable> <scenario>.
 
 #include <dxfeed_graal_c_api/api.h>
 #include <dxfeed_graal_cpp_api/api.hpp>
@@ -12,6 +13,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <memory>
 #include <stdexcept>
@@ -91,7 +93,7 @@ int twoLibraries() {
 
     char buffer[16]{};
 
-    require(dxfc_system_get_property(key, buffer, sizeof(buffer)) == DXFC_EC_SUCCESS,
+    require(dxfc_system_get_property(key, buffer, sizeof(buffer), nullptr) == DXFC_EC_SUCCESS,
             "dxfc_system_get_property() failed");
     require(std::string_view{buffer} == "c", "The C API does not see its own system property");
     require(System::getProperty(key) == "cxx",
@@ -103,11 +105,33 @@ int twoLibraries() {
     return 0;
 }
 
+// Runs after the exit handler of the library (registered later, when the isolate is created), so the library is shut
+// down: every function returns DXFC_EC_ILLEGAL_STATE and keeps the last error.
+void checkAfterShutdown() {
+    if (dxfc_system_set_property("dxfc.test.late", "late") != DXFC_EC_ILLEGAL_STATE ||
+        dxfc_get_last_error() != DXFC_EC_ILLEGAL_STATE) {
+        std::fputs("Expected DXFC_EC_ILLEGAL_STATE after the shutdown of the library\n", stderr);
+        std::fflush(stderr);
+        std::_Exit(1);
+    }
+
+    std::puts("after-shutdown: DXFC_EC_ILLEGAL_STATE");
+    std::fflush(stdout);
+}
+
+int afterShutdown() {
+    require(std::atexit(checkAfterShutdown) == 0, "std::atexit() failed");
+    require(dxfc_system_set_property("dxfc.test.late", "early") == DXFC_EC_SUCCESS,
+            "dxfc_system_set_property() failed");
+
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char *argv[]) {
     if (argc != 2) {
-        std::fputs("Usage: <executable> c-api-endpoint | two-libraries\n", stderr);
+        std::fputs("Usage: <executable> c-api-endpoint | two-libraries | after-shutdown\n", stderr);
 
         return 1;
     }
@@ -123,6 +147,10 @@ int main(int argc, char *argv[]) {
 
         if (scenario == "two-libraries") {
             return twoLibraries();
+        }
+
+        if (scenario == "after-shutdown") {
+            return afterShutdown();
         }
     } catch (const std::exception &e) {
         std::fprintf(stderr, "Exception: %s\n", e.what());

@@ -1,6 +1,7 @@
 # Exported symbols of the shared library of the C API (dxfc), the same on every platform: only the dxfc_ functions.
 # Checked by scripts/symbols.py compare in the symbols job of CI.
 std-total: 0
+dxfc_clear_last_error
 dxfc_dxendpoint_add_state_change_listener
 dxfc_dxendpoint_await_not_connected
 dxfc_dxendpoint_await_processed
@@ -30,5 +31,7 @@ dxfc_dxendpoint_password
 dxfc_dxendpoint_reconnect
 dxfc_dxendpoint_remove_state_change_listener
 dxfc_dxendpoint_user
+dxfc_get_last_error
+dxfc_get_last_error_message
 dxfc_system_get_property
 dxfc_system_set_property

@@ -8,8 +8,8 @@ and that the tests check: errors, handles, strings, callbacks, `NULL` arguments,
 > the C API is declared ready. The C++ API is not affected by this status.
 
 This document describes the target contract. The header of the current release does not follow all of it yet:
-today, every failure returns `DXFC_EC_ERROR`, there is no last error, and handles are `void *`. The release notes
-name each change as it lands.
+the error handler (`dxfc_set_error_handler`) is not there yet, and the state change listeners do not follow all of
+[Callbacks](#callbacks) yet. The release notes name each change as it lands.
 
 - [Choosing between the two C interfaces](#choosing-between-the-two-c-interfaces)
 - [Layers and libraries](#layers-and-libraries)
@@ -91,7 +91,7 @@ with the shared `dxfcxx` is not supported: the executable and the shared library
 - `DXFC_API_VERSION` in the header and the `VERSION` and `SOVERSION` of `dxfc` are independent of the version of the
   C++ library.
 - While the C API is preliminary, its version is `0.y` and a minor release may change it, so the `SOVERSION` is `0.y`
-  too: `libdxFeedGraalCApi.so.0.1` on Linux, `libdxFeedGraalCApi.0.1.dylib` on macOS. From `1.0` it is the major
+  too: `libdxFeedGraalCApi.so.0.2` on Linux, `libdxFeedGraalCApi.0.2.dylib` on macOS. From `1.0` it is the major
   version.
 - A pull request that changes the interface (the declarations of the header) raises the minor or the major version
   of `DXFC_API_VERSION_*` in `api.h` (a patch release does not change the interface): the release scripts do not
@@ -275,7 +275,7 @@ typedef struct dxfc_dxpublisher_s *dxfc_dxpublisher_t;
 ## Strings
 
 - Every string is UTF-8 and NUL-terminated. An argument string that is not valid UTF-8 is rejected with
-  `DXFC_EC_JAVA_EXCEPTION`, because the Java side checks it.
+  `DXFC_EC_INVALID_ARGUMENT` before it reaches the Java code.
 - The library copies every argument string before the function returns; the caller may free it at once.
 - The library never returns a pointer to a string it owns, except in `dxfc_error_info_t` during a call of the error
   handler. Strings are returned by copying into caller buffers, see [Caller buffers](#caller-buffers).
@@ -339,7 +339,7 @@ A `NULL` handle is always invalid. A value of an enumeration out of its range re
 | `dxfc_system_get_property` | `buffer` (only with `buffer_size` 0), `required_size` (except in a size query) | `key` |
 | `dxfc_dxendpoint_new_builder` | | `builder` (out) |
 | `dxfc_dxendpoint_builder_with_role` | | `builder` |
-| `dxfc_dxendpoint_builder_with_name` | | `builder`, `name` |
+| `dxfc_dxendpoint_builder_with_name` | | `builderHandle`, `name` |
 | `dxfc_dxendpoint_builder_with_property` | | `builder`, `key`, `value` |
 | `dxfc_dxendpoint_builder_with_properties` | `properties` (only with `size` 0) | `builder`; each `properties[i]` and its `key` and `value` |
 | `dxfc_dxendpoint_builder_supports_property` | | `builder`, `key`, `supports` (out) |
@@ -373,8 +373,8 @@ A `NULL` handle is always invalid. A value of an enumeration out of its range re
 
 `dxfc_system_get_property` gains the `required_size` parameter. A property that is not set reads as an empty string.
 
-`dxfc_dxendpoint_builder_with_properties` checks every pair for `NULL` before it sets any. A pair that the Java code
-rejects (for example, a key that is not valid UTF-8) fails the call, and the pairs before it stay set.
+`dxfc_dxendpoint_builder_with_properties` checks every pair for `NULL` before it sets any. A pair that is rejected
+later (for example, a key that is not valid UTF-8) fails the call, and the pairs before it stay set.
 
 ## Endpoint states
 
@@ -397,15 +397,18 @@ library shut down at process exit, every function returns `DXFC_EC_ILLEGAL_STATE
 | `free` | `SUCCESS` | `SUCCESS` | `SUCCESS`, does not wait, see [Freeing an endpoint](#freeing-an-endpoint-with-live-listeners) |
 
 `dxfc_dxendpoint_get_feed` and `dxfc_dxendpoint_get_publisher` return `DXFC_EC_NOT_IMPLEMENTED` and do not write the
-out handle until the feed and the publisher are implemented. `connect` reports an invalid address as
+out handle until the feed and the publisher are implemented. `connect` reports an address of a web service
+(`http://`, `https://`, `ws://`, `wss://`) as `DXFC_EC_INVALID_ARGUMENT` and an address that the Java code rejects as
 `DXFC_EC_JAVA_EXCEPTION`.
 
 ## Threads
 
 - Every function may be called from any thread. The library attaches the thread to its Graal isolate on the first
   call; the caller does not manage isolate threads.
-- A handle may be used from several threads at once. A call that races with `free` of the same handle either completes
-  normally or returns `DXFC_EC_INVALID_ARGUMENT`; it never touches released memory.
+- A handle of an endpoint may be used from several threads at once. A builder, like the builders of the C++ and Java
+  APIs, is used by one thread at a time.
+- A call that races with `free` of the same handle either completes normally or returns `DXFC_EC_INVALID_ARGUMENT`; it
+  never touches released memory.
 - The last error is per thread; the error handler and the listeners are per process.
 
 ## Process exit
@@ -415,7 +418,7 @@ out handle until the feed and the publisher are implemented. `connect` reports a
   down the isolate. The registries of handles, listeners and the error handler are never destroyed, so a callback that
   runs during exit finds them alive.
 - After the isolate has shut down, every `dxfc_*` function returns `DXFC_EC_ILLEGAL_STATE`, including calls from
-  handlers registered with `atexit`.
+  handlers registered with `atexit`. The functions of the last error keep working, so the caller can read the reason.
 - Calling `dxfc_*` functions from `DllMain`, or from the destructor of a static object of a shared library while that
   library is unloaded, is not supported.
 

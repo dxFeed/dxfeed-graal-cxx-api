@@ -4,8 +4,8 @@
 #include "../../include/dxfeed_graal_c_api/api.h"
 
 #include "../../include/dxfeed_graal_cpp_api/api/DXEndpoint.hpp"
-#include "../internal/context/ApiContext.hpp"
-#include "../internal/managers/EntityManager.hpp"
+#include "Barrier.hpp"
+#include "Handles.hpp"
 
 #include <cstddef>
 #include <memory>
@@ -15,32 +15,13 @@
 
 DXFCPP_BEGIN_NAMESPACE
 
-struct BuilderHandle {};
+namespace c_api {
 
-namespace BuilderRegistry {
-static std::shared_ptr<DXEndpoint::Builder> get(BuilderHandle *handle) {
-    return ApiContext::getInstance().getManager<EntityManager<DXEndpoint::Builder>>()->getEntity(handle);
-}
+namespace {
 
-static BuilderHandle *add(const std::shared_ptr<DXEndpoint::Builder> &builder) noexcept {
-    return dxfcpp::bit_cast<BuilderHandle *>(
-        ApiContext::getInstance().getManager<EntityManager<DXEndpoint::Builder>>()->registerEntity(builder).getValue());
-}
+constexpr const char *COMPONENT = "DXEndpoint";
 
-static bool remove(BuilderHandle *handle) {
-    // ReSharper disable once CppDFAConstantConditions
-    if (!handle) {
-        // ReSharper disable once CppDFAUnreachableCode
-        return false;
-    }
-
-    return ApiContext::getInstance().getManager<EntityManager<DXEndpoint::Builder>>()->unregisterEntity(handle);
-}
-} // namespace BuilderRegistry
-
-struct EndpointWrapperHandle {};
-
-struct EndpointWrapper : std::enable_shared_from_this<EndpointWrapper> {
+struct EndpointWrapper final {
     std::shared_ptr<DXEndpoint> endpoint{};
     void *userData{};
     std::unordered_map<dxfc_dxendpoint_state_change_listener, std::size_t> listeners{};
@@ -48,37 +29,30 @@ struct EndpointWrapper : std::enable_shared_from_this<EndpointWrapper> {
     EndpointWrapper(std::shared_ptr<DXEndpoint> wrappedEndpoint, void *listenerUserData)
         : endpoint{std::move(wrappedEndpoint)}, userData{listenerUserData} {
     }
-
-    std::string toString() const noexcept {
-        return "EndpointWrapper{" + endpoint->toString() + "}";
-    }
 };
 
-namespace EndpointWrapperRegistry {
-static std::shared_ptr<EndpointWrapper> get(EndpointWrapperHandle *handle) {
-    return ApiContext::getInstance().getManager<EntityManager<EndpointWrapper>>()->getEntity(handle);
+using BuilderRegistry = HandleRegistry<dxfc_dxendpoint_builder_t, DXEndpoint::Builder, HandleType::BUILDER>;
+using EndpointRegistry = HandleRegistry<dxfc_dxendpoint_t, EndpointWrapper, HandleType::ENDPOINT>;
+
+std::shared_ptr<DXEndpoint::Builder> requireBuilder(dxfc_dxendpoint_builder_t builder, std::string_view name) {
+    return BuilderRegistry::getInstance().require(builder, name, "a builder");
 }
 
-static EndpointWrapperHandle *add(const std::shared_ptr<EndpointWrapper> &endpointWrapper) noexcept {
-    return dxfcpp::bit_cast<EndpointWrapperHandle *>(ApiContext::getInstance()
-                                                         .getManager<EntityManager<EndpointWrapper>>()
-                                                         ->registerEntity(endpointWrapper)
-                                                         .getValue());
+std::shared_ptr<EndpointWrapper> requireEndpoint(dxfc_dxendpoint_t endpoint) {
+    return EndpointRegistry::getInstance().require(endpoint, "endpoint", "an endpoint");
 }
 
-static bool remove(EndpointWrapperHandle *handle) {
-    // ReSharper disable once CppDFAConstantConditions
-    if (!handle) {
-        // ReSharper disable once CppDFAUnreachableCode
-        return false;
+void requireOpen(const EndpointWrapper &wrapper) {
+    if (wrapper.endpoint->isClosed()) {
+        throw CApiError(DXFC_EC_ILLEGAL_STATE, "the endpoint is closed");
     }
-
-    return ApiContext::getInstance().getManager<EntityManager<EndpointWrapper>>()->unregisterEntity(handle);
 }
-} // namespace EndpointWrapperRegistry
 
-static DXEndpoint::Role cApiRoleToRole(dxfc_dxendpoint_role_t role) {
-    switch (role) {
+// The role is taken by reference: copying a value out of the range of the enumeration would load it (see rawEnumValue).
+DXEndpoint::Role cApiRoleToRole(const dxfc_dxendpoint_role_t &role) {
+    const auto value = rawEnumValue(role);
+
+    switch (value) {
     case DXFC_DXENDPOINT_ROLE_FEED:
         return DXEndpoint::Role::FEED;
     case DXFC_DXENDPOINT_ROLE_ON_DEMAND_FEED:
@@ -93,10 +67,10 @@ static DXEndpoint::Role cApiRoleToRole(dxfc_dxendpoint_role_t role) {
         return DXEndpoint::Role::LOCAL_HUB;
     }
 
-    return DXEndpoint::Role::FEED;
+    throw CApiError(DXFC_EC_INVALID_ARGUMENT, "role is out of range: " + std::to_string(value));
 }
 
-static dxfc_dxendpoint_role_t roleToCApiRole(DXEndpoint::Role role) {
+dxfc_dxendpoint_role_t roleToCApiRole(DXEndpoint::Role role) noexcept {
     switch (role) {
     case DXEndpoint::Role::FEED:
         return DXFC_DXENDPOINT_ROLE_FEED;
@@ -115,7 +89,7 @@ static dxfc_dxendpoint_role_t roleToCApiRole(DXEndpoint::Role role) {
     return DXFC_DXENDPOINT_ROLE_FEED;
 }
 
-static dxfc_dxendpoint_state_t stateToCApiState(DXEndpoint::State state) {
+dxfc_dxendpoint_state_t stateToCApiState(DXEndpoint::State state) noexcept {
     switch (state) {
     case DXEndpoint::State::NOT_CONNECTED:
         return DXFC_DXENDPOINT_STATE_NOT_CONNECTED;
@@ -130,586 +104,326 @@ static dxfc_dxendpoint_state_t stateToCApiState(DXEndpoint::State state) {
     return DXFC_DXENDPOINT_STATE_NOT_CONNECTED;
 }
 
-DXFCPP_END_NAMESPACE
-
-dxfc_error_code_t dxfc_dxendpoint_new_builder(DXFC_OUT dxfc_dxendpoint_builder_t *builderHandle) {
-    try {
-        if (!builderHandle) {
-            return DXFC_EC_ERROR;
-        }
-
-        const auto result = dxfcpp::BuilderRegistry::add(dxfcpp::DXEndpoint::newBuilder());
-
-        if (!result) {
-            return DXFC_EC_ERROR;
-        }
-
-        *builderHandle = static_cast<dxfc_dxendpoint_builder_t>(result);
-
-        return DXFC_EC_SUCCESS;
-    } catch (...) {
-        // For example, the creation of the isolate failed: an exception does not leave the C function.
-        return DXFC_EC_ERROR;
+// Registers a new endpoint (or a new handle of the default one) and writes its handle.
+void addEndpoint(std::shared_ptr<DXEndpoint> endpoint, void *userData, dxfc_dxendpoint_t *endpointHandle) {
+    if (!endpoint) {
+        throw CApiError(DXFC_EC_ERROR, "the endpoint was not created");
     }
+
+    *endpointHandle =
+        EndpointRegistry::getInstance().add(std::make_shared<EndpointWrapper>(std::move(endpoint), userData));
 }
 
-dxfc_error_code_t dxfc_dxendpoint_builder_with_role(dxfc_dxendpoint_builder_t builderHandle,
-                                                    dxfc_dxendpoint_role_t role) {
-    if (!builderHandle) {
-        return DXFC_EC_ERROR;
-    }
+} // namespace
 
-    const auto builder = dxfcpp::BuilderRegistry::get(static_cast<dxfcpp::BuilderHandle *>(builderHandle));
+} // namespace c_api
 
-    if (!builder) {
-        return DXFC_EC_ERROR;
-    }
+DXFCPP_END_NAMESPACE
 
-    builder->withRole(dxfcpp::cApiRoleToRole(role));
+using namespace dxfcpp::c_api;
 
-    return DXFC_EC_SUCCESS;
+dxfc_error_code_t dxfc_dxendpoint_new_builder(DXFC_OUT dxfc_dxendpoint_builder_t *builder) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        requireNotNull(builder, "builder");
+
+        *builder = BuilderRegistry::getInstance().add(dxfcpp::DXEndpoint::newBuilder());
+    });
+}
+
+dxfc_error_code_t dxfc_dxendpoint_builder_with_role(dxfc_dxendpoint_builder_t builder, dxfc_dxendpoint_role_t role) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto object = requireBuilder(builder, "builder");
+
+        object->withRole(cApiRoleToRole(role));
+    });
 }
 
 dxfc_error_code_t dxfc_dxendpoint_builder_with_name(dxfc_dxendpoint_builder_t builderHandle, const char *name) {
-    if (!builderHandle || !name) {
-        return DXFC_EC_ERROR;
-    }
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto object = requireBuilder(builderHandle, "builderHandle");
 
-    const auto builder = dxfcpp::BuilderRegistry::get(static_cast<dxfcpp::BuilderHandle *>(builderHandle));
-
-    if (!builder) {
-        return DXFC_EC_ERROR;
-    }
-
-    try {
-        builder->withName(name);
-    } catch (...) {
-        // For example, the name is not valid UTF-8: an exception does not leave the C function.
-        return DXFC_EC_ERROR;
-    }
-
-    return DXFC_EC_SUCCESS;
+        requireNotNull(name, "name");
+        object->withName(name);
+    });
 }
 
-dxfc_error_code_t dxfc_dxendpoint_builder_with_property(dxfc_dxendpoint_builder_t builderHandle, const char *key,
+dxfc_error_code_t dxfc_dxendpoint_builder_with_property(dxfc_dxendpoint_builder_t builder, const char *key,
                                                         const char *value) {
-    if (!builderHandle || !key || !value) {
-        return DXFC_EC_ERROR;
-    }
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto object = requireBuilder(builder, "builder");
 
-    const auto builder = dxfcpp::BuilderRegistry::get(static_cast<dxfcpp::BuilderHandle *>(builderHandle));
-
-    if (!builder) {
-        return DXFC_EC_ERROR;
-    }
-
-    try {
-        builder->withProperty(key, value);
-    } catch (...) {
-        // For example, the key or the value is not valid UTF-8: an exception does not leave the C function.
-        return DXFC_EC_ERROR;
-    }
-
-    return DXFC_EC_SUCCESS;
+        requireNotNull(key, "key");
+        requireNotNull(value, "value");
+        object->withProperty(key, value);
+    });
 }
 
-dxfc_error_code_t dxfc_dxendpoint_builder_with_properties(dxfc_dxendpoint_builder_t builderHandle,
+dxfc_error_code_t dxfc_dxendpoint_builder_with_properties(dxfc_dxendpoint_builder_t builder,
                                                           const dxfc_dxendpoint_property_t **properties, size_t size) {
-    if (!builderHandle || !properties || size == 0) {
-        return DXFC_EC_ERROR;
-    }
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto object = requireBuilder(builder, "builder");
 
-    const auto builder = dxfcpp::BuilderRegistry::get(static_cast<dxfcpp::BuilderHandle *>(builderHandle));
+        if (properties == nullptr && size != 0) {
+            throw CApiError(DXFC_EC_INVALID_ARGUMENT, "properties is NULL and size is not 0");
+        }
 
-    if (!builder) {
-        return DXFC_EC_ERROR;
-    }
-
-    try {
+        // Every pair is checked before any is set.
         for (std::size_t i = 0; i < size; i++) {
-            if (!properties[i]) {
-                continue;
-            }
+            const auto index = "properties[" + std::to_string(i) + "]";
 
-            if (!properties[i]->key || !properties[i]->value) {
-                continue;
-            }
-
-            builder->withProperty(properties[i]->key, properties[i]->value);
+            requireNotNull(properties[i], index);
+            requireNotNull(properties[i]->key, index + ".key");
+            requireNotNull(properties[i]->value, index + ".value");
         }
-    } catch (...) {
-        // For example, a key or a value is not valid UTF-8; the properties before it stay set.
-        return DXFC_EC_ERROR;
-    }
 
-    return DXFC_EC_SUCCESS;
+        // A pair that the Java code rejects fails the call; the pairs before it stay set.
+        for (std::size_t i = 0; i < size; i++) {
+            object->withProperty(properties[i]->key, properties[i]->value);
+        }
+    });
 }
 
-dxfc_error_code_t dxfc_dxendpoint_builder_supports_property(dxfc_dxendpoint_builder_t builderHandle, const char *key,
+dxfc_error_code_t dxfc_dxendpoint_builder_supports_property(dxfc_dxendpoint_builder_t builder, const char *key,
                                                             DXFC_OUT int *supports) {
-    if (!builderHandle || !key || !supports) {
-        return DXFC_EC_ERROR;
-    }
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto object = requireBuilder(builder, "builder");
 
-    const auto builder = dxfcpp::BuilderRegistry::get(static_cast<dxfcpp::BuilderHandle *>(builderHandle));
+        requireNotNull(key, "key");
+        requireNotNull(supports, "supports");
 
-    if (!builder) {
-        return DXFC_EC_ERROR;
-    }
+        const bool result = object->supportsProperty(key);
 
-    try {
-        *supports = builder->supportsProperty(key);
-    } catch (...) {
-        // For example, the key is not valid UTF-8: an exception does not leave the C function.
-        return DXFC_EC_ERROR;
-    }
-
-    return DXFC_EC_SUCCESS;
+        *supports = result ? 1 : 0;
+    });
 }
 
-dxfc_error_code_t dxfc_dxendpoint_builder_build(dxfc_dxendpoint_builder_t builderHandle, void *userData,
-                                                DXFC_OUT dxfc_dxendpoint_t *endpointHandle) {
-    if (!builderHandle || !endpointHandle) {
-        return DXFC_EC_ERROR;
-    }
+dxfc_error_code_t dxfc_dxendpoint_builder_build(dxfc_dxendpoint_builder_t builder, void *user_data,
+                                                DXFC_OUT dxfc_dxendpoint_t *endpoint) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto object = requireBuilder(builder, "builder");
 
-    const auto builder = dxfcpp::BuilderRegistry::get(static_cast<dxfcpp::BuilderHandle *>(builderHandle));
-
-    if (!builder) {
-        return DXFC_EC_ERROR;
-    }
-
-    auto endpoint = builder->build();
-
-    if (!endpoint) {
-        return DXFC_EC_ERROR;
-    }
-
-    const auto result =
-        dxfcpp::EndpointWrapperRegistry::add(std::make_shared<dxfcpp::EndpointWrapper>(endpoint, userData));
-
-    if (!result) {
-        return DXFC_EC_ERROR;
-    }
-
-    *endpointHandle = static_cast<dxfc_dxendpoint_t>(result);
-
-    return DXFC_EC_SUCCESS;
+        requireNotNull(endpoint, "endpoint");
+        addEndpoint(object->build(), user_data, endpoint);
+    });
 }
 
-dxfc_error_code_t dxfc_dxendpoint_builder_free(dxfc_dxendpoint_builder_t builderHandle) {
-    if (!builderHandle) {
-        return DXFC_EC_ERROR;
-    }
+dxfc_error_code_t dxfc_dxendpoint_builder_free(dxfc_dxendpoint_builder_t builder) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        requireNotNull(builder, "builder");
 
-    if (!dxfcpp::BuilderRegistry::remove(static_cast<dxfcpp::BuilderHandle *>(builderHandle))) {
-        return DXFC_EC_ERROR;
-    }
-
-    return DXFC_EC_SUCCESS;
-}
-
-dxfc_error_code_t dxfc_dxendpoint_get_instance(void *userData, DXFC_OUT dxfc_dxendpoint_t *endpointHandle) {
-    try {
-        if (!endpointHandle) {
-            return DXFC_EC_ERROR;
+        if (!BuilderRegistry::getInstance().remove(builder)) {
+            throw CApiError(DXFC_EC_INVALID_ARGUMENT,
+                            "builder is not a valid handle of a builder (freed, unknown or of another type)");
         }
+    });
+}
 
-        auto endpoint = dxfcpp::DXEndpoint::getInstance();
+dxfc_error_code_t dxfc_dxendpoint_get_instance(void *user_data, DXFC_OUT dxfc_dxendpoint_t *endpoint) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        requireNotNull(endpoint, "endpoint");
+        addEndpoint(dxfcpp::DXEndpoint::getInstance(), user_data, endpoint);
+    });
+}
 
-        if (!endpoint) {
-            return DXFC_EC_ERROR;
+dxfc_error_code_t dxfc_dxendpoint_get_instance2(dxfc_dxendpoint_role_t role, void *user_data,
+                                                DXFC_OUT dxfc_dxendpoint_t *endpoint) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto cppRole = cApiRoleToRole(role);
+
+        requireNotNull(endpoint, "endpoint");
+        addEndpoint(dxfcpp::DXEndpoint::getInstance(cppRole), user_data, endpoint);
+    });
+}
+
+dxfc_error_code_t dxfc_dxendpoint_create(void *user_data, DXFC_OUT dxfc_dxendpoint_t *endpoint) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        requireNotNull(endpoint, "endpoint");
+        addEndpoint(dxfcpp::DXEndpoint::create(), user_data, endpoint);
+    });
+}
+
+dxfc_error_code_t dxfc_dxendpoint_create2(dxfc_dxendpoint_role_t role, void *user_data,
+                                          DXFC_OUT dxfc_dxendpoint_t *endpoint) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto cppRole = cApiRoleToRole(role);
+
+        requireNotNull(endpoint, "endpoint");
+        addEndpoint(dxfcpp::DXEndpoint::create(cppRole), user_data, endpoint);
+    });
+}
+
+dxfc_error_code_t dxfc_dxendpoint_close(dxfc_dxendpoint_t endpoint) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        requireEndpoint(endpoint)->endpoint->close();
+    });
+}
+
+dxfc_error_code_t dxfc_dxendpoint_close_and_await_termination(dxfc_dxendpoint_t endpoint) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto wrapper = requireEndpoint(endpoint);
+
+        requireOutsideCallbacks();
+        wrapper->endpoint->closeAndAwaitTermination();
+    });
+}
+
+dxfc_error_code_t dxfc_dxendpoint_get_role(dxfc_dxendpoint_t endpoint, DXFC_OUT dxfc_dxendpoint_role_t *role) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto wrapper = requireEndpoint(endpoint);
+
+        requireNotNull(role, "role");
+        *role = roleToCApiRole(wrapper->endpoint->getRole());
+    });
+}
+
+dxfc_error_code_t dxfc_dxendpoint_user(dxfc_dxendpoint_t endpoint, const char *user) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto wrapper = requireEndpoint(endpoint);
+
+        requireNotNull(user, "user");
+        requireOpen(*wrapper);
+        wrapper->endpoint->user(user);
+    });
+}
+
+dxfc_error_code_t dxfc_dxendpoint_password(dxfc_dxendpoint_t endpoint, const char *password) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto wrapper = requireEndpoint(endpoint);
+
+        requireNotNull(password, "password");
+        requireOpen(*wrapper);
+        wrapper->endpoint->password(password);
+    });
+}
+
+dxfc_error_code_t dxfc_dxendpoint_connect(dxfc_dxendpoint_t endpoint, const char *address) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto wrapper = requireEndpoint(endpoint);
+
+        requireNotNull(address, "address");
+        requireOpen(*wrapper);
+        wrapper->endpoint->connect(address);
+    });
+}
+
+dxfc_error_code_t dxfc_dxendpoint_reconnect(dxfc_dxendpoint_t endpoint) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto wrapper = requireEndpoint(endpoint);
+
+        requireOpen(*wrapper);
+        wrapper->endpoint->reconnect();
+    });
+}
+
+dxfc_error_code_t dxfc_dxendpoint_disconnect(dxfc_dxendpoint_t endpoint) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        requireEndpoint(endpoint)->endpoint->disconnect();
+    });
+}
+
+dxfc_error_code_t dxfc_dxendpoint_disconnect_and_clear(dxfc_dxendpoint_t endpoint) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        requireEndpoint(endpoint)->endpoint->disconnectAndClear();
+    });
+}
+
+dxfc_error_code_t dxfc_dxendpoint_await_processed(dxfc_dxendpoint_t endpoint) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto wrapper = requireEndpoint(endpoint);
+
+        requireOutsideCallbacks();
+
+        if (!wrapper->endpoint->isClosed()) {
+            wrapper->endpoint->awaitProcessed();
         }
+    });
+}
 
-        const auto result =
-            dxfcpp::EndpointWrapperRegistry::add(std::make_shared<dxfcpp::EndpointWrapper>(endpoint, userData));
+dxfc_error_code_t dxfc_dxendpoint_await_not_connected(dxfc_dxendpoint_t endpoint) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto wrapper = requireEndpoint(endpoint);
 
-        if (!result) {
-            return DXFC_EC_ERROR;
+        requireOutsideCallbacks();
+
+        if (!wrapper->endpoint->isClosed()) {
+            wrapper->endpoint->awaitNotConnected();
         }
-
-        *endpointHandle = static_cast<dxfc_dxendpoint_t>(result);
-
-        return DXFC_EC_SUCCESS;
-    } catch (...) {
-        // For example, the creation of the isolate failed: an exception does not leave the C function.
-        return DXFC_EC_ERROR;
-    }
+    });
 }
 
-dxfc_error_code_t dxfc_dxendpoint_get_instance2(dxfc_dxendpoint_role_t role, void *userData,
-                                                DXFC_OUT dxfc_dxendpoint_t *endpointHandle) {
-    try {
-        if (!endpointHandle) {
-            return DXFC_EC_ERROR;
-        }
+dxfc_error_code_t dxfc_dxendpoint_get_state(dxfc_dxendpoint_t endpoint, DXFC_OUT dxfc_dxendpoint_state_t *state) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto wrapper = requireEndpoint(endpoint);
 
-        auto endpoint = dxfcpp::DXEndpoint::getInstance(dxfcpp::cApiRoleToRole(role));
-
-        if (!endpoint) {
-            return DXFC_EC_ERROR;
-        }
-
-        const auto result =
-            dxfcpp::EndpointWrapperRegistry::add(std::make_shared<dxfcpp::EndpointWrapper>(endpoint, userData));
-
-        if (!result) {
-            return DXFC_EC_ERROR;
-        }
-
-        *endpointHandle = static_cast<dxfc_dxendpoint_t>(result);
-
-        return DXFC_EC_SUCCESS;
-    } catch (...) {
-        // For example, the creation of the isolate failed: an exception does not leave the C function.
-        return DXFC_EC_ERROR;
-    }
+        requireNotNull(state, "state");
+        *state = stateToCApiState(wrapper->endpoint->getState());
+    });
 }
 
-dxfc_error_code_t dxfc_dxendpoint_create(void *userData, DXFC_OUT dxfc_dxendpoint_t *endpointHandle) {
-    try {
-        if (!endpointHandle) {
-            return DXFC_EC_ERROR;
-        }
-
-        auto endpoint = dxfcpp::DXEndpoint::create();
-
-        if (!endpoint) {
-            return DXFC_EC_ERROR;
-        }
-
-        const auto result =
-            dxfcpp::EndpointWrapperRegistry::add(std::make_shared<dxfcpp::EndpointWrapper>(endpoint, userData));
-
-        if (!result) {
-            return DXFC_EC_ERROR;
-        }
-
-        *endpointHandle = static_cast<dxfc_dxendpoint_t>(result);
-
-        return DXFC_EC_SUCCESS;
-    } catch (...) {
-        // For example, the creation of the isolate failed: an exception does not leave the C function.
-        return DXFC_EC_ERROR;
-    }
-}
-
-dxfc_error_code_t dxfc_dxendpoint_create2(dxfc_dxendpoint_role_t role, void *userData,
-                                          DXFC_OUT dxfc_dxendpoint_t *endpointHandle) {
-    try {
-        if (!endpointHandle) {
-            return DXFC_EC_ERROR;
-        }
-
-        auto endpoint = dxfcpp::DXEndpoint::create(dxfcpp::cApiRoleToRole(role));
-
-        if (!endpoint) {
-            return DXFC_EC_ERROR;
-        }
-
-        const auto result =
-            dxfcpp::EndpointWrapperRegistry::add(std::make_shared<dxfcpp::EndpointWrapper>(endpoint, userData));
-
-        if (!result) {
-            return DXFC_EC_ERROR;
-        }
-
-        *endpointHandle = static_cast<dxfc_dxendpoint_t>(result);
-
-        return DXFC_EC_SUCCESS;
-    } catch (...) {
-        // For example, the creation of the isolate failed: an exception does not leave the C function.
-        return DXFC_EC_ERROR;
-    }
-}
-
-dxfc_error_code_t dxfc_dxendpoint_close(dxfc_dxendpoint_t endpointHandle) {
-    if (!endpointHandle) {
-        return DXFC_EC_ERROR;
-    }
-
-    const auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
-
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
-
-    endpointWrapper->endpoint->close();
-
-    return DXFC_EC_SUCCESS;
-}
-
-dxfc_error_code_t dxfc_dxendpoint_close_and_await_termination(dxfc_dxendpoint_t endpointHandle) {
-    if (!endpointHandle) {
-        return DXFC_EC_ERROR;
-    }
-
-    const auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
-
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
-
-    endpointWrapper->endpoint->closeAndAwaitTermination();
-
-    return DXFC_EC_SUCCESS;
-}
-
-dxfc_error_code_t dxfc_dxendpoint_get_role(dxfc_dxendpoint_t endpointHandle, DXFC_OUT dxfc_dxendpoint_role_t *role) {
-    if (!endpointHandle || !role) {
-        return DXFC_EC_ERROR;
-    }
-
-    const auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
-
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
-
-    *role = dxfcpp::roleToCApiRole(endpointWrapper->endpoint->getRole());
-
-    return DXFC_EC_SUCCESS;
-}
-
-dxfc_error_code_t dxfc_dxendpoint_user(dxfc_dxendpoint_t endpointHandle, const char *user) {
-    if (!endpointHandle || !user) {
-        return DXFC_EC_ERROR;
-    }
-
-    const auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
-
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
-
-    try {
-        endpointWrapper->endpoint->user(user);
-    } catch (...) {
-        // For example, the user name is not valid UTF-8: an exception does not leave the C function.
-        return DXFC_EC_ERROR;
-    }
-
-    return DXFC_EC_SUCCESS;
-}
-
-dxfc_error_code_t dxfc_dxendpoint_password(dxfc_dxendpoint_t endpointHandle, const char *password) {
-    if (!endpointHandle || !password) {
-        return DXFC_EC_ERROR;
-    }
-
-    const auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
-
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
-
-    try {
-        endpointWrapper->endpoint->password(password);
-    } catch (...) {
-        // For example, the password is not valid UTF-8: an exception does not leave the C function.
-        return DXFC_EC_ERROR;
-    }
-
-    return DXFC_EC_SUCCESS;
-}
-
-dxfc_error_code_t dxfc_dxendpoint_connect(dxfc_dxendpoint_t endpointHandle, const char *address) {
-    if (!endpointHandle || !address) {
-        return DXFC_EC_ERROR;
-    }
-
-    auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
-
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
-
-    try {
-        endpointWrapper->endpoint->connect(address);
-    } catch (...) {
-        // For example, the address is not valid UTF-8 or the SDK rejects it: an exception does not leave the C
-        // function.
-        return DXFC_EC_ERROR;
-    }
-
-    return DXFC_EC_SUCCESS;
-}
-
-dxfc_error_code_t dxfc_dxendpoint_reconnect(dxfc_dxendpoint_t endpointHandle) {
-    if (!endpointHandle) {
-        return DXFC_EC_ERROR;
-    }
-
-    auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
-
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
-
-    endpointWrapper->endpoint->reconnect();
-
-    return DXFC_EC_SUCCESS;
-}
-
-dxfc_error_code_t dxfc_dxendpoint_disconnect(dxfc_dxendpoint_t endpointHandle) {
-    if (!endpointHandle) {
-        return DXFC_EC_ERROR;
-    }
-
-    const auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
-
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
-
-    endpointWrapper->endpoint->disconnect();
-
-    return DXFC_EC_SUCCESS;
-}
-
-dxfc_error_code_t dxfc_dxendpoint_disconnect_and_clear(dxfc_dxendpoint_t endpointHandle) {
-    if (!endpointHandle) {
-        return DXFC_EC_ERROR;
-    }
-
-    const auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
-
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
-
-    endpointWrapper->endpoint->disconnectAndClear();
-
-    return DXFC_EC_SUCCESS;
-}
-
-dxfc_error_code_t dxfc_dxendpoint_await_processed(dxfc_dxendpoint_t endpointHandle) {
-    if (!endpointHandle) {
-        return DXFC_EC_ERROR;
-    }
-
-    const auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
-
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
-
-    endpointWrapper->endpoint->awaitProcessed();
-
-    return DXFC_EC_SUCCESS;
-}
-
-dxfc_error_code_t dxfc_dxendpoint_await_not_connected(dxfc_dxendpoint_t endpointHandle) {
-    if (!endpointHandle) {
-        return DXFC_EC_ERROR;
-    }
-
-    const auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
-
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
-
-    endpointWrapper->endpoint->awaitNotConnected();
-
-    return DXFC_EC_SUCCESS;
-}
-
-dxfc_error_code_t dxfc_dxendpoint_get_state(dxfc_dxendpoint_t endpointHandle, DXFC_OUT dxfc_dxendpoint_state_t *state) {
-    if (!endpointHandle || !state) {
-        return DXFC_EC_ERROR;
-    }
-
-    const auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
-
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
-
-    *state = dxfcpp::stateToCApiState(endpointWrapper->endpoint->getState());
-
-    return DXFC_EC_SUCCESS;
-}
-
-dxfc_error_code_t dxfc_dxendpoint_add_state_change_listener(dxfc_dxendpoint_t endpointHandle,
+dxfc_error_code_t dxfc_dxendpoint_add_state_change_listener(dxfc_dxendpoint_t endpoint,
                                                             dxfc_dxendpoint_state_change_listener listener) {
-    if (!endpointHandle || !listener) {
-        return DXFC_EC_ERROR;
-    }
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto wrapper = requireEndpoint(endpoint);
 
-    const auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
+        requireNotNull(listener, "listener");
+        requireOpen(*wrapper);
 
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
+        if (wrapper->listeners.contains(listener)) {
+            return;
+        }
 
-    if (endpointWrapper->listeners.contains(listener)) {
-        return DXFC_EC_SUCCESS;
-    }
-
-    endpointWrapper->listeners[listener] = endpointWrapper->endpoint->onStateChange() +=
-        [userData = endpointWrapper->userData, listener](dxfcpp::DXEndpoint::State oldState,
-                                                         dxfcpp::DXEndpoint::State newState) {
-            listener(dxfcpp::stateToCApiState(oldState), dxfcpp::stateToCApiState(newState), userData);
-        };
-
-    return DXFC_EC_SUCCESS;
+        wrapper->listeners[listener] = wrapper->endpoint->onStateChange() +=
+            [userData = wrapper->userData, listener](dxfcpp::DXEndpoint::State oldState,
+                                                     dxfcpp::DXEndpoint::State newState) {
+                listener(stateToCApiState(oldState), stateToCApiState(newState), userData);
+            };
+    });
 }
 
-dxfc_error_code_t dxfc_dxendpoint_remove_state_change_listener(dxfc_dxendpoint_t endpointHandle,
+dxfc_error_code_t dxfc_dxendpoint_remove_state_change_listener(dxfc_dxendpoint_t endpoint,
                                                                dxfc_dxendpoint_state_change_listener listener) {
-    if (!endpointHandle || !listener) {
-        return DXFC_EC_ERROR;
-    }
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto wrapper = requireEndpoint(endpoint);
 
-    const auto endpointWrapper =
-        dxfcpp::EndpointWrapperRegistry::get(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle));
+        requireNotNull(listener, "listener");
 
-    if (!endpointWrapper) {
-        return DXFC_EC_ERROR;
-    }
+        if (!wrapper->listeners.contains(listener)) {
+            return;
+        }
 
-    if (!endpointWrapper->listeners.contains(listener)) {
-        return DXFC_EC_SUCCESS;
-    }
-
-    endpointWrapper->endpoint->onStateChange() -= endpointWrapper->listeners[listener];
-
-    return DXFC_EC_SUCCESS;
+        wrapper->endpoint->onStateChange() -= wrapper->listeners[listener];
+    });
 }
 
-// TODO: implement
-dxfc_error_code_t dxfc_dxendpoint_get_feed(dxfc_dxendpoint_t /*endpointHandle*/, DXFC_OUT dxfc_dxfeed_t * /*feed*/) {
-    return DXFC_EC_SUCCESS;
+dxfc_error_code_t dxfc_dxendpoint_get_feed(dxfc_dxendpoint_t endpoint, DXFC_OUT dxfc_dxfeed_t *feed) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        requireEndpoint(endpoint);
+        requireNotNull(feed, "feed");
+
+        // TODO: implement
+        throw CApiError(DXFC_EC_NOT_IMPLEMENTED, "the feed of the C API is not implemented yet");
+    });
 }
 
-// TODO: implement
-dxfc_error_code_t dxfc_dxendpoint_get_publisher(dxfc_dxendpoint_t /*endpointHandle*/,
-                                                DXFC_OUT dxfc_dxpublisher_t * /*publisher*/) {
-    return DXFC_EC_SUCCESS;
+dxfc_error_code_t dxfc_dxendpoint_get_publisher(dxfc_dxendpoint_t endpoint, DXFC_OUT dxfc_dxpublisher_t *publisher) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        requireEndpoint(endpoint);
+        requireNotNull(publisher, "publisher");
+
+        // TODO: implement
+        throw CApiError(DXFC_EC_NOT_IMPLEMENTED, "the publisher of the C API is not implemented yet");
+    });
 }
 
-dxfc_error_code_t dxfc_dxendpoint_free(dxfc_dxendpoint_t endpointHandle) {
-    if (!endpointHandle) {
-        return DXFC_EC_ERROR;
-    }
+dxfc_error_code_t dxfc_dxendpoint_free(dxfc_dxendpoint_t endpoint) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        requireNotNull(endpoint, "endpoint");
 
-    if (!dxfcpp::EndpointWrapperRegistry::remove(static_cast<dxfcpp::EndpointWrapperHandle *>(endpointHandle))) {
-        return DXFC_EC_ERROR;
-    }
-
-    return DXFC_EC_SUCCESS;
+        // The wrapper is released here, outside the lock of the registry; the endpoint is closed with its last
+        // reference (the default endpoint is also held by the library and stays open).
+        if (!EndpointRegistry::getInstance().remove(endpoint)) {
+            throw CApiError(DXFC_EC_INVALID_ARGUMENT,
+                            "endpoint is not a valid handle of an endpoint (freed, unknown or of another type)");
+        }
+    });
 }

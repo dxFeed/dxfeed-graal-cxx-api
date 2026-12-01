@@ -23,7 +23,7 @@ extern "C" {
  */
 #define DXFC_API_VERSION_MAJOR 0
 /// The minor version of the C API.
-#define DXFC_API_VERSION_MINOR 1
+#define DXFC_API_VERSION_MINOR 2
 /// The patch version of the C API.
 #define DXFC_API_VERSION_PATCH 0
 /// The version of the C API as one number: major * 1000000 + minor * 1000 + patch.
@@ -53,50 +53,129 @@ extern "C" {
  * are errors. When the isolate cannot be created (an invalid argument; the SDK prints the reason to the standard error
  * output), dxfc_system_set_property(), dxfc_system_get_property(), dxfc_dxendpoint_new_builder(),
  * dxfc_dxendpoint_get_instance(), dxfc_dxendpoint_get_instance2(), dxfc_dxendpoint_create() and
- * dxfc_dxendpoint_create2() return DXFC_EC_ERROR; the other functions need a handle that these return. The creation
- * is not retried. The rules, the table of the arguments and the examples for the shells are in the C++ documentation
+ * dxfc_dxendpoint_create2() return DXFC_EC_G_ERR; the other functions need a handle that these return. The creation
+ * is not retried.
+ *
+ * The rules that every function follows (the checks of the arguments, the last error of the thread, the handles, the
+ * caller buffers, the states of an endpoint) are in the design document of the C API, C_API.md. The rules, the table of the arguments and the examples for the shells are in the C++ documentation
  * of the library, the page "Isolate arguments".
  */
 
 /**
- * @brief List of error codes.
+ * @brief The codes that the functions return.
+ *
+ * A failed call fills the last error of the calling thread: dxfc_get_last_error(), dxfc_get_last_error_message().
  */
 typedef enum dxfc_error_code_t {
-    /**
-     * @brief OK.
-     */
+    /// The call succeeded.
     DXFC_EC_SUCCESS = 0,
-    /**
-     * @brief dxFeed Graal Native API error.
-     */
+
+    /// An error of the Graal runtime, for example the isolate could not be created or the thread could not be attached.
     DXFC_EC_G_ERR,
 
-    /// The error returned if the current operation cannot be completed.
+    /// A failure that no other code describes.
     DXFC_EC_ERROR = 10000,
+
+    /// A `NULL` pointer that is not allowed, a value out of range, or a handle that is freed, unknown or of another type.
+    DXFC_EC_INVALID_ARGUMENT,
+
+    /// The call is not allowed in the current state: a closed endpoint, a blocking call inside a callback of the
+    /// library, or a call after the library shut down at process exit.
+    DXFC_EC_ILLEGAL_STATE,
+
+    /// The Java code threw an exception: its class and stack trace are in the last error.
+    DXFC_EC_JAVA_EXCEPTION,
+
+    /// Memory allocation failed.
+    DXFC_EC_OUT_OF_MEMORY,
+
+    /// The caller buffer is too small: the required size is reported, the buffer is not changed.
+    DXFC_EC_BUFFER_TOO_SMALL,
+
+    /// The function is declared but not implemented yet.
+    DXFC_EC_NOT_IMPLEMENTED,
 } dxfc_error_code_t;
+
+/**
+ * @brief The text fields of the last error of a thread, see dxfc_get_last_error_message().
+ */
+typedef enum dxfc_error_field_t {
+    /// The message, for example `dxfc_dxendpoint_connect: address is NULL`.
+    DXFC_EF_MESSAGE = 0,
+
+    /// The function that failed, for example `dxfc_dxendpoint_connect`.
+    DXFC_EF_FUNCTION,
+
+    /// The component of the library, for example `DXEndpoint`.
+    DXFC_EF_COMPONENT,
+
+    /// The class of the Java exception, empty when the error is not a Java exception.
+    DXFC_EF_JAVA_CLASS_NAME,
+
+    /// The stack trace of the Java exception, empty when the error is not a Java exception.
+    DXFC_EF_JAVA_STACK_TRACE,
+} dxfc_error_field_t;
+
+/**
+ * Returns the code of the last error of the calling thread.
+ *
+ * A failed call of a function of the library replaces the last error of its thread, a successful call clears it. This
+ * function, dxfc_get_last_error_message() and dxfc_clear_last_error() never change it.
+ *
+ * @return The code of the last error, DXFC_EC_SUCCESS when there is none.
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_get_last_error(void);
+
+/**
+ * Copies one text field of the last error of the calling thread into the caller buffer (UTF-8, with the terminating
+ * NUL). A field without a value is an empty string.
+ *
+ * The rules of the buffer are those of dxfc_system_get_property(): a value is never shortened; with a buffer that is too
+ * short the call returns DXFC_EC_BUFFER_TOO_SMALL and writes only the required size; `buffer` `NULL` with
+ * `buffer_size` 0 is a query of the size. The call does not change the last error, even when it fails.
+ *
+ * @param field The field to copy.
+ * @param[out] buffer The buffer, or `NULL` with `buffer_size` 0.
+ * @param buffer_size The size of the buffer in bytes.
+ * @param[out] required_size The size of the field in bytes with the NUL, or `NULL` (except in a query of the size).
+ * @return DXFC_EC_SUCCESS, DXFC_EC_BUFFER_TOO_SMALL or DXFC_EC_INVALID_ARGUMENT.
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_get_last_error_message(dxfc_error_field_t field, DXFC_OUT char *buffer,
+                                                          size_t buffer_size, DXFC_OUT size_t *required_size);
+
+/**
+ * Clears the last error of the calling thread.
+ */
+DXFC_EXPORT void dxfc_clear_last_error(void);
 
 /**
  * Sets the system property indicated by the specified key.
  *
  * @param key The name of the system property (UTF-8 string).
  * @param value The value of the system property (UTF-8 string).
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_system_set_property(const char *key, const char *value);
 
 /**
- * Gets the system property indicated by the specified key.
+ * Gets the system property indicated by the specified key. A property that is not set reads as an empty string.
  *
- * The buffer must be allocated in advance. If the system property value does not fit into the buffer, it will be
- * truncated. The buffer should be large enough to the \0 at the end.
- * Invalid UTF-8 characters resulting from a string that does not fit in the buffer will be discarded.
+ * The value (UTF-8, with the terminating NUL) is copied into the caller buffer and is never shortened:
+ * - the buffer fits the value: DXFC_EC_SUCCESS, the value is written, and `*required_size` when it is not `NULL`;
+ * - the buffer is shorter than the value (or `buffer_size` is 0): DXFC_EC_BUFFER_TOO_SMALL, the buffer is not changed,
+ *   `*required_size` is written when it is not `NULL`;
+ * - `buffer` is `NULL` and `buffer_size` is 0, a query of the size: DXFC_EC_SUCCESS, `*required_size` is written;
+ *   `required_size` must not be `NULL` then;
+ * - `buffer` is `NULL` and `buffer_size` is not 0: DXFC_EC_INVALID_ARGUMENT.
  *
- * @param key The name of the system property (UTF-8 string)
- * @param[out] buffer The buffer to store the system property (UTF-8 string)
- * @param buffer_size The buffer's size.
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @param key The name of the system property (UTF-8 string).
+ * @param[out] buffer The buffer, or `NULL` with `buffer_size` 0.
+ * @param buffer_size The size of the buffer in bytes.
+ * @param[out] required_size The size of the value in bytes with the NUL, or `NULL` (except in a query of the size).
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
-DXFC_EXPORT dxfc_error_code_t dxfc_system_get_property(const char *key, DXFC_OUT char *buffer, size_t buffer_size);
+DXFC_EXPORT dxfc_error_code_t dxfc_system_get_property(const char *key, DXFC_OUT char *buffer, size_t buffer_size,
+                                                       DXFC_OUT size_t *required_size);
 
 /**
  * Represents the role of an endpoint that was specified during its @ref dxfc_dxendpoint_create() "creation".
@@ -204,39 +283,35 @@ typedef struct dxfc_dxendpoint_property_t {
 } dxfc_dxendpoint_property_t;
 
 /**
- * The dxFeed endpoint handle. It is used for searching, adding endpoints to the "registry", deleting endpoints from
- * the "registry" and calling functions associated with a particular endpoint.
+ * The handle of an endpoint, released by dxfc_dxendpoint_free().
  *
- * The "registry" is responsible for neatly closing resources, shutting down work, and freeing up memory on shutdown.
- * This can be forced by calling the dxfc_dxendpoint_free() function.
+ * A handle is not a pointer to memory: never dereference it. Each kind of handle is a type of its own, and the library
+ * checks every handle: a freed, unknown or foreign handle, or a handle of another kind passed through a cast, gives
+ * DXFC_EC_INVALID_ARGUMENT.
  */
-typedef void *dxfc_dxendpoint_t;
+typedef struct dxfc_dxendpoint_s *dxfc_dxendpoint_t;
 
 /**
- * The dxFeed endpoint's builder handle. It is used for searching, adding builders to the "registry", deleting builders
- * from the "registry" and calling functions associated with a particular builder.
- *
- * The "registry" is responsible for neatly closing resources, shutting down work, and freeing up memory on shutdown.
- * This can be forced by calling the dxfc_dxendpoint_builder_free() function.
+ * The handle of a builder of endpoints, released by dxfc_dxendpoint_builder_free(). See dxfc_dxendpoint_t.
  */
-typedef void *dxfc_dxendpoint_builder_t;
+typedef struct dxfc_dxendpoint_builder_s *dxfc_dxendpoint_builder_t;
 
 /**
- * The dxFeed handle.
+ * The handle of a feed. See dxfc_dxendpoint_t.
  */
-typedef void *dxfc_dxfeed_t;
+typedef struct dxfc_dxfeed_s *dxfc_dxfeed_t;
 
 /**
- * The dxFeed publisher handle.
+ * The handle of a publisher. See dxfc_dxendpoint_t.
  */
-typedef void *dxfc_dxpublisher_t;
+typedef struct dxfc_dxpublisher_s *dxfc_dxpublisher_t;
 
 /**
  * Creates a new dxFeed endpoint's builder instance.
  * Use dxfc_dxendpoint_builder_build to build an instance of dxFeed endpoint when all configuration properties were set.
  *
  * @param[out] builder The created endpoint's builder.
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_new_builder(DXFC_OUT dxfc_dxendpoint_builder_t *builder);
 
@@ -246,7 +321,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_new_builder(DXFC_OUT dxfc_dxendpoi
  *
  * @param builder The endpoint's builder
  * @param role The endpoint's role
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_role(dxfc_dxendpoint_builder_t builder,
                                                                 dxfc_dxendpoint_role_t role);
@@ -257,7 +332,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_role(dxfc_dxendpoint_
  *
  * @param builderHandle The endpoint's builder
  * @param name The endpoint's name
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_name(dxfc_dxendpoint_builder_t builderHandle,
                                                                 const char *name);
@@ -268,7 +343,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_name(dxfc_dxendpoint_
  * @param builder The endpoint's builder
  * @param key The endpoint's property key
  * @param value The endpoint's property value
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_property(dxfc_dxendpoint_builder_t builder, const char *key,
                                                                     const char *value);
@@ -279,7 +354,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_property(dxfc_dxendpo
  * @param builder The endpoint's builder
  * @param properties The endpoint's properties
  * @param size The size of the endpoint's properties
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_properties(dxfc_dxendpoint_builder_t builder,
                                                                       const dxfc_dxendpoint_property_t **properties,
@@ -291,7 +366,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_with_properties(dxfc_dxend
  * @param builder The endpoint's builder
  * @param key The property's key to be checked for support
  * @param[out] supports `1` if the corresponding property key is supported.
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_supports_property(dxfc_dxendpoint_builder_t builder,
                                                                         const char *key, DXFC_OUT int *supports);
@@ -302,7 +377,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_supports_property(dxfc_dxe
  * @param builder The endpoint's builder
  * @param user_data User data that will be passed to the endpoint's state transition listeners.
  * @param[out] endpoint The created endpoint
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_build(dxfc_dxendpoint_builder_t builder, void *user_data,
                                                             DXFC_OUT dxfc_dxendpoint_t *endpoint);
@@ -311,7 +386,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_build(dxfc_dxendpoint_buil
  * Removes a builder from the registry.
  *
  * @param builder The endpoint's builder
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_free(dxfc_dxendpoint_builder_t builder);
 
@@ -330,7 +405,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_builder_free(dxfc_dxendpoint_build
  *
  * @param user_data User data that will be passed to the endpoint's state transition listeners.
  * @param[out] endpoint The created endpoint
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_instance(void *user_data, DXFC_OUT dxfc_dxendpoint_t *endpoint);
 
@@ -353,7 +428,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_instance(void *user_data, DXFC
  * @param role The role of dxFeed endpoint instance
  * @param user_data User data that will be passed to the endpoint's state transition listeners.
  * @param[out] endpoint The created endpoint
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_instance2(dxfc_dxendpoint_role_t role, void *user_data,
                                                             DXFC_OUT dxfc_dxendpoint_t *endpoint);
@@ -372,7 +447,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_instance2(dxfc_dxendpoint_role
  *
  * @param user_data User data that will be passed to the endpoint's state transition listeners.
  * @param[out] endpoint The created endpoint
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_create(void *user_data, DXFC_OUT dxfc_dxendpoint_t *endpoint);
 
@@ -391,7 +466,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_create(void *user_data, DXFC_OUT d
  * @param role The role of dxFeed endpoint instance
  * @param user_data User data that will be passed to the endpoint's state transition listeners.
  * @param[out] endpoint The created endpoint
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_create2(dxfc_dxendpoint_role_t role, void *user_data,
                                                       DXFC_OUT dxfc_dxendpoint_t *endpoint);
@@ -404,7 +479,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_create2(dxfc_dxendpoint_role_t rol
  * All resources associated with this endpoint are released.
  *
  * @param endpoint The dxFeed endpoint to close
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_close(dxfc_dxendpoint_t endpoint);
 
@@ -418,7 +493,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_close(dxfc_dxendpoint_t endpoint);
  * <p><b>This function is blocking.</b>
  *
  * @param endpoint The dxFeed endpoint
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_close_and_await_termination(dxfc_dxendpoint_t endpoint);
 
@@ -427,7 +502,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_close_and_await_termination(dxfc_d
  *
  * @param endpoint The dxFeed endpoint
  * @param[out] role The role of this endpoint
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_role(dxfc_dxendpoint_t endpoint,
                                                        DXFC_OUT dxfc_dxendpoint_role_t *role);
@@ -436,10 +511,11 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_role(dxfc_dxendpoint_t endpoin
  * Changes username for this endpoint.
  * This function shall be called before @ref dxfc_dxendpoint_connect() "connect"
  * with @ref dxfc_dxendpoint_password() "password" to configure service access credentials.
+ * A @ref DXFC_DXENDPOINT_STATE_CLOSED "CLOSED" endpoint returns DXFC_EC_ILLEGAL_STATE.
  *
  * @param endpoint The dxFeed endpoint
  * @param user The username
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_user(dxfc_dxendpoint_t endpoint, const char *user);
 
@@ -447,19 +523,20 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_user(dxfc_dxendpoint_t endpoint, c
  * Changes password for this endpoint.
  * This function shall be called before @ref dxfc_dxendpoint_connect() "connect"
  * with @ref dxfc_dxendpoint_user() "user" to configure service access credentials.
+ * A @ref DXFC_DXENDPOINT_STATE_CLOSED "CLOSED" endpoint returns DXFC_EC_ILLEGAL_STATE.
  *
  * @param endpoint The dxFeed endpoint
  * @param password The user password
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_password(dxfc_dxendpoint_t endpoint, const char *password);
 
 /**
  * Connects to the specified remote address. Previously established connections are closed if
  * the new address is different from the old one.
- * This function does nothing if the address does not change or if this endpoint is @ref DXFC_DXENDPOINT_STATE_CLOSED
- * "CLOSED". The endpoint @ref dxfc_dxendpoint_get_state() "state" immediately becomes @ref
- * DXFC_DXENDPOINT_STATE_CONNECTING "CONNECTING" otherwise.
+ * This function does nothing if the address does not change, and returns DXFC_EC_ILLEGAL_STATE if this endpoint is
+ * @ref DXFC_DXENDPOINT_STATE_CLOSED "CLOSED". The endpoint @ref dxfc_dxendpoint_get_state() "state" immediately becomes
+ * @ref DXFC_DXENDPOINT_STATE_CONNECTING "CONNECTING" otherwise.
  *
  * <p> The address string is provided with the market data vendor agreement.
  * Use "demo.dxfeed.com:7300" for a demo quote feed.
@@ -470,8 +547,8 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_password(dxfc_dxendpoint_t endpoin
  * few hundred of connections).
  *
  * <p>An address that starts with `http://`, `https://`, `ws://` or `wss://` is not an address of an endpoint (for
- * example, the URLs of REST, CometD and IPF services): the function returns DXFC_EC_ERROR. A QD configuration URL
- * `http(s)://host/path/<name>.config#<name>` is passed to the SDK.
+ * example, the URLs of REST, CometD and IPF services): the function returns DXFC_EC_INVALID_ARGUMENT. A QD
+ * configuration URL `http(s)://host/path/<name>.config#<name>` is passed to the SDK.
  *
  * <p>For premium services access credentials must be configured before invocation of the ` connect ` function
  * using @ref dxfc_dxendpoint_user() "user" and @ref dxfc_dxendpoint_password() "password" functions.
@@ -485,7 +562,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_password(dxfc_dxendpoint_t endpoin
  *
  * @param endpoint The dxFeed endpoint
  * @param address The data source address
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_connect(dxfc_dxendpoint_t endpoint, const char *address);
 
@@ -503,8 +580,10 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_connect(dxfc_dxendpoint_t endpoint
  * <p>The function initiates a short-pathway for reconnecting, so whether observers will have a chance to see
  * an intermediate state DXFC_DXENDPOINT_STATE_NOT_CONNECTED depends on the implementation.
  *
+ * <p>A @ref DXFC_DXENDPOINT_STATE_CLOSED "CLOSED" endpoint returns DXFC_EC_ILLEGAL_STATE.
+ *
  * @param endpoint The dxFeed endpoint to reconnect
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_reconnect(dxfc_dxendpoint_t endpoint);
 
@@ -518,7 +597,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_reconnect(dxfc_dxendpoint_t endpoi
  * Use dxfc_dxendpoint_disconnect() function to release all resources.
  *
  * @param endpoint The dxFeed endpoint to disconnect
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_disconnect(dxfc_dxendpoint_t endpoint);
 
@@ -532,7 +611,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_disconnect(dxfc_dxendpoint_t endpo
  * Use dxfc_dxendpoint_close() function to release all resources.
  *
  * @param endpoint The dxFeed endpoint
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_disconnect_and_clear(dxfc_dxendpoint_t endpoint);
 
@@ -542,7 +621,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_disconnect_and_clear(dxfc_dxendpoi
  * all published data was written before closing this endpoint.
  *
  * @param endpoint The dxFeed endpoint
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_await_processed(dxfc_dxendpoint_t endpoint);
 
@@ -557,7 +636,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_await_processed(dxfc_dxendpoint_t 
  * <p><b>This function is blocking.</b>
  *
  * @param endpoint The dxFeed endpoint
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_await_not_connected(dxfc_dxendpoint_t endpoint);
 
@@ -566,7 +645,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_await_not_connected(dxfc_dxendpoin
  *
  * @param endpoint The dxFeed endpoint
  * @param[out] state The state of this endpoint
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_state(dxfc_dxendpoint_t endpoint,
                                                         DXFC_OUT dxfc_dxendpoint_state_t *state);
@@ -575,10 +654,11 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_state(dxfc_dxendpoint_t endpoi
  * Adds a listener notified about changes in @ref dxfc_dxendpoint_get_state() "state" property.
  *
  * <p>Installed listener can be removed by dxfc_dxendpoint_remove_state_change_listener() function.
+ * A @ref DXFC_DXENDPOINT_STATE_CLOSED "CLOSED" endpoint returns DXFC_EC_ILLEGAL_STATE.
  *
  * @param endpoint The dxFeed endpoint
  * @param listener The listener to add
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_add_state_change_listener(dxfc_dxendpoint_t endpoint,
                                                                         dxfc_dxendpoint_state_change_listener listener);
@@ -589,24 +669,28 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_add_state_change_listener(dxfc_dxe
  *
  * @param endpoint The dxFeed endpoint
  * @param listener The listener to remove
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_remove_state_change_listener(
     dxfc_dxendpoint_t endpoint, dxfc_dxendpoint_state_change_listener listener);
 
 /**
+ * Returns the feed of this endpoint. Not implemented yet: the function returns DXFC_EC_NOT_IMPLEMENTED and does not
+ * write `*feed`.
  *
  * @param endpoint The dxFeed endpoint
- * @param[out] feed
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @param[out] feed The feed
+ * @return DXFC_EC_NOT_IMPLEMENTED, or another error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_feed(dxfc_dxendpoint_t endpoint, DXFC_OUT dxfc_dxfeed_t *feed);
 
 /**
+ * Returns the publisher of this endpoint. Not implemented yet: the function returns DXFC_EC_NOT_IMPLEMENTED and does
+ * not write `*publisher`.
  *
  * @param endpoint The dxFeed endpoint
- * @param[out] publisher
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @param[out] publisher The publisher
+ * @return DXFC_EC_NOT_IMPLEMENTED, or another error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_publisher(dxfc_dxendpoint_t endpoint,
                                                             DXFC_OUT dxfc_dxpublisher_t *publisher);
@@ -614,7 +698,7 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_publisher(dxfc_dxendpoint_t en
 /**
  * Removes the dxFeed endpoint from the registry.
  * @param endpoint The dxFeed endpoint to remove
- * @return DXFC_EC_SUCCESS - if the operation was successful; otherwise - DXFC_EC_ERROR.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_free(dxfc_dxendpoint_t endpoint);
 
