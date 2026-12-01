@@ -17,6 +17,11 @@ They set the version in `CMakeLists.txt` (`DXFCXX_VERSION`), `docs/Doxyfile` (`P
 `release-notes/*.md` to `ReleaseNotes.md` and put the heading of the version above them, commit `vX.Y.Z` and tag it. Run them on the branch that is released (`main`, or `release/vN` for
 a new major version) with a clean working tree. The same can be done by hand, see below. `v8.2.0` is an example.
 
+The C API has a version of its own, `DXFC_API_VERSION_*` in `include/dxfeed_graal_c_api/api.h`, and no tag: it is
+released with the version of the repository, in the same packages. The scripts do not change it; the pull requests
+that change the C API raise it, and the `c-api-version` job of CI checks that against the latest release (see
+[C API Design](C_API.md)).
+
 ### In one command
 
 See what would change (nothing is changed):

@@ -399,12 +399,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # release.py, release.cmake (in a git repository) and their agreement; symbols.py; check_deprecated_sdk_calls.py;
-      # sbom.py
-      - name: Test scripts/release.py, scripts/release.cmake, scripts/symbols.py, scripts/check_deprecated_sdk_calls.py and scripts/sbom.py
+      # sbom.py; c_api_version.py
+      - name: Test scripts/release.py, scripts/release.cmake, scripts/symbols.py, scripts/check_deprecated_sdk_calls.py, scripts/sbom.py and scripts/c_api_version.py
         run: python3 -m unittest discover -s scripts/tests -v
 
       - name: Test the functions of scripts/release.cmake
         run: cmake -P scripts/tests/test_release.cmake
+
+  # The version of the C API (DXFC_API_VERSION_* of include/dxfeed_graal_c_api/api.h) against the latest release in the
+  # history: a changed interface needs a raised version (scripts/c_api_version.py). The release tags need the whole
+  # history.
+  c-api-version:
+    needs: plan
+    if: ${{ needs.plan.outputs.code == 'true' }}
+    name: "c-api-version"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check the version of the C API
+        run: python3 scripts/c_api_version.py
 
   # The exported symbols of the Release library (as in the packages: no DXFCXX_EXPORT_INTERNALS) against the list of its
   # platform, abi/symbols-<platform>.txt: any difference fails. The list of the library is always uploaded as the

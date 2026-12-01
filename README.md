@@ -215,9 +215,12 @@ of a release:
 |--------------------------|--------------------------------------------------------|------------------------------------------|-------------------------------------------|
 | Shared library           | `bin\dxFeedGraalCxxApi.dll`, `lib\dxFeedGraalCxxApi.lib` | `lib/libdxFeedGraalCxxApi.so.<major>`    | `lib/libdxFeedGraalCxxApi.<major>.dylib`  |
 | Static library           | `lib\dxFeedGraalCxxApi_static.lib`                     | `lib/libdxFeedGraalCxxApi_static.a`      | `lib/libdxFeedGraalCxxApi_static.a`       |
-| C API, shared            | `bin\dxFeedGraalCApi.dll`, `lib\dxFeedGraalCApi.lib`   | `lib/libdxFeedGraalCApi.so.<major>`      | `lib/libdxFeedGraalCApi.<major>.dylib`    |
+| C API, shared            | `bin\dxFeedGraalCApi.dll`, `lib\dxFeedGraalCApi.lib`   | `lib/libdxFeedGraalCApi.so.<abi>`        | `lib/libdxFeedGraalCApi.<abi>.dylib`      |
 | C API, static            | `lib\dxFeedGraalCApi_static.lib`                       | `lib/libdxFeedGraalCApi_static.a`        | `lib/libdxFeedGraalCApi_static.a`         |
 | dxFeed Graal Native SDK  | `bin\DxFeedGraalNativeSdk.dll`, `lib\DxFeedGraalNativeSdk.lib` | `lib/libDxFeedGraalNativeSdk.so` | `lib/libDxFeedGraalNativeSdk.dylib`       |
+
+`<major>` is the major version of the release; `<abi>` is the major version of the C API (`DXFC_API_VERSION_MAJOR`),
+and while it is `0` also the minor one, for example `0.1` (see [C API Design](C_API.md)).
 
 The archives of a release are `.tar.gz` on Linux and macOS, which keeps the unversioned library names as links, and
 `.zip` on Windows. They use `lib/`. Installed from the sources, the libraries go to the `CMAKE_INSTALL_LIBDIR` of

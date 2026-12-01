@@ -1083,6 +1083,15 @@ foreach (part MAJOR MINOR PATCH)
 endforeach ()
 
 set(DXFC_VERSION "${DXFC_VERSION_MAJOR}.${DXFC_VERSION_MINOR}.${DXFC_VERSION_PATCH}")
+
+# The ABI version of the shared library (SONAME on ELF, the compatibility version on Mach-O): the major version, and
+# while it is 0 also the minor one, because a minor release of a 0.y version may break the ABI.
+if (DXFC_VERSION_MAJOR EQUAL 0)
+    set(DXFC_SOVERSION "0.${DXFC_VERSION_MINOR}")
+else ()
+    set(DXFC_SOVERSION "${DXFC_VERSION_MAJOR}")
+endif ()
+
 set(DXFC_SOURCES src/c_api/endpoint.cpp src/c_api/system.cpp)
 
 add_library(dxFeedGraalCApi SHARED ${DXFC_SOURCES})
@@ -1093,11 +1102,11 @@ add_library(dxfc ALIAS dxFeedGraalCApi)
 add_library(dxfcxx::dxfc ALIAS dxFeedGraalCApi)
 add_library(dxfcxx::dxfc_static ALIAS dxFeedGraalCApi_static)
 
-# libdxFeedGraalCApi.so.0 (SONAME) -> .so.0.1.0, libdxFeedGraalCApi.0.dylib (install name) -> .0.1.0.dylib.
+# libdxFeedGraalCApi.so.0.1 (SONAME) -> .so.0.1.0, libdxFeedGraalCApi.0.1.dylib (install name) -> .0.1.0.dylib.
 set_target_properties(dxFeedGraalCApi PROPERTIES
         EXPORT_NAME dxfc
         VERSION ${DXFC_VERSION}
-        SOVERSION ${DXFC_VERSION_MAJOR}
+        SOVERSION ${DXFC_SOVERSION}
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON)
 set_target_properties(dxFeedGraalCApi_static PROPERTIES EXPORT_NAME dxfc_static POSITION_INDEPENDENT_CODE ON)
