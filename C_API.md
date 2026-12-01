@@ -44,19 +44,14 @@ API surface and its own control over isolates.
 
 ## Layers and libraries
 
-```text
- C application                           C++ application
-      |                                        |
- dxfc  (shared or static)                dxfcxx  (shared or static)
-   exports only dxfc_* symbols             exports the C++ API, no dxfc_* symbols
-   C layer: argument checks, errors,       |
-   handles, listeners                      |
-   C++ core: shared dxfc: built in, hidden  C++ core
-             static dxfc: static dxfcxx    |
-      |                                        |
-      +-------------------+--------------------+
-                          |
-               DxFeedGraalNativeSdk (dxfg_)
+```mermaid
+flowchart TB
+    capp["C application"] --> dxfc
+    cxxapp["C++ application"] --> dxfcxx
+    dxfc["dxfc (shared or static)<br/>exports only dxfc_* symbols<br/>C layer: argument checks, errors, handles, listeners<br/>C++ core: in the shared dxfc built in and hidden,<br/>in the static dxfc the static dxfcxx"]
+    dxfcxx["dxfcxx (shared or static)<br/>exports the C++ API, no dxfc_* symbols<br/>C++ core"]
+    dxfc --> sdk["DxFeedGraalNativeSdk (dxfg_)"]
+    dxfcxx --> sdk
 ```
 
 - `dxfc` is a separate library with its own version: `dxfcxx::dxfc` and `dxfcxx::dxfc_static` in the CMake package.
