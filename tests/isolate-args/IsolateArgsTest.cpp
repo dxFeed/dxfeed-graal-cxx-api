@@ -449,9 +449,9 @@ void systemProperty() {
 #ifndef DXFC_TEST_SEPARATE_C_API_ISOLATE
     char buffer[16] = {'z', 0};
 
-    check(dxfc_system_get_property("x", buffer, sizeof(buffer)) == DXFC_EC_ERROR,
+    check(dxfc_system_get_property("x", buffer, sizeof(buffer), nullptr) == DXFC_EC_G_ERR,
           "dxfc_system_get_property() did not return the error");
-    check(dxfc_system_set_property("x", "y") == DXFC_EC_ERROR, "dxfc_system_set_property() did not return the error");
+    check(dxfc_system_set_property("x", "y") == DXFC_EC_G_ERR, "dxfc_system_set_property() did not return the error");
 #endif
 }
 
@@ -461,21 +461,21 @@ void cApi() {
 
     dxfc_dxendpoint_t endpoint = nullptr;
 
-    check(dxfc_dxendpoint_create(nullptr, &endpoint) == DXFC_EC_ERROR, "dxfc_dxendpoint_create() did not fail");
+    check(dxfc_dxendpoint_create(nullptr, &endpoint) == DXFC_EC_G_ERR, "dxfc_dxendpoint_create() did not fail");
     check(endpoint == nullptr, "dxfc_dxendpoint_create() returned a handle");
-    check(dxfc_dxendpoint_create2(DXFC_DXENDPOINT_ROLE_FEED, nullptr, &endpoint) == DXFC_EC_ERROR,
+    check(dxfc_dxendpoint_create2(DXFC_DXENDPOINT_ROLE_FEED, nullptr, &endpoint) == DXFC_EC_G_ERR,
           "dxfc_dxendpoint_create2() did not fail");
     check(endpoint == nullptr, "dxfc_dxendpoint_create2() returned a handle");
-    check(dxfc_dxendpoint_get_instance(nullptr, &endpoint) == DXFC_EC_ERROR,
+    check(dxfc_dxendpoint_get_instance(nullptr, &endpoint) == DXFC_EC_G_ERR,
           "dxfc_dxendpoint_get_instance() did not fail");
     check(endpoint == nullptr, "dxfc_dxendpoint_get_instance() returned a handle");
-    check(dxfc_dxendpoint_get_instance2(DXFC_DXENDPOINT_ROLE_FEED, nullptr, &endpoint) == DXFC_EC_ERROR,
+    check(dxfc_dxendpoint_get_instance2(DXFC_DXENDPOINT_ROLE_FEED, nullptr, &endpoint) == DXFC_EC_G_ERR,
           "dxfc_dxendpoint_get_instance2() did not fail");
     check(endpoint == nullptr, "dxfc_dxendpoint_get_instance2() returned a handle");
 
     dxfc_dxendpoint_builder_t builder = nullptr;
 
-    check(dxfc_dxendpoint_new_builder(&builder) == DXFC_EC_ERROR, "dxfc_dxendpoint_new_builder() did not fail");
+    check(dxfc_dxendpoint_new_builder(&builder) == DXFC_EC_G_ERR, "dxfc_dxendpoint_new_builder() did not fail");
     check(builder == nullptr, "dxfc_dxendpoint_new_builder() returned a handle");
 }
 

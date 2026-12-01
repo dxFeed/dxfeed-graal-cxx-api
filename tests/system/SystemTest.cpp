@@ -18,10 +18,12 @@ TEST_CASE("System properties can be set, as well as get their values") {
 
     std::vector<char> buffer(5);
 
-    auto result = dxfc_system_get_property("PropertyName", buffer.data(), buffer.size());
+    std::size_t requiredSize{};
+    auto result = dxfc_system_get_property("PropertyName", buffer.data(), buffer.size(), &requiredSize);
 
     REQUIRE(result == DXFC_EC_SUCCESS);
     CHECK(std::string(buffer.data()) == "123");
+    CHECK(requiredSize == 4);
 }
 
 TEST_CASE("System properties can be set, as well as get their values (Unicode)") {
@@ -29,49 +31,68 @@ TEST_CASE("System properties can be set, as well as get their values (Unicode)")
 
     std::vector<char> buffer(1024);
 
-    auto result = dxfc_system_get_property("PropertyName", buffer.data(), buffer.size());
+    auto result = dxfc_system_get_property("PropertyName", buffer.data(), buffer.size(), nullptr);
 
     REQUIRE(result == DXFC_EC_SUCCESS);
     CHECK(std::string(buffer.data()) == "Привет");
 }
 
-TEST_CASE("If a system property does not fit in the buffer, then it must be truncated.") {
+TEST_CASE("A system property that does not fit in the buffer is not truncated: BUFFER_TOO_SMALL and the size") {
     REQUIRE(dxfc_system_set_property("PropertyName", "123123123123") == DXFC_EC_SUCCESS);
 
-    std::vector<char> buffer(5);
+    std::vector<char> buffer(5, 'x');
+    std::size_t requiredSize{};
 
-    auto result = dxfc_system_get_property("PropertyName", buffer.data(), buffer.size());
+    auto result = dxfc_system_get_property("PropertyName", buffer.data(), buffer.size(), &requiredSize);
 
-    REQUIRE(result == DXFC_EC_SUCCESS);
-    CHECK(std::string(buffer.data()) == "1231");
+    REQUIRE(result == DXFC_EC_BUFFER_TOO_SMALL);
+    CHECK(requiredSize == 13);
+    CHECK(std::string(buffer.begin(), buffer.end()) == "xxxxx");
+    CHECK(dxfc_get_last_error() == DXFC_EC_BUFFER_TOO_SMALL);
+
+    buffer.resize(requiredSize);
+    REQUIRE(dxfc_system_get_property("PropertyName", buffer.data(), buffer.size(), nullptr) == DXFC_EC_SUCCESS);
+    CHECK(std::string(buffer.data()) == "123123123123");
+    CHECK(dxfc_get_last_error() == DXFC_EC_SUCCESS);
 }
 
-TEST_CASE("If a system property does not fit in the buffer, then it must be truncated (Unicode).") {
+TEST_CASE("A system property that does not fit in the buffer is not truncated (Unicode)") {
     REQUIRE(dxfc_system_set_property("PropertyName", "Привет") == DXFC_EC_SUCCESS);
 
-    std::vector<char> buffer(5);
+    std::vector<char> buffer(5, 'x');
+    std::size_t requiredSize{};
 
-    auto result = dxfc_system_get_property("PropertyName", buffer.data(), buffer.size());
+    auto result = dxfc_system_get_property("PropertyName", buffer.data(), buffer.size(), &requiredSize);
 
-    REQUIRE(result == DXFC_EC_SUCCESS);
-    CHECK(std::string(buffer.data()) == "Пр");
+    REQUIRE(result == DXFC_EC_BUFFER_TOO_SMALL);
+    CHECK(requiredSize == 13);
+    CHECK(std::string(buffer.begin(), buffer.end()) == "xxxxx");
 }
 
 TEST_CASE("If the system property does not exist, then an empty string should be returned.") {
     std::vector<char> buffer(5);
+    std::size_t requiredSize{};
 
-    auto result = dxfc_system_get_property("UnknownPropertyName", buffer.data(), buffer.size());
+    auto result = dxfc_system_get_property("UnknownPropertyName", buffer.data(), buffer.size(), &requiredSize);
 
     REQUIRE(result == DXFC_EC_SUCCESS);
     CHECK(std::string(buffer.data()).empty());
+    CHECK(requiredSize == 1);
 }
 
-TEST_CASE("Buffer pointer is NULL and buffer size is 0 - OK") {
-    REQUIRE(dxfc_system_get_property("PropertyName", nullptr, 100) == DXFC_EC_SUCCESS);
-    REQUIRE(dxfc_system_get_property("PropertyName", nullptr, 0) == DXFC_EC_SUCCESS);
+TEST_CASE("dxfc_system_get_property: a query of the size and the NULL buffer") {
+    REQUIRE(dxfc_system_set_property("PropertyName", "123") == DXFC_EC_SUCCESS);
+
+    std::size_t requiredSize{};
+
+    REQUIRE(dxfc_system_get_property("PropertyName", nullptr, 0, &requiredSize) == DXFC_EC_SUCCESS);
+    CHECK(requiredSize == 4);
+
+    CHECK(dxfc_system_get_property("PropertyName", nullptr, 0, nullptr) == DXFC_EC_INVALID_ARGUMENT);
+    CHECK(dxfc_system_get_property("PropertyName", nullptr, 100, &requiredSize) == DXFC_EC_INVALID_ARGUMENT);
 
     std::vector<char> buffer(5);
-    CHECK(dxfc_system_get_property("PropertyName", buffer.data(), 0) == DXFC_EC_SUCCESS);
+    CHECK(dxfc_system_get_property("PropertyName", buffer.data(), 0, nullptr) == DXFC_EC_BUFFER_TOO_SMALL);
 }
 
 TEST_CASE("System properties can be set, as well as get their values. Multi-thread") {
@@ -84,7 +105,7 @@ TEST_CASE("System properties can be set, as well as get their values. Multi-thre
     REQUIRE(errorCode == DXFC_EC_SUCCESS);
 
     std::vector<char> buffer(5);
-    auto result = dxfc_system_get_property("PropertyName", buffer.data(), buffer.size());
+    auto result = dxfc_system_get_property("PropertyName", buffer.data(), buffer.size(), nullptr);
     REQUIRE(result == DXFC_EC_SUCCESS);
     CHECK(std::string(buffer.data()) == "123");
 }
@@ -193,7 +214,7 @@ TEST_CASE("A key or a value with invalid UTF-8 throws and does not change the pr
     }
 
     SUBCASE("The C API returns an error") {
-        CHECK(dxfc_system_set_property("InvalidUtf8C", "\xc0\xaf") == DXFC_EC_ERROR);
+        CHECK(dxfc_system_set_property("InvalidUtf8C", "\xc0\xaf") == DXFC_EC_INVALID_ARGUMENT);
     }
 
     SUBCASE("A valid multibyte value") {

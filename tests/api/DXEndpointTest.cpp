@@ -219,18 +219,18 @@ TEST_CASE("dxfc_dxendpoint_t: invalid UTF-8 is an error code, not an exception")
 
     REQUIRE(dxfc_dxendpoint_new_builder(&builder) == DXFC_EC_SUCCESS);
     REQUIRE(dxfc_dxendpoint_builder_with_role(builder, DXFC_DXENDPOINT_ROLE_FEED) == DXFC_EC_SUCCESS);
-    REQUIRE(dxfc_dxendpoint_builder_with_property(builder, "dxfeed.test.key", "a\xFF") == DXFC_EC_ERROR);
+    REQUIRE(dxfc_dxendpoint_builder_with_property(builder, "dxfeed.test.key", "a\xFF") == DXFC_EC_INVALID_ARGUMENT);
 
     int supports{};
 
-    REQUIRE(dxfc_dxendpoint_builder_supports_property(builder, "a\xFF", &supports) == DXFC_EC_ERROR);
+    REQUIRE(dxfc_dxendpoint_builder_supports_property(builder, "a\xFF", &supports) == DXFC_EC_INVALID_ARGUMENT);
 
     dxfc_dxendpoint_t endpoint{};
 
     REQUIRE(dxfc_dxendpoint_builder_build(builder, nullptr, &endpoint) == DXFC_EC_SUCCESS);
-    REQUIRE(dxfc_dxendpoint_user(endpoint, "a\xFF") == DXFC_EC_ERROR);
-    REQUIRE(dxfc_dxendpoint_password(endpoint, "a\xFF") == DXFC_EC_ERROR);
-    REQUIRE(dxfc_dxendpoint_connect(endpoint, "a\xC3\x28") == DXFC_EC_ERROR);
+    REQUIRE(dxfc_dxendpoint_user(endpoint, "a\xFF") == DXFC_EC_INVALID_ARGUMENT);
+    REQUIRE(dxfc_dxendpoint_password(endpoint, "a\xFF") == DXFC_EC_INVALID_ARGUMENT);
+    REQUIRE(dxfc_dxendpoint_connect(endpoint, "a\xC3\x28") == DXFC_EC_INVALID_ARGUMENT);
     REQUIRE(cApiGetState(endpoint) == DXFC_DXENDPOINT_STATE_NOT_CONNECTED);
 
     REQUIRE(dxfc_dxendpoint_close(endpoint) == DXFC_EC_SUCCESS);
@@ -334,7 +334,7 @@ TEST_CASE("dxfc_dxendpoint_connect: an https URL is an error code") {
     dxfc_dxendpoint_t endpoint{};
 
     REQUIRE(dxfc_dxendpoint_create(nullptr, &endpoint) == DXFC_EC_SUCCESS);
-    CHECK(dxfc_dxendpoint_connect(endpoint, "https://tools.dxfeed.com/ipf") == DXFC_EC_ERROR);
+    CHECK(dxfc_dxendpoint_connect(endpoint, "https://tools.dxfeed.com/ipf") == DXFC_EC_INVALID_ARGUMENT);
     CHECK(cApiGetState(endpoint) == DXFC_DXENDPOINT_STATE_NOT_CONNECTED);
     REQUIRE(dxfc_dxendpoint_close(endpoint) == DXFC_EC_SUCCESS);
     REQUIRE(dxfc_dxendpoint_free(endpoint) == DXFC_EC_SUCCESS);

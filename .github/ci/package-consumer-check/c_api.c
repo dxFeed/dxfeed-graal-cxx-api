@@ -25,7 +25,7 @@ int main(void) {
     printf("C API %d.%d.%d\n", DXFC_API_VERSION_MAJOR, DXFC_API_VERSION_MINOR, DXFC_API_VERSION_PATCH);
 
     CHECK(dxfc_system_set_property("dxfc.consumer.check", "yes"));
-    CHECK(dxfc_system_get_property("dxfc.consumer.check", value, sizeof(value)));
+    CHECK(dxfc_system_get_property("dxfc.consumer.check", value, sizeof(value), NULL));
 
     if (strcmp(value, "yes") != 0) {
         fprintf(stderr, "The system property is '%s', not 'yes'\n", value);
