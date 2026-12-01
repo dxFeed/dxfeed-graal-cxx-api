@@ -45,11 +45,12 @@ API surface and its own control over isolates.
 ## Layers and libraries
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 400}}}%%
 flowchart TB
     capp["C application"] --> dxfc
     cxxapp["C++ application"] --> dxfcxx
-    dxfc["dxfc (shared or static)<br/>exports only dxfc_* symbols<br/>C layer: argument checks, errors, handles, listeners<br/>C++ core: in the shared dxfc built in and hidden,<br/>in the static dxfc the static dxfcxx"]
-    dxfcxx["dxfcxx (shared or static)<br/>exports the C++ API, no dxfc_* symbols<br/>C++ core"]
+    dxfc["dxfc, shared or static<br/>exports only dxfc_*<br/>C layer and C++ core"]
+    dxfcxx["dxfcxx, shared or static<br/>exports the C++ API<br/>C++ core"]
     dxfc --> sdk["DxFeedGraalNativeSdk (dxfg_)"]
     dxfcxx --> sdk
 ```
