@@ -3,7 +3,7 @@
 
 # libFuzzer targets of fuzz/ in report mode: failing inputs are counted in the job summary and uploaded as artifacts,
 # but do not fail the job, because some targets still find known defects that are not fixed yet. The job fails only
-# when the targets do not build or do not run. Pull requests fuzz each target for 60 s, the nightly run for 30 min.
+# when the targets do not build, do not run or fail on their seed inputs. Pull requests fuzz each target for 60 s, the nightly run for 30 min.
 # The corpus found by earlier runs is kept in the cache.
 name: Fuzzing
 
@@ -35,8 +35,8 @@ jobs:
   fuzz:
     name: "fuzz"
     runs-on: ubuntu-24.04
-    # The nightly run takes 8 targets x 30 min.
-    timeout-minutes: 300
+    # The nightly run takes 9 targets x 30 min.
+    timeout-minutes: 360
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

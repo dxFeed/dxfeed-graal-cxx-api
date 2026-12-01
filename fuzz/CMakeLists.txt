@@ -1,7 +1,8 @@
 # Copyright (c) 2026 Devexperts LLC.
 # SPDX-License-Identifier: MPL-2.0
 
-# libFuzzer targets for the pure C++ parts of the library (no Graal isolate calls on the fuzzed paths).
+# libFuzzer targets for the pure C++ parts of the library (no Graal isolate calls on the fuzzed paths) and the scenario
+# fuzzer of the C API (with the isolate).
 # Built with -DDXFCXX_BUILD_FUZZERS=ON (Clang only), together with -DDXFCXX_ENABLE_ASAN=ON -DDXFCXX_ENABLE_UBSAN=ON so
 # that memory errors and undefined behavior are found; the library is instrumented for coverage by the root
 # CMakeLists.txt. See README.md for running the targets.
@@ -37,4 +38,14 @@ endforeach ()
 # is not a library.
 target_sources(fuzz_metrics_request PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../tools/Tools/src/NetTest/MetricsRequest.cpp)
 
-dxfcxx_copy_runtime(dxfcxx_fuzz_runtime FILES $<TARGET_FILE:dxfcxx::graal> TARGETS ${DXFCXX_FUZZ_EXECUTABLES})
+# The scenario fuzzer of the C API calls the Graal isolate and links the shared dxfc, as the users of the C API do; its
+# C layer and the core inside it are instrumented with the static library. The run options are in run-fuzzers.sh.
+add_executable(fuzz_c_api_scenario fuzz_c_api_scenario.cpp)
+list(APPEND DXFCXX_FUZZ_EXECUTABLES fuzz_c_api_scenario)
+target_link_libraries(fuzz_c_api_scenario PRIVATE dxfc dxfcxx_sanitizers dxfcxx_warnings)
+target_compile_options(fuzz_c_api_scenario PRIVATE -fsanitize=fuzzer)
+target_link_options(fuzz_c_api_scenario PRIVATE -fsanitize=fuzzer)
+set_target_properties(fuzz_c_api_scenario PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
+
+dxfcxx_copy_runtime(dxfcxx_fuzz_runtime FILES $<TARGET_FILE:dxfcxx::graal> ${DXFC_SHARED_LIBRARY_RUNTIME_FILE}
+        TARGETS ${DXFCXX_FUZZ_EXECUTABLES})

@@ -2,7 +2,8 @@
 
 libFuzzer targets for the parts of the library that do not call the Graal isolate: parsers, string and time utilities,
 packed event fields. Each target checks that the code does not crash, has no memory errors or undefined behavior (with
-ASan and UBSan) and, where Java defines it, that parsing the result of `toString()` gives the same value.
+ASan and UBSan) and, where Java defines it, that parsing the result of `toString()` gives the same value. One more
+target, `fuzz_c_api_scenario`, runs the C API with the isolate (see below).
 
 | Target | What it fuzzes |
 |---|---|
@@ -14,8 +15,36 @@ ASan and UBSan) and, where Java defines it, that parsing the result of `toString
 | `fuzz_metrics_request` | the request head parser of the `/metrics` server of `Tools NetTest` |
 | `fuzz_order_source` | `OrderSource::valueOf(name)`, `OrderSource::valueOf(id)` and the name-id codec |
 | `fuzz_order_fields` | packed fields of `Order` (index and source, time and sequence, exchange code) and `day_util` |
+| `fuzz_c_api_scenario` | sequences of `dxfc_*` calls, see [The scenario fuzzer of the C API](#the-scenario-fuzzer-of-the-c-api) |
 
 `corpus/<target>/` holds the seed inputs.
+
+## The scenario fuzzer of the C API
+
+`fuzz_c_api_scenario` checks the rules of the C API ([C API Design](../C_API.md)) on random sequences of up to 64
+calls: every function, with random and `NULL` arguments, on live handles, freed handles, handles of another type and
+made-up ones. It links the shared `dxfc`, as the users of the C API do. The endpoints are mostly `LOCAL_HUB` and never
+connect outside the machine: the addresses are local or rejected, the fuzzed property keys skip the addresses.
+
+After every call the target checks:
+
+- the last error of the thread: empty after a success, the code of the call with a message after a failure;
+- `DXFC_EC_INVALID_ARGUMENT` for a `NULL` argument and for a handle that is not live;
+- the answers of a closed endpoint, by the table of the states of an endpoint;
+- the caller buffers: a value that does not fit leaves the buffer unchanged, a value that fits ends with its NUL;
+- no listener is called after `dxfc_dxendpoint_free()` returns: its `user_data` is deleted then, so ASan reports a
+  late call; the error handler gets a complete `dxfc_error_info_t`.
+
+A broken rule aborts the target with a message. An input creates endpoints, so the target runs a few hundred inputs a
+second. LeakSanitizer takes the allocations of the Graal isolate for leaks, so the target runs without it; a failing
+input is reproduced with the options of `run-fuzzers.sh`:
+
+```sh
+ASAN_OPTIONS=detect_leaks=0 build-fuzz/fuzz/fuzz_c_api_scenario -rss_limit_mb=3072 -timeout=30 crash-<hash>
+```
+
+The default endpoints (`dxfc_dxendpoint_get_instance2()`) live as long as the process, so an input that fails only
+after the earlier inputs of a fork child closed one may pass alone.
 
 ## Build
 

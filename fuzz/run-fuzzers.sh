@@ -4,7 +4,7 @@
 
 # Runs every fuzz target of a build directory for the given time, in report mode: a failing input does not stop the
 # run and does not fail the script (the targets still find known defects that are not fixed yet); the script fails only
-# when a target cannot be run. Writes a Markdown summary to stdout.
+# when a target cannot be run or fails on its seed inputs. Writes a Markdown summary to stdout.
 #
 # Usage: run-fuzzers.sh <directory with fuzz_* executables> <seconds per target> <working corpus dir> <artifacts dir>
 #   The working corpus keeps the inputs found by earlier runs (<working corpus dir>/<target>); the seed inputs of
@@ -35,10 +35,30 @@ for target in "$BIN_DIR"/fuzz_*; do
 
     mkdir -p "$CORPUS_DIR/$name" "$ARTIFACTS_DIR/$name"
 
+    asan_options=$ASAN_OPTIONS
+    limits=(-max_len=256 -timeout=10 -rss_limit_mb=2048)
+
+    # The scenario fuzzer of the C API runs the Graal isolate: LeakSanitizer takes its own allocations for leaks, and an
+    # input creates endpoints, which takes longer and more memory.
+    if [ "$name" = fuzz_c_api_scenario ]; then
+        asan_options=$ASAN_OPTIONS:detect_leaks=0
+        limits=(-max_len=1024 -timeout=30 -rss_limit_mb=3072)
+    fi
+
+    # The seed inputs run once without fork first: a target that fails on them, or at its start, would only count
+    # failures in the fork mode below. Leaks are left to the fork mode: at the exit of the process LeakSanitizer also
+    # reports the allocations of the Graal isolate.
+    if ! ASAN_OPTIONS=$asan_options:detect_leaks=0 timeout 600 "$target" "$SEED_DIR/${name#fuzz_}" -runs=0 \
+        "${limits[@]}" -artifact_prefix="$ARTIFACTS_DIR/$name/" > "$ARTIFACTS_DIR/$name.seeds.log" 2>&1; then
+        echo "| \`$name\` | **fails on the seed inputs** (see \`$name.seeds.log\`) | | |"
+        status=1
+        continue
+    fi
+
     # -fork runs the inputs in child processes, so that a failing input is saved and fuzzing goes on
     # (-ignore_crashes); the time limit of the parent covers the whole run.
-    timeout $((SECONDS_PER_TARGET + 300)) "$target" "$CORPUS_DIR/$name" "$SEED_DIR/${name#fuzz_}" \
-        -max_total_time="$SECONDS_PER_TARGET" -max_len=256 -timeout=10 -rss_limit_mb=2048 \
+    ASAN_OPTIONS=$asan_options timeout $((SECONDS_PER_TARGET + 300)) "$target" "$CORPUS_DIR/$name" \
+        "$SEED_DIR/${name#fuzz_}" -max_total_time="$SECONDS_PER_TARGET" "${limits[@]}" \
         -fork=2 -ignore_crashes=1 -ignore_ooms=1 -ignore_timeouts=1 \
         -artifact_prefix="$ARTIFACTS_DIR/$name/" > "$log" 2>&1
 
