@@ -4,11 +4,18 @@
 #include "../../include/dxfeed_graal_c_api/api.h"
 
 #include "../../include/dxfeed_graal_cpp_api/api/DXEndpoint.hpp"
+#include "../../include/dxfeed_graal_cpp_api/exceptions/ErrorManager.hpp"
+#include "../../include/dxfeed_graal_cpp_api/util/Handler.hpp"
+#include "../internal/CallbackBarrier.hpp"
 #include "Barrier.hpp"
 #include "Handles.hpp"
 
+#include <condition_variable>
 #include <cstddef>
+#include <exception>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -21,14 +28,78 @@ namespace {
 
 constexpr const char *COMPONENT = "DXEndpoint";
 
+using StateChangeHandler = SimpleHandler<void(DXEndpoint::State, DXEndpoint::State)>;
+
+// The object behind an endpoint handle. A call holds it while it runs, so it may outlive dxfc_dxendpoint_free().
 struct EndpointWrapper final {
-    std::shared_ptr<DXEndpoint> endpoint{};
-    void *userData{};
+    const std::shared_ptr<DXEndpoint> endpoint;
+    void *const userData;
+
+    // The endpoint of dxfc_dxendpoint_create(), dxfc_dxendpoint_create2() or dxfc_dxendpoint_builder_build(): the
+    // handle owns it. The default endpoint is shared by the process and stays open.
+    const bool owned;
+
+    std::mutex mutex{};
+
+    // The listeners added through this handle, by the id of their registration in the handler of the endpoint.
+    // Guarded by mutex.
     std::unordered_map<dxfc_dxendpoint_state_change_listener, std::size_t> listeners{};
 
-    EndpointWrapper(std::shared_ptr<DXEndpoint> wrappedEndpoint, void *listenerUserData)
-        : endpoint{std::move(wrappedEndpoint)}, userData{listenerUserData} {
+    // dxfc_dxendpoint_free() has released the handle: no listener is added anymore. Guarded by mutex.
+    bool freed{};
+
+    // The removals of listeners in progress (see ListenerRemoval). Guarded by mutex.
+    std::size_t removals{};
+    std::condition_variable removalsEnded{};
+
+    EndpointWrapper(std::shared_ptr<DXEndpoint> wrappedEndpoint, void *listenerUserData, bool ownsEndpoint) noexcept
+        : endpoint{std::move(wrappedEndpoint)}, userData{listenerUserData}, owned{ownsEndpoint} {
     }
+};
+
+// Closes an owned endpoint when released. dxfc_dxendpoint_free() passes it to releaseOutsideCallbacks(), so an endpoint
+// freed from a callback of the library is closed on another thread, not inside its own notification.
+struct EndpointCloser final {
+    const std::shared_ptr<DXEndpoint> endpoint;
+
+    explicit EndpointCloser(std::shared_ptr<DXEndpoint> closedEndpoint) noexcept : endpoint{std::move(closedEndpoint)} {
+    }
+
+    ~EndpointCloser() noexcept {
+        try {
+            endpoint->close();
+        } catch (...) {
+            ErrorManager::reportException(COMPONENT, std::current_exception());
+        }
+    }
+
+    EndpointCloser(const EndpointCloser &) = delete;
+    EndpointCloser &operator=(const EndpointCloser &) = delete;
+};
+
+// A removal of a listener, from taking its entry out of the map of the handle until its registration is removed from
+// the endpoint. It is counted, and dxfc_dxendpoint_free() waits for it: the entry is not in the map in the meantime,
+// so a listener being removed on another thread would otherwise be called after free returns.
+struct ListenerRemoval final {
+    EndpointWrapper &wrapper;
+
+    // Called under the mutex of the wrapper.
+    explicit ListenerRemoval(EndpointWrapper &removalWrapper) noexcept : wrapper{removalWrapper} {
+        ++wrapper.removals;
+    }
+
+    ~ListenerRemoval() noexcept {
+        {
+            std::lock_guard lock{wrapper.mutex};
+
+            --wrapper.removals;
+        }
+
+        wrapper.removalsEnded.notify_all();
+    }
+
+    ListenerRemoval(const ListenerRemoval &) = delete;
+    ListenerRemoval &operator=(const ListenerRemoval &) = delete;
 };
 
 using BuilderRegistry = HandleRegistry<dxfc_dxendpoint_builder_t, DXEndpoint::Builder, HandleType::BUILDER>;
@@ -105,13 +176,13 @@ dxfc_dxendpoint_state_t stateToCApiState(DXEndpoint::State state) noexcept {
 }
 
 // Registers a new endpoint (or a new handle of the default one) and writes its handle.
-void addEndpoint(std::shared_ptr<DXEndpoint> endpoint, void *userData, dxfc_dxendpoint_t *endpointHandle) {
+void addEndpoint(std::shared_ptr<DXEndpoint> endpoint, void *userData, bool owned, dxfc_dxendpoint_t *endpointHandle) {
     if (!endpoint) {
         throw CApiError(DXFC_EC_ERROR, "the endpoint was not created");
     }
 
     *endpointHandle =
-        EndpointRegistry::getInstance().add(std::make_shared<EndpointWrapper>(std::move(endpoint), userData));
+        EndpointRegistry::getInstance().add(std::make_shared<EndpointWrapper>(std::move(endpoint), userData, owned));
 }
 
 } // namespace
@@ -203,7 +274,7 @@ dxfc_error_code_t dxfc_dxendpoint_builder_build(dxfc_dxendpoint_builder_t builde
         const auto object = requireBuilder(builder, "builder");
 
         requireNotNull(endpoint, "endpoint");
-        addEndpoint(object->build(), user_data, endpoint);
+        addEndpoint(object->build(), user_data, true, endpoint);
     });
 }
 
@@ -221,7 +292,7 @@ dxfc_error_code_t dxfc_dxendpoint_builder_free(dxfc_dxendpoint_builder_t builder
 dxfc_error_code_t dxfc_dxendpoint_get_instance(void *user_data, DXFC_OUT dxfc_dxendpoint_t *endpoint) {
     return runBarrier(__func__, COMPONENT, [&] {
         requireNotNull(endpoint, "endpoint");
-        addEndpoint(dxfcpp::DXEndpoint::getInstance(), user_data, endpoint);
+        addEndpoint(dxfcpp::DXEndpoint::getInstance(), user_data, false, endpoint);
     });
 }
 
@@ -231,14 +302,14 @@ dxfc_error_code_t dxfc_dxendpoint_get_instance2(dxfc_dxendpoint_role_t role, voi
         const auto cppRole = cApiRoleToRole(role);
 
         requireNotNull(endpoint, "endpoint");
-        addEndpoint(dxfcpp::DXEndpoint::getInstance(cppRole), user_data, endpoint);
+        addEndpoint(dxfcpp::DXEndpoint::getInstance(cppRole), user_data, false, endpoint);
     });
 }
 
 dxfc_error_code_t dxfc_dxendpoint_create(void *user_data, DXFC_OUT dxfc_dxendpoint_t *endpoint) {
     return runBarrier(__func__, COMPONENT, [&] {
         requireNotNull(endpoint, "endpoint");
-        addEndpoint(dxfcpp::DXEndpoint::create(), user_data, endpoint);
+        addEndpoint(dxfcpp::DXEndpoint::create(), user_data, true, endpoint);
     });
 }
 
@@ -248,7 +319,7 @@ dxfc_error_code_t dxfc_dxendpoint_create2(dxfc_dxendpoint_role_t role, void *use
         const auto cppRole = cApiRoleToRole(role);
 
         requireNotNull(endpoint, "endpoint");
-        addEndpoint(dxfcpp::DXEndpoint::create(cppRole), user_data, endpoint);
+        addEndpoint(dxfcpp::DXEndpoint::create(cppRole), user_data, true, endpoint);
     });
 }
 
@@ -368,15 +439,42 @@ dxfc_error_code_t dxfc_dxendpoint_add_state_change_listener(dxfc_dxendpoint_t en
         requireNotNull(listener, "listener");
         requireOpen(*wrapper);
 
-        if (wrapper->listeners.contains(listener)) {
+        // The registration runs under the lock, so a concurrent remove or free sees the listener with its id. Adding
+        // does not wait for calls, so the lock is not held over a wait.
+        std::lock_guard lock{wrapper->mutex};
+
+        if (wrapper->freed) {
+            throw CApiError(DXFC_EC_INVALID_ARGUMENT, "endpoint is freed");
+        }
+
+        // The slot is allocated first: once the listener is registered, nothing below can fail.
+        const auto [slot, inserted] = wrapper->listeners.try_emplace(listener, StateChangeHandler::FAKE_ID);
+
+        if (!inserted) {
             return;
         }
 
-        wrapper->listeners[listener] = wrapper->endpoint->onStateChange() +=
-            [userData = wrapper->userData, listener](dxfcpp::DXEndpoint::State oldState,
-                                                     dxfcpp::DXEndpoint::State newState) {
-                listener(stateToCApiState(oldState), stateToCApiState(newState), userData);
-            };
+        std::size_t id{StateChangeHandler::FAKE_ID};
+
+        try {
+            id = wrapper->endpoint->onStateChange() +=
+                [userData = wrapper->userData, listener](dxfcpp::DXEndpoint::State oldState,
+                                                         dxfcpp::DXEndpoint::State newState) {
+                    listener(stateToCApiState(oldState), stateToCApiState(newState), userData);
+                };
+        } catch (...) {
+            wrapper->listeners.erase(slot);
+
+            throw;
+        }
+
+        if (id == StateChangeHandler::FAKE_ID) {
+            wrapper->listeners.erase(slot);
+
+            throw CApiError(DXFC_EC_ERROR, "the ids of the listeners of the endpoint are exhausted");
+        }
+
+        slot->second = id;
     });
 }
 
@@ -387,11 +485,33 @@ dxfc_error_code_t dxfc_dxendpoint_remove_state_change_listener(dxfc_dxendpoint_t
 
         requireNotNull(listener, "listener");
 
-        if (!wrapper->listeners.contains(listener)) {
-            return;
+        decltype(wrapper->listeners)::node_type removed{};
+        std::optional<ListenerRemoval> removal{};
+
+        {
+            std::lock_guard lock{wrapper->mutex};
+
+            removed = wrapper->listeners.extract(listener);
+
+            if (removed.empty()) {
+                return;
+            }
+
+            removal.emplace(*wrapper);
         }
 
-        wrapper->endpoint->onStateChange() -= wrapper->listeners[listener];
+        // Outside the lock: the removal waits for the calls of the listener in progress, and such a call may add or
+        // remove listeners of this endpoint.
+        try {
+            wrapper->endpoint->onStateChange() -= removed.mapped();
+        } catch (...) {
+            // Not removed: the listener is kept, unless it was added again meanwhile.
+            std::lock_guard lock{wrapper->mutex};
+
+            wrapper->listeners.insert(std::move(removed));
+
+            throw;
+        }
     });
 }
 
@@ -419,11 +539,74 @@ dxfc_error_code_t dxfc_dxendpoint_free(dxfc_dxendpoint_t endpoint) {
     return runBarrier(__func__, COMPONENT, [&] {
         requireNotNull(endpoint, "endpoint");
 
-        // The wrapper is released here, outside the lock of the registry; the endpoint is closed with its last
-        // reference (the default endpoint is also held by the library and stays open).
-        if (!EndpointRegistry::getInstance().remove(endpoint)) {
+        // The handle is invalid from here on; a call in progress on another thread keeps the wrapper alive.
+        const auto wrapper = EndpointRegistry::getInstance().remove(endpoint);
+
+        if (!wrapper) {
             throw CApiError(DXFC_EC_INVALID_ARGUMENT,
                             "endpoint is not a valid handle of an endpoint (freed, unknown or of another type)");
         }
+
+        decltype(wrapper->listeners) listeners{};
+
+        {
+            std::lock_guard lock{wrapper->mutex};
+
+            wrapper->freed = true;
+        }
+
+        // Inside a callback of the library nothing waits: a removal in progress on another thread may be waiting for
+        // this very call.
+        const bool waits = !dxfcpp::ListenerCallScope::isActive();
+
+        // The listeners of the handle are removed: they are not called after this function returns, except a call in
+        // progress when it is called from a callback of the library. The removals in progress on other threads end
+        // first; one that fails puts its listener back, and it is removed on the next pass. The handle is already
+        // freed, so a failure is reported rather than returned.
+        while (true) {
+            {
+                std::unique_lock lock{wrapper->mutex};
+
+                if (waits) {
+                    wrapper->removalsEnded.wait(lock, [&wrapper] {
+                        return wrapper->removals == 0;
+                    });
+                }
+
+                listeners.swap(wrapper->listeners);
+            }
+
+            if (listeners.empty()) {
+                break;
+            }
+
+            for (const auto &[listener, id] : listeners) {
+                try {
+                    wrapper->endpoint->onStateChange() -= id;
+                } catch (...) {
+                    dxfcpp::ErrorManager::reportException(COMPONENT, std::current_exception());
+                }
+            }
+
+            listeners.clear();
+        }
+
+        // The endpoint of the handle is closed; the default endpoint is shared by the process and stays open.
+        if (!wrapper->owned) {
+            return;
+        }
+
+        std::shared_ptr<EndpointCloser> closer{};
+
+        try {
+            closer = std::make_shared<EndpointCloser>(wrapper->endpoint);
+        } catch (...) {
+            // std::bad_alloc: the endpoint is closed here.
+            [[maybe_unused]] const EndpointCloser inlineCloser{wrapper->endpoint};
+
+            return;
+        }
+
+        dxfcpp::releaseOutsideCallbacks(std::move(closer));
     });
 }

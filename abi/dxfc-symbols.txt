@@ -33,5 +33,6 @@ dxfc_dxendpoint_remove_state_change_listener
 dxfc_dxendpoint_user
 dxfc_get_last_error
 dxfc_get_last_error_message
+dxfc_set_error_handler
 dxfc_system_get_property
 dxfc_system_set_property

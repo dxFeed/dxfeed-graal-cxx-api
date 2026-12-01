@@ -65,6 +65,13 @@ class LoopbackTcpServer final {
     std::string getAddress() const;
 
     std::size_t getAcceptedConnectionCount() const;
+
+    /**
+     * Reads and drops what the clients have sent, without waiting.
+     *
+     * @return The number of the accepted connections that the client has closed (or reset).
+     */
+    std::size_t getClosedConnectionCount() const;
 };
 
 /**
