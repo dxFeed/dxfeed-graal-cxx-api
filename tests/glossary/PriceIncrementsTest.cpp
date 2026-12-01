@@ -8,7 +8,6 @@
 #include <thread>
 #include <vector>
 
-#include <dxfeed_graal_c_api/api.h>
 #include <dxfeed_graal_cpp_api/api.hpp>
 #include "../../src/internal/Common.hpp"
 

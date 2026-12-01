@@ -3,7 +3,7 @@ rem Checks an unpacked -static-mt archive of the C++ API; run from a VS 2022 (17
 rem Usage: check.cmd <archive dir> <output dir> [dumpbin-only]
 rem 1. The archive has the SDK DLL and has neither dxFeedGraalCxxApi.dll nor its import library (a DLL with the static
 rem    C runtime has its own heap, and the C++ API passes the objects of the standard library across the DLL boundary).
-rem    No DLL of the archive imports the dynamic C runtime.
+rem    It has dxFeedGraalCApi.dll: the C API passes no such objects. No DLL of the archive imports the dynamic C runtime.
 rem 2. main.cpp is linked in the two ways of the archive, each into <output dir>\<way>:
 rem    static - dxFeedGraalCxxApi_static.lib, the SDK import library and the SDK DLL;
 rem    single - dxFeedGraalCxxApi_static.lib and the static library of the SDK: one exe that depends only on system
@@ -20,9 +20,11 @@ if not exist "%ARCHIVE%\lib\dxFeedGraalCxxApi_static.lib" (
 set "CRT_DLLS=msvcp vcruntime api-ms-win-crt ucrtbase concrt"
 set "DUMP=%TEMP%\static-mt-check-dumpbin.txt"
 
-if not exist "%ARCHIVE%\bin\DxFeedGraalNativeSdk.dll" (
-    echo FAIL: %ARCHIVE%\bin\DxFeedGraalNativeSdk.dll is missing
-    exit /b 1
+for %%f in (bin\DxFeedGraalNativeSdk.dll bin\dxFeedGraalCApi.dll lib\dxFeedGraalCApi.lib) do (
+    if not exist "%ARCHIVE%\%%f" (
+        echo FAIL: %ARCHIVE%\%%f is missing
+        exit /b 1
+    )
 )
 for %%f in (bin\dxFeedGraalCxxApi.dll lib\dxFeedGraalCxxApi.lib) do (
     if exist "%ARCHIVE%\%%f" (

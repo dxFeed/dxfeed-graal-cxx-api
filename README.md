@@ -140,12 +140,13 @@ Find useful information in our self-service dxFeed Knowledge Base or CXX API doc
 
 ### C API
 
-The library also has a C API: the `dxfc_` functions of `include/dxfeed_graal_c_api/api.h`. It is preliminary: its
-functions and binary interface may change in a minor release until a version of it is declared ready, and today it
-covers only system properties and endpoints. Take `dxfc_` to write a C program, or a binding of your own, without
-managing Graal isolates; it is the successor of the old dxFeed C API. To build a wrapper for another language that
-needs the whole Java API and its own control over isolates, take the C API of the Graal Native SDK, the `dxfg_v4_`
-functions. The rules of the `dxfc_` functions are in [C API Design](C_API.md).
+The library also has a C API: the `dxfc_` functions of `include/dxfeed_graal_c_api/api.h`, in a library of its own,
+`dxFeedGraalCApi` (`dxfcxx::dxfc` and `dxfcxx::dxfc_static` in CMake, see [Installation](#installation)). It is
+preliminary: its functions and binary interface may change in a minor release until a version of it is declared ready,
+and today it covers only system properties and endpoints. Take `dxfc_` to write a C program, or a binding of your own,
+without managing Graal isolates; it is the successor of the old dxFeed C API. To build a wrapper for another language
+that needs the whole Java API and its own control over isolates, take the C API of the Graal Native SDK, the
+`dxfg_v4_` functions. The rules of the `dxfc_` functions are in [C API Design](C_API.md).
 
 ## Requirements
 
@@ -214,6 +215,8 @@ of a release:
 |--------------------------|--------------------------------------------------------|------------------------------------------|-------------------------------------------|
 | Shared library           | `bin\dxFeedGraalCxxApi.dll`, `lib\dxFeedGraalCxxApi.lib` | `lib/libdxFeedGraalCxxApi.so.<major>`    | `lib/libdxFeedGraalCxxApi.<major>.dylib`  |
 | Static library           | `lib\dxFeedGraalCxxApi_static.lib`                     | `lib/libdxFeedGraalCxxApi_static.a`      | `lib/libdxFeedGraalCxxApi_static.a`       |
+| C API, shared            | `bin\dxFeedGraalCApi.dll`, `lib\dxFeedGraalCApi.lib`   | `lib/libdxFeedGraalCApi.so.<major>`      | `lib/libdxFeedGraalCApi.<major>.dylib`    |
+| C API, static            | `lib\dxFeedGraalCApi_static.lib`                       | `lib/libdxFeedGraalCApi_static.a`        | `lib/libdxFeedGraalCApi_static.a`         |
 | dxFeed Graal Native SDK  | `bin\DxFeedGraalNativeSdk.dll`, `lib\DxFeedGraalNativeSdk.lib` | `lib/libDxFeedGraalNativeSdk.so` | `lib/libDxFeedGraalNativeSdk.dylib`       |
 
 The archives of a release are `.tar.gz` on Linux and macOS, which keeps the unversioned library names as links, and
@@ -221,16 +224,19 @@ The archives of a release are `.tar.gz` on Linux and macOS, which keeps the unve
 `GNUInstallDirs`, which is `lib64` on the Red Hat family of Linux distributions; `-DCMAKE_INSTALL_LIBDIR=lib` keeps
 `lib/`.
 
-Both libraries load the library of the dxFeed Graal Native SDK at run time: ship it with your program, next to it or
-in the search path of the dynamic loader (`PATH`, `RPATH`/`RUNPATH`, `LD_LIBRARY_PATH`), and the shared library of
-the API too when you use it. The major version in the name of the shared library changes with every incompatible
-change of its interface. Neither library passes its compiler options to your code: compile it with your own.
+All the libraries of the API load the library of the dxFeed Graal Native SDK at run time: ship it with your program,
+next to it or in the search path of the dynamic loader (`PATH`, `RPATH`/`RUNPATH`, `LD_LIBRARY_PATH`), and the shared
+library of the API too when you use one. The major version in the name of a shared library changes with every
+incompatible change of its interface, except the C API: while it is preliminary, its major version stays `0` and a
+minor release may change it (see [C API Design](C_API.md)). No library passes its compiler options to your code:
+compile it with your own.
 
 ### With CMake
 
 The targets are the same in all the ways below: `dxfcxx::dxfcxx` (the shared library), `dxfcxx::static` (the static
-library) and `dxfcxx::graal` (the SDK library). They give your target the include directory and the definitions it
-needs, such as `DXFCPP_USE_DLLS` with the shared library.
+library) and `dxfcxx::graal` (the SDK library); for the [C API](#c-api), `dxfcxx::dxfc` and `dxfcxx::dxfc_static`.
+They give your target the include directory and the definitions it needs, such as `DXFCPP_USE_DLLS` with the shared
+library.
 
 An installed or unpacked package (`CMAKE_PREFIX_PATH` points to it):
 
@@ -274,7 +280,12 @@ Add the `include` directory to the include path and link the libraries of the ta
 - A package built with `DXFCXX_FEATURE_STACKTRACE=ON` (the releases) links its static library with Boost.Stacktrace:
   link `lib/libboost_stacktrace_backtrace.a -ldl -lbacktrace` (Linux), `lib/libboost_stacktrace_addr2line.a -ldl`
   (macOS) or `lib\boost_stacktrace_windbg.lib ole32.lib dbgeng.lib` (Windows) too, whichever is in `lib`.
-- MSVC: compile with `/std:c++20 /EHsc`; `/utf-8` is not needed.
+- The shared library of the C API: link `lib\dxFeedGraalCApi.lib` (Windows) or `-ldxFeedGraalCApi` (Linux, macOS),
+  ship it and the SDK library. No definitions are needed.
+- The static library of the C API: link `dxFeedGraalCApi_static` before the static C++ library, then the libraries
+  of the static C++ library above. It contains C++ code: on Linux and macOS, link a C program with the C++ compiler
+  (`g++`, `clang++`) or add its standard library (`-lstdc++`, `-lc++`).
+- MSVC: compile C++ code with `/std:c++20 /EHsc`; `/utf-8` is not needed.
 
 ### Windows without the Visual C++ Redistributable
 
@@ -295,11 +306,13 @@ on the C runtime variant.
 
 These archives have no `dxFeedGraalCxxApi.dll`: with the static C runtime, the DLL and your code would each have their
 own C runtime, and the interface of the C++ API passes standard library objects (`std::string`, `std::shared_ptr`,
-etc.) between them. To build the libraries yourself, or the DLL for its C API, use the static-mt Full Source Bundle
-(see "Full Source Bundles" in [HOW_TO_BUILD.md](HOW_TO_BUILD.md)).
+etc.) between them. The shared library of the C API, `dxFeedGraalCApi.dll`, passes no such objects and is in these
+archives too. To build the libraries yourself, use the static-mt Full Source Bundle (see "Full Source Bundles" in
+[HOW_TO_BUILD.md](HOW_TO_BUILD.md)).
 
-With CMake, `find_package(dxFeedGraalCxxApi CONFIG)` gives `dxfcxx::static` (the first way) and `dxfcxx::graal`; set
-`CMAKE_MSVC_RUNTIME_LIBRARY` to `MultiThreaded$<$<CONFIG:Debug>:Debug>` in your project.
+With CMake, `find_package(dxFeedGraalCxxApi CONFIG)` gives `dxfcxx::static` (the first way) and `dxfcxx::graal`, and
+for the C API `dxfcxx::dxfc` and `dxfcxx::dxfc_static`; set `CMAKE_MSVC_RUNTIME_LIBRARY` to
+`MultiThreaded$<$<CONFIG:Debug>:Debug>` in your project.
 
 For example, a `build.cmd` run from the x64 Native Tools Command Prompt (`%1` is the unpacked archive):
 

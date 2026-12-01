@@ -65,21 +65,24 @@ done
 
 echo "ldd: $checked files checked, $failed with missing libraries or symbol versions"
 
-# The versioned shared library of the C++ API: the name the linker takes is a link to the SONAME, which is a link to
-# the file.
-links=0
-for so in "$root"/*/lib/libdxFeedGraalCxxApi.so; do
-    links=1
-    soname="$(readlink "$so")"
-    if [[ ! -L "$so" || ! "$soname" =~ ^libdxFeedGraalCxxApi\.so\.[0-9]+$ ]]; then
-        fail "${so#"$root"/} is not a link to libdxFeedGraalCxxApi.so.<major>"
-    elif [[ ! -L "$(dirname "$so")/$soname" || ! -f "$so" ]]; then
-        fail "${so#"$root"/}: $soname is not a link to the library file"
-    else
-        echo "${so#"$root"/} -> $soname -> $(readlink "$(dirname "$so")/$soname")"
-    fi
+# The versioned shared libraries of the C++ API and of the C API: the name the linker takes is a link to the SONAME,
+# which is a link to the file.
+for name in dxFeedGraalCxxApi dxFeedGraalCApi; do
+    links=0
+    for so in "$root"/*/lib/lib$name.so; do
+        [[ -e "$so" || -L "$so" ]] || continue
+        links=1
+        soname="$(readlink "$so")"
+        if [[ ! -L "$so" || ! "$soname" =~ ^lib$name\.so\.[0-9]+$ ]]; then
+            fail "${so#"$root"/} is not a link to lib$name.so.<major>"
+        elif [[ ! -L "$(dirname "$so")/$soname" || ! -f "$so" ]]; then
+            fail "${so#"$root"/}: $soname is not a link to the library file"
+        else
+            echo "${so#"$root"/} -> $soname -> $(readlink "$(dirname "$so")/$soname")"
+        fi
+    done
+    [[ "$links" -eq 1 ]] || fail "no lib/lib$name.so under $root"
 done
-[[ "$links" -eq 1 ]] || fail "no lib/libdxFeedGraalCxxApi.so under $root"
 
 samples=""
 for sample in "$root"/*/bin/WriteTapeFileSample; do

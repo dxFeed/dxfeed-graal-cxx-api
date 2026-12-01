@@ -8,8 +8,8 @@ and that the tests check: errors, handles, strings, callbacks, `NULL` arguments,
 > the C API is declared ready. The C++ API is not affected by this status.
 
 This document describes the target contract. The header of the current release does not follow all of it yet:
-today, every failure returns `DXFC_EC_ERROR`, there is no last error, handles are `void *`, and the C functions are
-exported from the C++ library. The release notes name each change as it lands.
+today, every failure returns `DXFC_EC_ERROR`, there is no last error, and handles are `void *`. The release notes
+name each change as it lands.
 
 - [Choosing between the two C interfaces](#choosing-between-the-two-c-interfaces)
 - [Layers and libraries](#layers-and-libraries)
@@ -44,31 +44,30 @@ API surface and its own control over isolates.
 
 ## Layers and libraries
 
-```text
- C application                           C++ application
-      |                                        |
- dxfc  (shared or static)                dxfcxx  (shared or static)
-   exports only dxfc_* symbols             exports the C++ API, no dxfc_* symbols
-   C layer: argument checks, errors,       |
-   handles, listeners                      |
-   C++ core, built in, not exported        C++ core
-      |                                        |
-      +-------------------+--------------------+
-                          |
-               DxFeedGraalNativeSdk (dxfg_)
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 400}}}%%
+flowchart TB
+    capp["C application"] --> dxfc
+    cxxapp["C++ application"] --> dxfcxx
+    dxfc["dxfc, shared or static<br/>exports only dxfc_*<br/>C layer and C++ core"]
+    dxfcxx["dxfcxx, shared or static<br/>exports the C++ API<br/>C++ core"]
+    dxfc --> sdk["DxFeedGraalNativeSdk (dxfg_)"]
+    dxfcxx --> sdk
 ```
 
-- `dxfc` is a separate library with its own version. Its shared build exports only the `dxfc_*` functions; the C++ core
-  is linked into it and stays hidden. On Windows it is shipped with the static and the dynamic C runtime, because a C
-  interface does not pass C++ objects across the library boundary.
+- `dxfc` is a separate library with its own version: `dxfcxx::dxfc` and `dxfcxx::dxfc_static` in the CMake package.
+  Its shared build exports only the `dxfc_*` functions; the C++ core is linked into it from the static `dxfcxx` and
+  stays hidden. Its static build holds only the C layer and links the static `dxfcxx`. On Windows the shared `dxfc` is
+  shipped with the static and the dynamic C runtime, because a C interface does not pass C++ objects across the
+  library boundary.
 - `dxfcxx` is the C++ library. It no longer exports `dxfc_*` functions.
 - Both libraries use the same Graal Native SDK library.
 
 ## Two instances in one process
 
-A process may use both libraries, for example a C++ application with a plugin written against the C API. When at
-least one of the two libraries is shared, each of them carries its own copy of the C++ core, and the process has two
-independent instances:
+A process may use both libraries, for example a C++ application with a plugin written against the C API. The shared
+`dxfc` carries its own copy of the C++ core, so a process that loads it and also uses `dxfcxx` has two independent
+instances:
 
 - two Graal isolates over the one loaded Native SDK library, each with its own heap and threads;
 - separate system properties: `dxfc_system_set_property` does not change what the C++ API sees, and the reverse;
@@ -77,10 +76,15 @@ independent instances:
 - separate error handling: the error handler of the C API does not receive errors of the C++ API, and the reverse;
 - separate handles: a handle of one library means nothing to the other.
 
-The isolate arguments from the `DXFCPP_ISOLATE_ARGUMENTS` environment variable apply to both isolates.
+The isolate arguments from the `DXFCPP_ISOLATE_ARGUMENTS` environment variable apply to both isolates;
+`dxfcpp::System::setIsolateArguments` applies only to the isolate of the C++ API. When the creation of one isolate
+fails (for example, a wrong value of a heap option), do not use the other library: the Native SDK library does not
+return from the creation of an isolate after a failed one in the same process.
 
-Linking the static `dxfc` and the static `dxfcxx` into one executable is not supported: both archives carry the same
-core, so the linker merges the two copies into one or fails.
+The static `dxfc` has no core of its own: it links the static `dxfcxx`. An executable with both static libraries has
+one core and one instance, which the C API and the C++ API share: one isolate and the same system properties. The
+handles of the C API still mean nothing to the C++ API. Linking the static `dxfc` together
+with the shared `dxfcxx` is not supported: the executable and the shared library would then carry the same core.
 
 ## Binary interface and versions
 

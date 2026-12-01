@@ -429,6 +429,7 @@ jobs:
             cxx: 'g++'
             python: python3.11
             library: build/libdxFeedGraalCxxApi.so
+            dxfc: build/libdxFeedGraalCApi.so
             symbols: linux
           - name: oraclelinux-8-arm-gcc-toolset-14
             image: ubuntu-24.04-arm
@@ -438,6 +439,7 @@ jobs:
             cxx: 'g++'
             python: python3.11
             library: build/libdxFeedGraalCxxApi.so
+            dxfc: build/libdxFeedGraalCApi.so
             symbols: linux-aarch64
           - name: macos-15-xcode-16-4
             image: macos-15
@@ -447,6 +449,7 @@ jobs:
             cxx: 'clang++'
             python: python3
             library: build/libdxFeedGraalCxxApi.dylib
+            dxfc: build/libdxFeedGraalCApi.dylib
             symbols: macos
           - name: macos-15-intel-xcode-16-4
             image: macos-15-intel
@@ -456,6 +459,7 @@ jobs:
             cxx: 'clang++'
             python: python3
             library: build/libdxFeedGraalCxxApi.dylib
+            dxfc: build/libdxFeedGraalCApi.dylib
             symbols: macos-x86_64
           - name: win2022-vs2022
             image: windows-2022
@@ -464,6 +468,7 @@ jobs:
             cxx: 'cl'
             python: python
             library: build/Release/dxFeedGraalCxxApi.dll
+            dxfc: build/Release/dxFeedGraalCApi.dll
             symbols: windows
 
     name: "${{ matrix.config.name }}-Release-symbols"
@@ -498,8 +503,8 @@ jobs:
           -DDXFCXX_BUILD_TOOLS=OFF
           -DDXFCXX_FEATURE_STACKTRACE=ON
 
-      - name: Build the shared library
-        run: cmake --build build --config Release --target dxFeedGraalCxxApi -j 4
+      - name: Build the shared libraries
+        run: cmake --build build --config Release --target dxFeedGraalCxxApi dxFeedGraalCApi -j 4
 
       - name: Compare the exported symbols with abi/symbols-${{ matrix.config.symbols }}.txt
         shell: bash
@@ -507,6 +512,12 @@ jobs:
           python=${{ matrix.config.python }}
           "$python" scripts/symbols.py extract ${{ matrix.config.library }} > symbols-${{ matrix.config.symbols }}.txt
           "$python" scripts/symbols.py compare ${{ matrix.config.library }} abi/symbols-${{ matrix.config.symbols }}.txt
+
+      # The library of the C API exports only the dxfc_ functions, the same list on every platform.
+      - name: Compare the exported symbols of the C API with abi/dxfc-symbols.txt
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: ${{ matrix.config.python }} scripts/symbols.py compare ${{ matrix.config.dxfc }} abi/dxfc-symbols.txt
 
       - name: Upload the list of the library
         if: ${{ !cancelled() }}
@@ -893,12 +904,14 @@ jobs:
 
       # The ways to use the API (.github/ci/package-consumer-check): the installed CMake package, and the sources as a
       # subproject added by add_subdirectory and by FetchContent. Each builds and runs programs with dxfcxx::static and
-      # dxfcxx::dxfcxx. The subprojects take the SDK downloaded by the build above.
+      # dxfcxx::dxfcxx, and C programs with dxfcxx::dxfc_static and dxfcxx::dxfc. The subprojects take the SDK
+      # downloaded by the build above.
       - name: Configure the consumer of the installed package
         run: >
           cmake -S ${{github.workspace}}/.github/ci/package-consumer-check
           -B ${{github.workspace}}/build/consumer-package
           -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_C_COMPILER=${{matrix.config.cc}}
           -DCMAKE_CXX_COMPILER=${{matrix.config.cxx}}
           -DDXFCXX_CONSUMER_MODE=package
           -DCMAKE_PREFIX_PATH=${{github.workspace}}/build/install
