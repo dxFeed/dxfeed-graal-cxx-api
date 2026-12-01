@@ -7,7 +7,8 @@
     * A program that uses the shared C API library and the C++ library has two independent instances: two Graal
       isolates with their own system properties and endpoints.
     * `DXFC_API_VERSION` (and `DXFC_API_VERSION_MAJOR`, `_MINOR`, `_PATCH`) is the version of the C API, `0.1.0`; the
-      shared library is `libdxFeedGraalCApi.so.0` on Linux and `libdxFeedGraalCApi.0.dylib` on macOS.
+      shared library is `libdxFeedGraalCApi.so.0.1` on Linux and `libdxFeedGraalCApi.0.1.dylib` on macOS: while the
+      version is `0.y`, its minor version is a part of the name, since a minor release may change the C API.
     * **\[BREAKING]** The functions of the header are marked `DXFC_EXPORT` instead of `DXFCPP_EXPORT`; the header no
       longer defines `DXFCPP_EXPORT`.
     * Windows: `dxFeedGraalCApi.dll` is built and installed with the static C runtime too, and is in the `-static-mt`

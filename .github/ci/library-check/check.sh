@@ -3,12 +3,12 @@
 # SPDX-License-Identifier: MPL-2.0
 
 # Checks the shared libraries of an unpacked Release package: the C++ API (dxFeedGraalCxxApi, the major version of the
-# package) and the C API (dxFeedGraalCApi, DXFC_API_VERSION_MAJOR of include/dxfeed_graal_c_api/api.h). For each: its
-# version in the name (the SONAME on Linux, the install name on macOS) and the hardening of a Release build
-# (DXFCXX_HARDENING).
-#   Linux:   the SONAME is lib<name>.so.<major> and lib/lib<name>.so links to it; full RELRO (GNU_RELRO and BIND_NOW), a
-#            non-executable stack, the stack protector and the _FORTIFY_SOURCE checks.
-#   macOS:   the install name is @rpath/lib<name>.<major>.dylib and lib/lib<name>.dylib links to it.
+# package) and the C API (dxFeedGraalCApi, DXFC_API_VERSION_MAJOR of include/dxfeed_graal_c_api/api.h, and while it is
+# 0 also the minor one: 0.y). For each: its ABI version in the name (the SONAME on Linux, the install name on macOS) and
+# the hardening of a Release build (DXFCXX_HARDENING).
+#   Linux:   the SONAME is lib<name>.so.<ABI version> and lib/lib<name>.so links to it; full RELRO (GNU_RELRO and
+#            BIND_NOW), a non-executable stack, the stack protector and the _FORTIFY_SOURCE checks.
+#   macOS:   the install name is @rpath/lib<name>.<ABI version>.dylib and lib/lib<name>.dylib links to it.
 #   Windows: Control Flow Guard and CET compatibility of bin/<name>.dll (dumpbin of Visual Studio).
 # Usage: check.sh <package directory> <version, for example v9.0.0>
 set -u
@@ -34,10 +34,18 @@ fi
 
 header="$package/include/dxfeed_graal_c_api/api.h"
 dxfcMajor=$(sed -n 's/^#define DXFC_API_VERSION_MAJOR \([0-9][0-9]*\).*/\1/p' "$header" 2>/dev/null)
+dxfcMinor=$(sed -n 's/^#define DXFC_API_VERSION_MINOR \([0-9][0-9]*\).*/\1/p' "$header" 2>/dev/null)
 
-if [ -z "$dxfcMajor" ]; then
-    echo "FAIL: no DXFC_API_VERSION_MAJOR in $header"
+if [ -z "$dxfcMajor" ] || [ -z "$dxfcMinor" ]; then
+    echo "FAIL: no DXFC_API_VERSION_MAJOR or DXFC_API_VERSION_MINOR in $header"
     exit 1
+fi
+
+# The ABI version of the C API, as DXFC_SOVERSION of CMakeLists.txt.
+if [ "$dxfcMajor" = 0 ]; then
+    dxfcAbi="0.$dxfcMinor"
+else
+    dxfcAbi=$dxfcMajor
 fi
 
 case "$(uname -s)" in
@@ -48,15 +56,15 @@ MINGW* | MSYS* | CYGWIN*)
     ;;
 esac
 
-# check_library <name> <major>
+# check_library <name> <ABI version>
 check_library() {
-    local name=$1 major=$2 library soname actual stack symbols checks headers
+    local name=$1 abi=$2 library soname actual stack symbols checks headers
     echo "$name:"
 
     case "$(uname -s)" in
     Linux)
         library="$package/lib/lib$name.so"
-        soname="lib$name.so.$major"
+        soname="lib$name.so.$abi"
         [ -f "$library" ] || { fail "no $library"; return; }
 
         actual=$(readelf -d "$library" | sed -n 's/.*(SONAME).*\[\(.*\)\]/\1/p')
@@ -85,7 +93,7 @@ check_library() {
         ;;
     Darwin)
         library="$package/lib/lib$name.dylib"
-        soname="lib$name.$major.dylib"
+        soname="lib$name.$abi.dylib"
         [ -f "$library" ] || { fail "no $library"; return; }
 
         actual=$(otool -D "$library" | sed -n '2p')
@@ -112,7 +120,7 @@ check_library() {
 }
 
 check_library dxFeedGraalCxxApi "$major"
-check_library dxFeedGraalCApi "$dxfcMajor"
+check_library dxFeedGraalCApi "$dxfcAbi"
 
 if [ "$failures" -ne 0 ]; then
     echo "failed checks: $failures"

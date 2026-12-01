@@ -90,7 +90,13 @@ with the shared `dxfcxx` is not supported: the executable and the shared library
 
 - `DXFC_API_VERSION` in the header and the `VERSION` and `SOVERSION` of `dxfc` are independent of the version of the
   C++ library.
-- While the C API is preliminary, its version is `0.y` and the `SOVERSION` is `0`: a minor release may change it.
+- While the C API is preliminary, its version is `0.y` and a minor release may change it, so the `SOVERSION` is `0.y`
+  too: `libdxFeedGraalCApi.so.0.1` on Linux, `libdxFeedGraalCApi.0.1.dylib` on macOS. From `1.0` it is the major
+  version.
+- A pull request that changes the interface (the declarations of the header) raises the minor or the major version
+  of `DXFC_API_VERSION_*` in `api.h` (a patch release does not change the interface): the release scripts do not
+  change it. CI compares the header with the latest release (`scripts/c_api_version.py`) and fails when the interface
+  differs and the major and minor versions are the same.
 - Once a version is declared ready, a major version only adds: new functions, new error codes, new enumerators at the
   end of an enumeration. Existing values never change.
 - A structure added to the interface starts with a `size_t struct_size` member: the caller sets it to `sizeof` of the
