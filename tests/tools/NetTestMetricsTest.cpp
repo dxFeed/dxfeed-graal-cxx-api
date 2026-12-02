@@ -564,6 +564,23 @@ void checkMetricsLine(const std::string &out, const std::string &host, std::opti
     CHECK(lines.front().rfind("{*NetTestMetrics-", 0) == 0);
 }
 
+// The output of a consumer of one instance named NetTest that has no feed: the metrics line, then nothing but the last
+// statistics block. The reporter prints that block at the stop when a second or more has passed since its first sample,
+// which a run of 500 ms reaches on a slow build: the summary, the instance and the runtime line.
+void checkMetricsLineOnly(const std::string &out, const std::string &host) {
+    const auto lines = linesOf(out);
+
+    checkMetricsLine(out, host, std::nullopt);
+    INFO(out);
+    CHECK((lines.size() == 1 || lines.size() == 4));
+
+    if (lines.size() == 4) {
+        CHECK(lines[1].rfind("{*NetTestConsumerSide-NetTest*} data ", 0) == 0);
+        CHECK(lines[2].rfind("    NetTest.1 data ", 0) == 0);
+        CHECK(lines[3].rfind("{*NetTestRuntime-NetTest*} heap ", 0) == 0);
+    }
+}
+
 // The comment lines of the text equal those of the sample of the kit, in the same order: every family of the side with
 // its HELP and TYPE lines, and no other.
 void checkFamiliesOfSample(const std::string &text, const std::string &sampleName) {
@@ -1121,8 +1138,7 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest metrics: the warning for a host that is
 
         CHECK_MESSAGE(result.exitCode == 0, result.err);
         CHECK(result.err.find("warning") == std::string::npos);
-        CHECK(linesOf(result.out).size() == 1);
-        checkMetricsLine(result.out, host, std::nullopt);
+        checkMetricsLineOnly(result.out, host);
     }
 
 #ifdef _WIN32
@@ -1138,7 +1154,6 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest metrics: the warning for a host that is
     CHECK(result.err.find(warning, first + 1) == std::string::npos);
     CHECK(linesOf(result.err).size() == 1);
     CHECK(linesOf(result.err).front().find(" have no authentication and no TLS") != std::string::npos);
-    CHECK(linesOf(result.out).size() == 1);
-    checkMetricsLine(result.out, "0.0.0.0", std::nullopt);
+    checkMetricsLineOnly(result.out, "0.0.0.0");
 #endif
 }
