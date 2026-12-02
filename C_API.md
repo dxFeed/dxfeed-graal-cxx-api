@@ -430,7 +430,7 @@ out handle until the feed and the publisher are implemented. `connect` reports a
   checks that a success clears it.
 - Two threads get different errors at the same time and each reads its own, under ThreadSanitizer.
 - The listener and `free` rules are tested from several threads under ThreadSanitizer.
-- A scenario fuzzer runs random sequences of `dxfc_*` calls with random and `NULL` arguments on a pool of live, freed
-  and foreign handles, in one process with one isolate, on a `LOCAL_HUB` endpoint without network. Its invariants: the
-  process stays alive, a failure leaves a non-empty last error, a success leaves it empty.
+- A scenario fuzzer runs random sequences of `dxfc_*` calls with random and `NULL` arguments (strings up to 16 KB) on a
+  pool of live, freed and foreign handles, in one process with one isolate, on a `LOCAL_HUB` endpoint without network.
+  Its invariants: the process stays alive, a failure leaves a non-empty last error, a success leaves it empty.
 - The shared `dxfc` is checked on every platform to export only `dxfc_*` symbols.
