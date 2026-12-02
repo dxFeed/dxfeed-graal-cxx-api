@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // A scenario fuzzer of the C API (C_API.md, "How the contract is checked"): the input is a sequence of dxfc_* calls on a
-// pool of live, freed, foreign and made-up handles, with random and NULL arguments. The target links the shared dxfc,
-// as the users of the C API do, and calls only the C API. One process has one isolate; the endpoints have no network
-// (the addresses are local or rejected). After every call it checks the contract:
+// pool of live, freed, foreign and made-up handles, with random, long and NULL arguments. The target links the shared
+// dxfc, as the users of the C API do, and calls only the C API. One process has one isolate; the endpoints have no
+// network (the addresses are local or rejected). After every call it checks the contract:
 // - the last error of the thread is the code of the call: empty after a success, with a message after a failure;
 // - a NULL, freed, foreign or made-up handle gives DXFC_EC_INVALID_ARGUMENT;
 // - a closed endpoint answers as the table "Endpoint states" of C_API.md says;
@@ -184,8 +184,35 @@ class Input {
         return value;
     }
 
-    // A string of up to maxSize bytes; a 0 byte ends it early, so the string is any C string.
+    // A string of up to maxSize bytes; a 0 byte ends it early, so the string is any C string. A first byte of 255 makes
+    // a long one: such a short string repeated to 256-16384 bytes, so that a short input reaches the long paths.
     std::string string(std::size_t maxSize) {
+        if (data_ == end_ || *data_ != 0xFF) {
+            return shortString(maxSize);
+        }
+
+        data_++;
+
+        const std::size_t size = 256 * (1 + byte() % 64);
+        auto piece = shortString(maxSize);
+
+        if (piece.empty()) {
+            piece = "x";
+        }
+
+        std::string result;
+
+        result.reserve(size);
+
+        while (result.size() < size) {
+            result.append(piece, 0, size - result.size());
+        }
+
+        return result;
+    }
+
+  private:
+    std::string shortString(std::size_t maxSize) {
         std::size_t size = byte() % (maxSize + 1);
         std::string result;
 

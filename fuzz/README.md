@@ -29,9 +29,10 @@ has a frame of the SDK library: memory of a listener or a callback, a handle tha
 ## The scenario fuzzer of the C API
 
 `fuzz_c_api_scenario` checks the rules of the C API ([C API Design](../C_API.md)) on random sequences of up to 64
-calls: every function, with random and `NULL` arguments, on live handles, freed handles, handles of another type and
-made-up ones. It links the shared `dxfc`, as the users of the C API do. The endpoints are mostly `LOCAL_HUB` and never
-connect outside the machine: the addresses are local or rejected, the fuzzed property keys skip the addresses.
+calls: every function, with random and `NULL` arguments (strings of any bytes up to 16 KB, values of the enumerations
+out of their range), on live handles, freed handles, handles of another type and made-up ones. It links the shared
+`dxfc`, as the users of the C API do. The endpoints are mostly `LOCAL_HUB` and never connect outside the machine: the
+addresses are local or rejected, the fuzzed property keys skip the addresses.
 
 After every call the target checks:
 
