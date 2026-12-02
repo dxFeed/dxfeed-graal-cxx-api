@@ -17,7 +17,14 @@ CORPUS_DIR=$3
 ARTIFACTS_DIR=$4
 SEED_DIR=$(cd "$(dirname "$0")" && pwd)/corpus
 
+# Some targets start the Graal isolate, and a fuzzing process exits without tearing it down: LeakSanitizer would report
+# the memory of the isolate runtime at every exit. The suppression file of the tests hides it; it also hides a leak
+# whose stack has a frame of the SDK library (a listener, a callback, a handle that is never released). It is added to
+# the options of the caller, not replaced by them.
+LSAN_SUPPRESSIONS=$(cd "$(dirname "$0")/.." && pwd)/tests/sanitizers/lsan.supp
+
 export ASAN_OPTIONS=${ASAN_OPTIONS:-detect_leaks=1}
+export LSAN_OPTIONS=${LSAN_OPTIONS:+$LSAN_OPTIONS:}suppressions=$LSAN_SUPPRESSIONS
 export UBSAN_OPTIONS=${UBSAN_OPTIONS:-print_stacktrace=1:halt_on_error=1}
 
 status=0
@@ -35,20 +42,16 @@ for target in "$BIN_DIR"/fuzz_*; do
 
     mkdir -p "$CORPUS_DIR/$name" "$ARTIFACTS_DIR/$name"
 
-    asan_options=$ASAN_OPTIONS
     limits=(-max_len=256 -timeout=10 -rss_limit_mb=2048)
 
-    # The scenario fuzzer of the C API runs the Graal isolate: LeakSanitizer takes its own allocations for leaks, and an
-    # input creates endpoints, which takes longer and more memory.
+    # An input of the scenario fuzzer of the C API creates endpoints, which takes longer and more memory.
     if [ "$name" = fuzz_c_api_scenario ]; then
-        asan_options=$ASAN_OPTIONS:detect_leaks=0
         limits=(-max_len=1024 -timeout=30 -rss_limit_mb=3072)
     fi
 
     # The seed inputs run once without fork first: a target that fails on them, or at its start, would only count
-    # failures in the fork mode below. Leaks are left to the fork mode: at the exit of the process LeakSanitizer also
-    # reports the allocations of the Graal isolate.
-    if ! ASAN_OPTIONS=$asan_options:detect_leaks=0 timeout 600 "$target" "$SEED_DIR/${name#fuzz_}" -runs=0 \
+    # failures in the fork mode below. Leaks are left to the fork mode, which counts them and goes on.
+    if ! ASAN_OPTIONS=$ASAN_OPTIONS:detect_leaks=0 timeout 600 "$target" "$SEED_DIR/${name#fuzz_}" -runs=0 \
         "${limits[@]}" -artifact_prefix="$ARTIFACTS_DIR/$name/" > "$ARTIFACTS_DIR/$name.seeds.log" 2>&1; then
         echo "| \`$name\` | **fails on the seed inputs** (see \`$name.seeds.log\`) | | |"
         status=1
@@ -57,7 +60,7 @@ for target in "$BIN_DIR"/fuzz_*; do
 
     # -fork runs the inputs in child processes, so that a failing input is saved and fuzzing goes on
     # (-ignore_crashes); the time limit of the parent covers the whole run.
-    ASAN_OPTIONS=$asan_options timeout $((SECONDS_PER_TARGET + 300)) "$target" "$CORPUS_DIR/$name" \
+    timeout $((SECONDS_PER_TARGET + 300)) "$target" "$CORPUS_DIR/$name" \
         "$SEED_DIR/${name#fuzz_}" -max_total_time="$SECONDS_PER_TARGET" "${limits[@]}" \
         -fork=2 -ignore_crashes=1 -ignore_ooms=1 -ignore_timeouts=1 \
         -artifact_prefix="$ARTIFACTS_DIR/$name/" > "$log" 2>&1

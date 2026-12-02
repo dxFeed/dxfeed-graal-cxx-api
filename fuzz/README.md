@@ -1,9 +1,16 @@
 # Fuzz targets
 
-libFuzzer targets for the parts of the library that do not call the Graal isolate: parsers, string and time utilities,
-packed event fields. Each target checks that the code does not crash, has no memory errors or undefined behavior (with
-ASan and UBSan) and, where Java defines it, that parsing the result of `toString()` gives the same value. One more
-target, `fuzz_c_api_scenario`, runs the C API with the isolate (see below).
+libFuzzer targets for the parts of the library that are written in C++: parsers, string and time utilities, packed
+event fields. Each target checks that the code does not crash, has no memory errors or undefined behavior (with ASan and
+UBSan) and, where Java defines it, that parsing the result of `toString()` gives the same value. One more target,
+`fuzz_c_api_scenario`, runs the C API with the Graal isolate (see below).
+
+Some targets still start the isolate: `fuzz_order_fields` and `fuzz_string_utils` format time stamps through Java
+(`TimeFormat`). A fuzzing process exits without tearing the isolate down, and LeakSanitizer reports the memory of the
+isolate runtime at every exit (about 10 KB in 4 allocations of `libDxFeedGraalNativeSdk`; see "LeakSanitizer" in the
+README of the Graal Native SDK). The targets run with the suppression file of the tests,
+`LSAN_OPTIONS=suppressions=tests/sanitizers/lsan.supp`, as `run-fuzzers.sh` does. The file also hides a leak whose stack
+has a frame of the SDK library: memory of a listener or a callback, a handle that is never released.
 
 | Target | What it fuzzes |
 |---|---|
@@ -36,11 +43,10 @@ After every call the target checks:
   late call; the error handler gets a complete `dxfc_error_info_t`.
 
 A broken rule aborts the target with a message. An input creates endpoints, so the target runs a few hundred inputs a
-second. LeakSanitizer takes the allocations of the Graal isolate for leaks, so the target runs without it; a failing
-input is reproduced with the options of `run-fuzzers.sh`:
+second. A failing input is reproduced with the options of `run-fuzzers.sh`:
 
 ```sh
-ASAN_OPTIONS=detect_leaks=0 build-fuzz/fuzz/fuzz_c_api_scenario -rss_limit_mb=3072 -timeout=30 crash-<hash>
+LSAN_OPTIONS=suppressions=tests/sanitizers/lsan.supp build-fuzz/fuzz/fuzz_c_api_scenario -rss_limit_mb=3072 -timeout=30 crash-<hash>
 ```
 
 The default endpoints (`dxfc_dxendpoint_get_instance2()`) live as long as the process, so an input that fails only
@@ -64,8 +70,10 @@ targets in `build-fuzz/fuzz/`.
 
 ```sh
 mkdir -p corpus-work/fuzz_candle_symbol
+export LSAN_OPTIONS=suppressions=tests/sanitizers/lsan.supp
 build-fuzz/fuzz/fuzz_candle_symbol corpus-work/fuzz_candle_symbol fuzz/corpus/candle_symbol -max_total_time=60 -max_len=256
 ```
 
 The first directory is the working corpus (new inputs are added there), the others are read. A failing input is saved
 as `crash-<hash>` in the current directory; run the target with that file as the only argument to reproduce it.
+`fuzz/run-fuzzers.sh` runs every target of a build directory as the nightly job does.
