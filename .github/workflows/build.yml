@@ -7,7 +7,7 @@ name: CI
 # the network tests included. The full matrix runs on a push to main or release/*, nightly, on a manual run, and on a
 # pull request with the `full-ci` label (adding the label starts it). A pull request that changes only documentation
 # (*.md, docs/, release-notes/) skips the compiling jobs, and one that does not touch scripts/ skips the script tests;
-# see the `plan` job.
+# see the `plan` job. The ruleset of main requires the `ci-success` job, which sums up the others.
 on:
   pull_request:
     types: [ opened, synchronize, reopened, labeled ]
@@ -1214,3 +1214,38 @@ jobs:
       - name: ccache statistics
         if: ${{ always() && matrix.config.os != 'windows' }}
         run: ccache --show-stats
+
+  # The one check of this workflow that the ruleset of main requires, so that the ruleset does not list the jobs of the
+  # matrix, which change with .github/ci/build-matrix.json. It fails when the plan did not pass or a job failed or was
+  # cancelled (a timeout, a cancelled run), and passes when every job passed or was skipped (a pull request that
+  # changes only documentation skips the compiling jobs). It runs after a cancellation too, so that a cancelled run is
+  # not green.
+  #
+  # A run started by a label other than full-ci runs no job (see `plan`): there the check has another name and is
+  # skipped, so that a check that passes without running anything (dependabot adds its labels right after it opens
+  # a pull request) does not stand for the run of the pull request.
+  ci-success:
+    needs: [ plan, build, release-script, c-api-version, symbols, abi_baseline, abi, symbols-report, tsan, headers,
+             network-tests, dynamic-link-tests, sdk-variant ]
+    if: ${{ always() && (github.event.action != 'labeled' || github.event.label.name == 'full-ci') }}
+    name: ${{ (github.event.action != 'labeled' || github.event.label.name == 'full-ci') && 'ci-success' || 'ci-success-not-run' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Check the results of the jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          failed=$(jq -r 'to_entries[]
+            | select((.key == "plan" and .value.result != "success")
+                     or (.value.result != "success" and .value.result != "skipped"))
+            | "\(.key): \(.value.result)"' <<< "$NEEDS")
+
+          if [ -n "$failed" ]; then
+            echo "The jobs that did not pass:"
+            echo "$failed"
+            exit 1
+          fi
+
+          echo "Every job passed or was skipped"
