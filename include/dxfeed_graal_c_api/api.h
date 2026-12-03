@@ -285,7 +285,7 @@ typedef enum dxfc_dxendpoint_role_t {
      * provider, but is designed for bulk parsing of data from files. dxfc_dxendpoint_get_feed() function returns a feed
      * object that subscribes to the data from the opened files and receives events from them. Events from the files are
      * not conflated, are not skipped, and are processed as fast as possible. Note that in this role,
-     * the dxfc_dxfeed_get_last_event () function does not work.
+     * the dxfc_dxfeed_get_last_event() function does not work.
      */
     DXFC_DXENDPOINT_ROLE_STREAM_FEED = 2,
 
@@ -293,8 +293,8 @@ typedef enum dxfc_dxendpoint_role_t {
      * `PUBLISHER` endpoint connects to the remote publisher hub (also known as multiplexor) or
      * creates a publisher on the local host. dxfc_dxendpoint_get_publisher() function returns
      * a publisher object that publishes events to all connected feeds.
-     * Note that in this role, the dxfc_dxfeed_get_last_event () function does not work, and
-     * time-series subscription is not supported.
+     * Note that in this role, time-series subscription is not supported. The feed of this role keeps the last
+     * events published to it, see dxfc_dxfeed_get_last_event().
      *
      * This endpoint is automatically connected to the configured data feed.
      */
@@ -304,7 +304,7 @@ typedef enum dxfc_dxendpoint_role_t {
      * `STREAM_PUBLISHER` endpoint is similar to ::DXFC_DXENDPOINT_ROLE_PUBLISHER and also connects to the remote
      * publisher hub, but is designed for bulk publishing of data. dxfc_dxendpoint_get_publisher() function returns a
      * publisher object that publishes events to all connected feeds. Published events are not conflated, are not
-     * skipped, and are processed as fast as possible. Note that in this role, the dxfc_dxfeed_get_last_event ()
+     * skipped, and are processed as fast as possible. Note that in this role, the dxfc_dxfeed_get_last_event()
      * function does not work, and time-series subscription is not supported.
      */
     DXFC_DXENDPOINT_ROLE_STREAM_PUBLISHER = 4,
@@ -1092,6 +1092,40 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxfeed_attach_subscription(dxfc_dxfeed_t feed
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxfeed_detach_subscription(dxfc_dxfeed_t feed,
                                                               dxfc_dxfeedsubscription_t subscription);
+
+/**
+ * Fills an event with the last value of its type and symbol that this feed has, as `DXFeed.getLastEvent` in Java.
+ *
+ * <p>The caller sets the type, the symbol and `struct_size` of the event, for example with dxfc_quote_init(). When the
+ * feed has a subscription to the type and the symbol, the members of the event get the last value, or their defaults
+ * when no event has come yet; otherwise the event is not changed. Only a subscription to the symbol itself counts, not
+ * a wildcard one. The feed of a closed endpoint and the feeds of the roles ::DXFC_DXENDPOINT_ROLE_STREAM_FEED and
+ * ::DXFC_DXENDPOINT_ROLE_STREAM_PUBLISHER have no last events: for them the event is not changed. Use
+ * dxfc_dxfeed_get_last_event_if_subscribed() to know whether the event was filled.
+ *
+ * <p>`event_symbol` is only read: the pointer of the caller stays. A structure smaller than the one of the library gets
+ * only its own members; a larger one gets the members of the library, and the rest is not changed. Only lasting events
+ * (Quote) have last values.
+ *
+ * @param feed The feed, see dxfc_dxendpoint_get_feed()
+ * @param[in,out] event The event: the header of an event structure such as dxfc_quote_t
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_dxfeed_get_last_event(dxfc_dxfeed_t feed, dxfc_event_t *event);
+
+/**
+ * Fills an event with the last value of its type and symbol, as dxfc_dxfeed_get_last_event(), and tells whether the
+ * feed has a subscription to them. Without a subscription the event is not changed and `subscribed` is `0`; this is not
+ * an error.
+ *
+ * @param feed The feed, see dxfc_dxendpoint_get_feed()
+ * @param[in,out] event The event: the header of an event structure such as dxfc_quote_t
+ * @param[out] subscribed `1` if the feed has a subscription to the type and the symbol of the event and the event was
+ * filled, `0` otherwise.
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_dxfeed_get_last_event_if_subscribed(dxfc_dxfeed_t feed, dxfc_event_t *event,
+                                                                       DXFC_OUT int *subscribed);
 
 /**
  * Creates a detached subscription to the events of the given types: it receives events once attached to a feed

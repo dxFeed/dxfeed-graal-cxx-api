@@ -17,4 +17,7 @@
       `dxfc_dxfeedsubscription_remove_event_listener()`) get the events of a notification as an array of pointers
       valid during the call. A listener is the pair of the function and `user_data`; removing it and freeing the
       subscription wait for its calls in progress, except inside callbacks of the library.
+    * `dxfc_dxfeed_get_last_event()` and `dxfc_dxfeed_get_last_event_if_subscribed()` fill a Quote with its last value
+      for a subscribed symbol; without a subscription the event is not changed, and the second function says so.
     * The description of `dxfc_dxendpoint_await_not_connected()` names `dxfc_dxendpoint_close_and_await_termination()`.
+    * The description of the `PUBLISHER` role no longer claims that its feed has no last events.

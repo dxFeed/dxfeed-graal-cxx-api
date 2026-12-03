@@ -328,6 +328,7 @@ typedef struct dxfc_quote_t {
   | Direction | The caller's structure is smaller | Larger | Smaller than the first version |
   |---|---|---|---|
   | Input (publishing) | the missing members get their defaults | `DXFC_EC_INVALID_ARGUMENT` | `DXFC_EC_INVALID_ARGUMENT` |
+  | In-out (last event) | only its own members are written | the members of the library are written, the rest is not changed | `DXFC_EC_INVALID_ARGUMENT` |
 
   An event passed to a listener is a structure of the library: its `struct_size` is the `sizeof` in the version of the
   library, which may be newer than the header of the caller. The members the caller knows are there; a caller that
@@ -346,6 +347,20 @@ typedef struct dxfc_quote_t {
   in Java.
 - `dxfc_dxfeedsubscription_add_symbols` and `dxfc_dxfeedsubscription_remove_symbols` copy the symbols before they
   return.
+
+### Last events
+
+`dxfc_dxfeed_get_last_event` and `dxfc_dxfeed_get_last_event_if_subscribed` fill an event that the caller prepared
+(`dxfc_quote_init`, then the symbol) with the last value of its type and symbol, as `DXFeed.getLastEvent` in Java.
+
+- Only lasting events have last values: in this version, Quote. Another type returns `DXFC_EC_INVALID_ARGUMENT`.
+- The feed keeps last events only for the symbols of its subscriptions. With such a subscription, the event gets the
+  last value, or the defaults (NaN prices and sizes) when no event has come yet, and the flag of
+  `dxfc_dxfeed_get_last_event_if_subscribed` is `1`. Without one, the event is not changed and the flag is `0`; this
+  is not an error. A wildcard subscription does not count.
+- The feeds of `STREAM_FEED` and `STREAM_PUBLISHER` endpoints and the feed of a closed endpoint have no last events.
+  The feed of a `PUBLISHER` endpoint keeps the events published to it.
+- `struct_size` and the pointer `event_symbol` of the caller stay; the event gets no string of the library.
 
 ## Callbacks
 
@@ -463,6 +478,8 @@ A `NULL` handle is always invalid. A value of an enumeration out of its range re
 | `dxfc_dxfeed_create_subscription` | | `feed`, `event_types`, `subscription` (out) |
 | `dxfc_dxfeed_attach_subscription` | | `feed`, `subscription` |
 | `dxfc_dxfeed_detach_subscription` | | `feed`, `subscription` |
+| `dxfc_dxfeed_get_last_event` | | `feed`, `event` and its `event_symbol` |
+| `dxfc_dxfeed_get_last_event_if_subscribed` | | `feed`, `event` and its `event_symbol`, `subscribed` (out) |
 | `dxfc_dxfeedsubscription_create` | | `event_types`, `subscription` (out) |
 | `dxfc_dxfeedsubscription_add_symbols` | `symbols` (only with `size` 0) | `subscription`; each `symbols[i]` and its `string` (`DXFC_SK_STRING`) |
 | `dxfc_dxfeedsubscription_remove_symbols` | `symbols` (only with `size` 0) | `subscription`; each `symbols[i]` and its `string` (`DXFC_SK_STRING`) |
@@ -506,6 +523,7 @@ any of `NOT_CONNECTED`, `CONNECTING` and `CONNECTED`; "Closed" is `CLOSED`. A fr
 | `dxfc_dxpublisher_publish_events` | `SUCCESS` | `ILLEGAL_STATE` | as in the state |
 | `dxfc_dxfeed_create_subscription`, `dxfc_dxfeed_attach_subscription` | `SUCCESS` | `ILLEGAL_STATE` | as in the state |
 | `dxfc_dxfeed_detach_subscription` | `SUCCESS` | `SUCCESS` | as in the state |
+| `dxfc_dxfeed_get_last_event`, `dxfc_dxfeed_get_last_event_if_subscribed` | `SUCCESS` | `SUCCESS`, the event is not changed, the flag is `0` | as in the state |
 
 `get_feed` and `get_publisher` work with every role of the endpoint, as in Java. Java drops the events published
 through a closed endpoint silently; the C API returns `DXFC_EC_ILLEGAL_STATE` instead, and so do creating and
@@ -563,7 +581,9 @@ would deliver nothing, as `DXFC_EC_ILLEGAL_STATE`.
 - A quote published through a `LOCAL_HUB` endpoint reaches the listeners of a subscription with every member intact.
 - Separate processes end with live handles: an endpoint that keeps reconnecting, and a subscription whose listener has
   received events.
-- A scenario fuzzer runs random sequences of `dxfc_*` calls with random and `NULL` arguments (strings up to 16 KB) on a
-  pool of live, freed and foreign handles, in one process with one isolate, on a `LOCAL_HUB` endpoint without network.
-  Its invariants: the process stays alive, a failure leaves a non-empty last error, a success leaves it empty.
+- A scenario fuzzer runs random sequences of `dxfc_*` calls with random and `NULL` arguments (strings up to 16 KB,
+  events and symbols with wrong sizes, types and strings) on a pool of live, freed and foreign handles of endpoints,
+  feeds, publishers and subscriptions, in one process with one isolate, on a `LOCAL_HUB` endpoint without network.
+  Its invariants: the process stays alive, a failure leaves a non-empty last error, a success leaves it empty, the
+  tables of states hold, and no listener runs after its handle is freed.
 - The shared `dxfc` is checked on every platform to export only `dxfc_*` symbols.

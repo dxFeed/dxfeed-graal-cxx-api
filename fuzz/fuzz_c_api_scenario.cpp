@@ -9,13 +9,18 @@
 // - a NULL, freed, foreign or made-up handle gives DXFC_EC_INVALID_ARGUMENT;
 // - a closed endpoint answers as the table "Endpoint states" of C_API.md says;
 // - the caller buffers follow the rules of dxfc_system_get_property();
-// - no listener runs after dxfc_dxendpoint_free() has returned (its user_data is deleted then, so ASan finds a late
-//   call), and the error handler gets a complete dxfc_error_info_t.
+// - an invalid event or symbol in an array fails the call; a closed subscription takes no symbols and no listeners;
+// - dxfc_dxfeed_get_last_event() keeps the header of the caller, writes nothing past the structure of the library and
+//   leaves the event as it was without a subscription;
+// - no listener runs after dxfc_dxendpoint_free() or dxfc_dxfeedsubscription_free() has returned (its user_data is
+//   deleted then, so ASan finds a late call), an event listener gets complete Quotes, and the error handler gets a
+//   complete dxfc_error_info_t.
 // A broken rule aborts with a message, so libFuzzer saves the input.
 #include <dxfeed_graal_c_api/api.h>
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -93,6 +98,52 @@ void callingListener(dxfc_dxendpoint_state_t oldState, dxfc_dxendpoint_state_t n
     require(code == DXFC_EC_SUCCESS || code == DXFC_EC_INVALID_ARGUMENT, "get_state in a listener failed", code);
 }
 
+// The user_data of the event listeners of a subscription: deleted after dxfc_dxfeedsubscription_free() returns, so a
+// listener call after that is a heap-use-after-free under ASan.
+struct SubscriptionContext {
+    static constexpr std::uint32_t MAGIC = 0x5dfc5dfcU;
+
+    std::uint32_t magic = MAGIC;
+};
+
+// The events of a call: at least one, each a Quote of the library with a symbol (the fuzzer publishes only Quotes with
+// non-empty symbols).
+void checkEventCall(dxfc_dxfeedsubscription_t subscription, const dxfc_event_t *const *events, std::size_t size,
+                    void *userData) {
+    require(subscription != nullptr, "an event listener got a NULL subscription");
+    require(userData != nullptr, "an event listener got NULL user_data");
+    require(static_cast<const SubscriptionContext *>(userData)->magic == SubscriptionContext::MAGIC,
+            "an event listener got wrong user_data");
+    require(events != nullptr && size > 0, "an event listener got no events", static_cast<int>(size));
+
+    for (std::size_t i = 0; i < size; i++) {
+        const auto *event = events[i];
+
+        require(event != nullptr, "an event listener got a NULL event");
+        require(event->event_type == DXFC_ET_QUOTE, "an event listener got an event of another type",
+                event->event_type);
+        require(event->struct_size == sizeof(dxfc_quote_t), "an event listener got a wrong struct_size",
+                static_cast<int>(event->struct_size));
+        require(event->event_symbol != nullptr && event->event_symbol[0] != '\0', "an event listener got no symbol");
+    }
+}
+
+void quietEventListener(dxfc_dxfeedsubscription_t subscription, const dxfc_event_t *const *events, std::size_t size,
+                        void *userData) {
+    checkEventCall(subscription, events, size, userData);
+}
+
+// Adds a listener from the callback: the subscription may be closed or freed on the fuzzing thread at the same time.
+void callingEventListener(dxfc_dxfeedsubscription_t subscription, const dxfc_event_t *const *events, std::size_t size,
+                          void *userData) {
+    checkEventCall(subscription, events, size, userData);
+
+    const auto code = dxfc_dxfeedsubscription_add_event_listener(subscription, quietEventListener, userData);
+
+    require(code == DXFC_EC_SUCCESS || code == DXFC_EC_INVALID_ARGUMENT || code == DXFC_EC_ILLEGAL_STATE,
+            "add_event_listener in a listener failed", code);
+}
+
 // The user_data of the error handlers.
 int handlerUserData{};
 
@@ -123,11 +174,17 @@ constexpr std::size_t ENDPOINT_SLOTS = 4;
 constexpr std::size_t BUILDER_SLOTS = 2;
 constexpr std::size_t FREED_HANDLES = 8;
 constexpr std::size_t MAX_CALLS = 64;
+constexpr std::size_t SUBSCRIPTION_SLOTS = 4;
+constexpr std::size_t MAX_EVENTS = 4;
+constexpr std::size_t MAX_SYMBOLS = 4;
 constexpr int ROLES = DXFC_DXENDPOINT_ROLE_LOCAL_HUB + 1;
 
 struct EndpointSlot {
     dxfc_dxendpoint_t handle = nullptr;
     EndpointContext *context = nullptr;
+    // The feed and the publisher of the handle, once the fuzzer got them: the same handles on every call.
+    dxfc_dxfeed_t feed = nullptr;
+    dxfc_dxpublisher_t publisher = nullptr;
     // The default endpoint of a role (dxfc_dxendpoint_get_instance2()), -1 for an endpoint of the handle.
     int instanceRole = -1;
     bool closed = false;
@@ -149,6 +206,22 @@ std::array<dxfc_dxendpoint_t, FREED_HANDLES> freedEndpoints{};
 std::array<dxfc_dxendpoint_builder_t, FREED_HANDLES> freedBuilders{};
 std::size_t freedEndpointCount = 0;
 std::size_t freedBuilderCount = 0;
+
+struct SubscriptionSlot {
+    dxfc_dxfeedsubscription_t handle = nullptr;
+    SubscriptionContext *context = nullptr;
+    bool closed = false;
+};
+
+std::array<SubscriptionSlot, SUBSCRIPTION_SLOTS> subscriptions{};
+
+// The feeds and the publishers of the freed endpoint handles, and the freed subscriptions.
+std::array<dxfc_dxfeed_t, FREED_HANDLES> freedFeeds{};
+std::array<dxfc_dxpublisher_t, FREED_HANDLES> freedPublishers{};
+std::array<dxfc_dxfeedsubscription_t, FREED_HANDLES> freedSubscriptions{};
+std::size_t freedFeedCount = 0;
+std::size_t freedPublisherCount = 0;
+std::size_t freedSubscriptionCount = 0;
 
 bool &endpointClosed(EndpointSlot &slot) {
     return slot.instanceRole < 0 ? slot.closed : defaultEndpoints[static_cast<std::size_t>(slot.instanceRole)].closed;
@@ -295,9 +368,19 @@ bool validRole(int value) {
     return value >= 0 && value < ROLES;
 }
 
+template <typename Handle> bool isHandle(Handle handle, std::uintptr_t value) {
+    return handle != nullptr && reinterpret_cast<std::uintptr_t>(handle) == value;
+}
+
 bool isLiveHandle(std::uintptr_t value) {
     for (const auto &slot : endpoints) {
-        if (slot.handle != nullptr && reinterpret_cast<std::uintptr_t>(slot.handle) == value) {
+        if (isHandle(slot.handle, value) || isHandle(slot.feed, value) || isHandle(slot.publisher, value)) {
+            return true;
+        }
+    }
+
+    for (const auto &slot : subscriptions) {
+        if (isHandle(slot.handle, value)) {
             return true;
         }
     }
@@ -351,11 +434,57 @@ void remember(dxfc_dxendpoint_builder_t handle) {
     freedBuilders[freedBuilderCount++ % FREED_HANDLES] = handle;
 }
 
+void remember(dxfc_dxfeedsubscription_t handle) {
+    freedSubscriptions[freedSubscriptionCount++ % FREED_HANDLES] = handle;
+}
+
+// Frees an endpoint handle; its feed and its publisher are released with it.
 void freeEndpoint(EndpointSlot &slot) {
     expect(checked(dxfc_dxendpoint_free(slot.handle)), DXFC_EC_SUCCESS, "free of a live endpoint failed");
     remember(slot.handle);
+
+    if (slot.feed != nullptr) {
+        freedFeeds[freedFeedCount++ % FREED_HANDLES] = slot.feed;
+    }
+
+    if (slot.publisher != nullptr) {
+        freedPublishers[freedPublisherCount++ % FREED_HANDLES] = slot.publisher;
+    }
+
     delete slot.context;
     slot = EndpointSlot{};
+}
+
+void freeSubscription(SubscriptionSlot &slot) {
+    expect(checked(dxfc_dxfeedsubscription_free(slot.handle)), DXFC_EC_SUCCESS, "free of a live subscription failed");
+    remember(slot.handle);
+    // No listener runs after free has returned: a late call reads the deleted context.
+    delete slot.context;
+    slot = SubscriptionSlot{};
+}
+
+// The feed and the publisher of a live endpoint handle: the same handle on every call, for a closed endpoint too.
+dxfc_dxfeed_t feedOf(EndpointSlot &slot) {
+    dxfc_dxfeed_t feed = nullptr;
+
+    expect(checked(dxfc_dxendpoint_get_feed(slot.handle, &feed)), DXFC_EC_SUCCESS,
+           "get_feed failed on a live endpoint handle");
+    require(feed != nullptr && (slot.feed == nullptr || slot.feed == feed), "get_feed returned another handle");
+    slot.feed = feed;
+
+    return feed;
+}
+
+dxfc_dxpublisher_t publisherOf(EndpointSlot &slot) {
+    dxfc_dxpublisher_t publisher = nullptr;
+
+    expect(checked(dxfc_dxendpoint_get_publisher(slot.handle, &publisher)), DXFC_EC_SUCCESS,
+           "get_publisher failed on a live endpoint handle");
+    require(publisher != nullptr && (slot.publisher == nullptr || slot.publisher == publisher),
+            "get_publisher returned another handle");
+    slot.publisher = publisher;
+
+    return publisher;
 }
 
 void freeBuilder(dxfc_dxendpoint_builder_t &builder) {
@@ -621,6 +750,15 @@ void callEndpoint(Input &input, EndpointSlot &slot) {
             expect(code, DXFC_EC_SUCCESS, "get_feed or get_publisher failed on a live endpoint handle");
             require(getsFeed ? feed != nullptr : publisher != nullptr,
                     "get_feed or get_publisher returned a NULL handle");
+
+            if (getsFeed) {
+                require(slot.feed == nullptr || slot.feed == feed, "get_feed returned another handle");
+                slot.feed = feed;
+            } else {
+                require(slot.publisher == nullptr || slot.publisher == publisher,
+                        "get_publisher returned another handle");
+                slot.publisher = publisher;
+            }
         }
 
         return;
@@ -903,12 +1041,562 @@ void callLastError(Input &input) {
     }
 }
 
+// The verdict of the C API on an argument, as far as the fuzzer knows it: a non-ASCII string is decided by the UTF-8
+// check of the library.
+enum class Verdict { VALID, INVALID, UNKNOWN };
+
+Verdict combine(Verdict a, Verdict b) {
+    if (a == Verdict::INVALID || b == Verdict::INVALID) {
+        return Verdict::INVALID;
+    }
+
+    return a == Verdict::UNKNOWN || b == Verdict::UNKNOWN ? Verdict::UNKNOWN : Verdict::VALID;
+}
+
+Verdict stringVerdict(const std::string &value, bool allowEmpty) {
+    if (value.empty() && !allowEmpty) {
+        return Verdict::INVALID;
+    }
+
+    return isAscii(value) ? Verdict::VALID : Verdict::UNKNOWN;
+}
+
+// Mostly one of a few symbols, so that the published events reach the subscriptions; sometimes any string.
+std::string symbolString(Input &input) {
+    static constexpr std::array<const char *, 3> SYMBOLS{"AAPL", "IBM", "MSFT"};
+    const auto choice = input.byte();
+
+    return choice < 192 ? std::string{SYMBOLS[choice % SYMBOLS.size()]} : input.string(16);
+}
+
+// Up to 3 types of events, mostly Quote, sometimes an unknown value; the array may be NULL or empty.
+struct EventTypes {
+    std::array<dxfc_event_type_t, 3> values{};
+    std::size_t size = 0;
+    bool null = false;
+    bool valid = false;
+
+    const dxfc_event_type_t *data() const {
+        return null ? nullptr : values.data();
+    }
+};
+
+EventTypes eventTypes(Input &input) {
+    EventTypes result{};
+    const auto choice = input.byte();
+
+    result.size = choice % 4;
+    result.null = choice >= 224;
+    result.valid = !result.null && result.size > 0;
+
+    for (std::size_t i = 0; i < result.size; i++) {
+        const auto value = input.byte();
+
+        result.values[i] = value < 192 ? DXFC_ET_QUOTE : static_cast<dxfc_event_type_t>(value % 4) - 1;
+        result.valid = result.valid && result.values[i] == DXFC_ET_QUOTE;
+    }
+
+    return result;
+}
+
+// A Quote in a structure of a newer version than the one of the library: a struct_size up to it stays in the memory of
+// the event, and the tail shows whether the library wrote past its own structure.
+struct LargeQuote {
+    dxfc_quote_t quote;
+    std::uint64_t tail;
+};
+
+constexpr std::uint64_t TAIL = 0x7a17a17a17a17a17ULL;
+
+// An event of an argument. It is filled in place and never moved: the event points to its own symbol.
+struct RandomEvent {
+    LargeQuote storage{};
+    std::string symbol;
+    bool null = false;
+
+    dxfc_event_t *pointer() {
+        return null ? nullptr : &storage.quote.event;
+    }
+
+    // Publishing takes a struct_size up to the one of the library, a last event any from the first version on. The
+    // first version of dxfc_quote_t is the one of the library.
+    Verdict verdict(bool lastEvent) const {
+        const auto &event = storage.quote.event;
+
+        if (null || event.event_type != DXFC_ET_QUOTE || event.struct_size < sizeof(dxfc_quote_t) ||
+            (!lastEvent && event.struct_size > sizeof(dxfc_quote_t)) || event.event_symbol == nullptr) {
+            return Verdict::INVALID;
+        }
+
+        return stringVerdict(symbol, false);
+    }
+};
+
+// Mostly a valid Quote; sometimes NULL, a wrong struct_size or type, a NULL symbol, or a symbol of any bytes.
+void randomEvent(Input &input, RandomEvent &result) {
+    const auto kind = input.byte() % 8;
+
+    if (kind == 0) {
+        result.null = true;
+
+        return;
+    }
+
+    auto &quote = result.storage.quote;
+
+    dxfc_quote_init(&quote);
+    result.storage.tail = TAIL;
+
+    if (kind == 1) {
+        switch (input.byte() % 4) {
+        case 0:
+            quote.event.struct_size = sizeof(dxfc_event_t);
+            break;
+        case 1:
+            quote.event.struct_size = sizeof(dxfc_quote_t) - sizeof(double);
+            break;
+        case 2:
+            quote.event.struct_size = sizeof(LargeQuote);
+            break;
+        default:
+            quote.event.struct_size = std::size_t{input.byte()} * 4;
+            break;
+        }
+    } else if (kind == 2) {
+        quote.event.event_type = static_cast<dxfc_event_type_t>(input.byte() % 4) - 1;
+    }
+
+    if (kind == 3) {
+        quote.event.event_symbol = nullptr;
+    } else {
+        result.symbol = symbolString(input);
+        quote.event.event_symbol = result.symbol.c_str();
+    }
+
+    quote.bid_price = input.byte();
+}
+
+// A symbol of an argument, filled in place: a string symbol points to its own string.
+struct RandomSymbol {
+    dxfc_symbol_t symbol{};
+    std::string string;
+    bool null = false;
+    Verdict verdict = Verdict::VALID;
+
+    const dxfc_symbol_t *pointer() const {
+        return null ? nullptr : &symbol;
+    }
+};
+
+// Mostly a string symbol; sometimes NULL, the wildcard, an unknown kind, a wrong struct_size or a NULL string.
+void randomSymbol(Input &input, RandomSymbol &result) {
+    const auto kind = input.byte() % 8;
+
+    result.symbol.struct_size = sizeof(dxfc_symbol_t);
+    result.symbol.kind = DXFC_SK_STRING;
+
+    switch (kind) {
+    case 0:
+        result.null = true;
+        result.verdict = Verdict::INVALID;
+
+        return;
+    case 1:
+        result.symbol.kind = DXFC_SK_WILDCARD;
+
+        return;
+    case 2:
+        result.symbol.kind = static_cast<dxfc_symbol_kind_t>(input.byte() % 8) + 3;
+        result.verdict = Verdict::INVALID;
+
+        return;
+    case 3:
+        result.symbol.struct_size = input.byte() % (2 * sizeof(dxfc_symbol_t));
+        break;
+    case 4:
+        result.symbol.string = nullptr;
+        result.verdict = Verdict::INVALID;
+
+        return;
+    default:
+        break;
+    }
+
+    result.string = symbolString(input);
+    result.symbol.string = result.string.c_str();
+    // The first version of dxfc_symbol_t is the one of the library. An empty string is a valid symbol.
+    result.verdict =
+        result.symbol.struct_size == sizeof(dxfc_symbol_t) ? stringVerdict(result.string, true) : Verdict::INVALID;
+}
+
+dxfc_dxfeedsubscription_event_listener eventListener(Input &input) {
+    switch (input.byte() % 3) {
+    case 0:
+        return quietEventListener;
+    case 1:
+        return callingEventListener;
+    default:
+        return nullptr;
+    }
+}
+
+// Stores a new subscription handle in the slot, or checks that a failed call wrote none.
+void adopt(SubscriptionSlot &slot, dxfc_error_code_t code, dxfc_dxfeedsubscription_t handle) {
+    if (code != DXFC_EC_SUCCESS) {
+        require(handle == nullptr, "a failed call wrote the subscription handle", code);
+
+        return;
+    }
+
+    require(handle != nullptr, "a successful call wrote no subscription handle");
+    slot.handle = handle;
+    slot.context = new SubscriptionContext{};
+    slot.closed = false;
+}
+
+// The last event of a random event: an invalid one fails and stays; a closed endpoint and a symbol without a
+// subscription leave the event as it was; a filled event keeps the header of the caller, and nothing past the
+// structure of the library is written.
+void callLastEvent(Input &input, dxfc_dxfeed_t feed, bool closed, bool ifSubscribed) {
+    RandomEvent event{};
+
+    randomEvent(input, event);
+
+    const bool nullFlag = ifSubscribed && input.byte() % 8 == 0;
+    std::array<unsigned char, sizeof(LargeQuote)> before{};
+    int subscribed = -1;
+
+    std::memcpy(before.data(), &event.storage, sizeof(LargeQuote));
+
+    const auto code = checked(
+        ifSubscribed ? dxfc_dxfeed_get_last_event_if_subscribed(feed, event.pointer(), nullFlag ? nullptr : &subscribed)
+                     : dxfc_dxfeed_get_last_event(feed, event.pointer()));
+    const bool unchanged = std::memcmp(before.data(), &event.storage, sizeof(LargeQuote)) == 0;
+    const auto verdict = nullFlag ? Verdict::INVALID : event.verdict(true);
+
+    if (verdict == Verdict::INVALID) {
+        expect(code, DXFC_EC_INVALID_ARGUMENT, "an invalid argument of get_last_event is accepted");
+    } else if (verdict == Verdict::VALID) {
+        expect(code, DXFC_EC_SUCCESS, "get_last_event failed");
+    }
+
+    if (code != DXFC_EC_SUCCESS) {
+        require(unchanged, "a failed get_last_event changed the event", code);
+        require(subscribed == -1, "a failed get_last_event_if_subscribed wrote the flag", code);
+
+        return;
+    }
+
+    const auto &header = event.storage.quote.event;
+    dxfc_event_t headerBefore{};
+
+    std::memcpy(&headerBefore, before.data(), sizeof(dxfc_event_t));
+    require(header.struct_size == headerBefore.struct_size && header.event_type == headerBefore.event_type &&
+                header.event_symbol == headerBefore.event_symbol,
+            "get_last_event changed the header of the event");
+    require(event.storage.tail == TAIL, "get_last_event wrote past the structure of the library");
+
+    if (closed) {
+        require(unchanged, "get_last_event of a closed endpoint changed the event");
+    }
+
+    // The plain call has no flag: a changed event needs a subscription, which only this thread changes.
+    if (!ifSubscribed && !unchanged) {
+        LargeQuote probe{};
+        int probeSubscribed = -1;
+
+        std::memcpy(&probe, before.data(), sizeof(LargeQuote));
+        expect(checked(dxfc_dxfeed_get_last_event_if_subscribed(feed, &probe.quote.event, &probeSubscribed)),
+               DXFC_EC_SUCCESS, "get_last_event_if_subscribed failed after get_last_event");
+        require(probeSubscribed == 1, "get_last_event changed an event without a subscription");
+    }
+
+    if (ifSubscribed) {
+        require(subscribed == 0 || subscribed == 1, "get_last_event_if_subscribed wrote neither 0 nor 1", subscribed);
+        require(subscribed == 1 || unchanged, "get_last_event_if_subscribed changed an event without a subscription");
+        require(!closed || subscribed == 0, "the feed of a closed endpoint has a subscription");
+    }
+}
+
+// The calls on the feed of a live endpoint handle. The feed of a closed endpoint creates and attaches no subscriptions
+// (C_API.md, "Endpoint states").
+void callFeed(Input &input) {
+    auto &slot = endpoints[input.byte() % ENDPOINT_SLOTS];
+
+    if (slot.handle == nullptr) {
+        return;
+    }
+
+    const auto feed = feedOf(slot);
+    const bool closed = endpointClosed(slot);
+
+    switch (input.byte() % 5) {
+    case 0: {
+        auto &subscription = subscriptions[input.byte() % SUBSCRIPTION_SLOTS];
+        const auto types = eventTypes(input);
+        dxfc_dxfeedsubscription_t handle = nullptr;
+        // An occupied slot is passed as a NULL out parameter.
+        auto *out = subscription.handle == nullptr ? &handle : nullptr;
+        const auto code = checked(dxfc_dxfeed_create_subscription(feed, types.data(), types.size, out));
+
+        if (!types.valid || out == nullptr) {
+            expect(code, DXFC_EC_INVALID_ARGUMENT, "an invalid argument of create_subscription is accepted");
+        } else {
+            expect(code, closed ? DXFC_EC_ILLEGAL_STATE : DXFC_EC_SUCCESS,
+                   "create_subscription answers against the table of states");
+        }
+
+        if (out != nullptr) {
+            adopt(subscription, code, handle);
+        }
+
+        break;
+    }
+    case 1:
+    case 2: {
+        auto &subscription = subscriptions[input.byte() % SUBSCRIPTION_SLOTS];
+
+        if (subscription.handle == nullptr) {
+            break;
+        }
+
+        if (input.byte() % 2 == 0) {
+            expect(checked(dxfc_dxfeed_attach_subscription(feed, subscription.handle)),
+                   closed || subscription.closed ? DXFC_EC_ILLEGAL_STATE : DXFC_EC_SUCCESS,
+                   "attach_subscription answers against the table of states");
+        } else {
+            expect(checked(dxfc_dxfeed_detach_subscription(feed, subscription.handle)), DXFC_EC_SUCCESS,
+                   "detach_subscription failed");
+        }
+
+        break;
+    }
+    default:
+        callLastEvent(input, feed, closed, input.byte() % 2 == 0);
+
+        break;
+    }
+}
+
+// Publishes up to 4 random events through the publisher of a live endpoint handle: all are checked before any is
+// published, and a closed endpoint returns DXFC_EC_ILLEGAL_STATE.
+void callPublisher(Input &input) {
+    auto &slot = endpoints[input.byte() % ENDPOINT_SLOTS];
+
+    if (slot.handle == nullptr) {
+        return;
+    }
+
+    const std::size_t size = input.byte() % (MAX_EVENTS + 1);
+    const bool nullArray = input.byte() % 8 == 0;
+    std::array<RandomEvent, MAX_EVENTS> events{};
+    std::array<const dxfc_event_t *, MAX_EVENTS> pointers{};
+    auto verdict = nullArray && size > 0 ? Verdict::INVALID : Verdict::VALID;
+
+    for (std::size_t i = 0; i < size; i++) {
+        randomEvent(input, events[i]);
+        pointers[i] = events[i].pointer();
+        verdict = combine(verdict, events[i].verdict(false));
+    }
+
+    const auto code =
+        checked(dxfc_dxpublisher_publish_events(publisherOf(slot), nullArray ? nullptr : pointers.data(), size));
+
+    if (verdict == Verdict::INVALID) {
+        expect(code, DXFC_EC_INVALID_ARGUMENT, "an invalid event is published");
+    } else if (verdict == Verdict::VALID) {
+        expect(code, endpointClosed(slot) ? DXFC_EC_ILLEGAL_STATE : DXFC_EC_SUCCESS,
+               "publish_events answers against the table of states");
+    }
+}
+
+// Adds or removes up to 4 random symbols: all are checked before any is used, and a closed subscription takes no new
+// symbols.
+void callSymbols(Input &input, SubscriptionSlot &slot, bool add) {
+    const std::size_t size = input.byte() % (MAX_SYMBOLS + 1);
+    const bool nullArray = input.byte() % 8 == 0;
+    std::array<RandomSymbol, MAX_SYMBOLS> symbols{};
+    std::array<const dxfc_symbol_t *, MAX_SYMBOLS> pointers{};
+    auto verdict = nullArray && size > 0 ? Verdict::INVALID : Verdict::VALID;
+
+    for (std::size_t i = 0; i < size; i++) {
+        randomSymbol(input, symbols[i]);
+        pointers[i] = symbols[i].pointer();
+        verdict = combine(verdict, symbols[i].verdict);
+    }
+
+    const auto *array = nullArray ? nullptr : pointers.data();
+    const auto code = checked(add ? dxfc_dxfeedsubscription_add_symbols(slot.handle, array, size)
+                                  : dxfc_dxfeedsubscription_remove_symbols(slot.handle, array, size));
+
+    if (verdict == Verdict::INVALID) {
+        expect(code, DXFC_EC_INVALID_ARGUMENT, "an invalid symbol is accepted");
+    } else if (verdict == Verdict::VALID) {
+        expect(code, add && slot.closed ? DXFC_EC_ILLEGAL_STATE : DXFC_EC_SUCCESS,
+               "add_symbols or remove_symbols answers against the table of states");
+    }
+}
+
+// The calls on a subscription slot: an empty slot gets a detached subscription; a live one takes symbols and
+// listeners, is closed or freed.
+void callSubscription(Input &input) {
+    auto &slot = subscriptions[input.byte() % SUBSCRIPTION_SLOTS];
+
+    if (slot.handle == nullptr) {
+        const auto types = eventTypes(input);
+        const bool nullOut = input.byte() % 8 == 0;
+        dxfc_dxfeedsubscription_t handle = nullptr;
+        const auto code =
+            checked(dxfc_dxfeedsubscription_create(types.data(), types.size, nullOut ? nullptr : &handle));
+
+        expect(code, types.valid && !nullOut ? DXFC_EC_SUCCESS : DXFC_EC_INVALID_ARGUMENT,
+               "dxfeedsubscription_create answers against its arguments");
+
+        if (!nullOut) {
+            adopt(slot, code, handle);
+        }
+
+        return;
+    }
+
+    switch (input.byte() % 6) {
+    case 0:
+    case 1:
+        callSymbols(input, slot, input.byte() % 2 == 0);
+
+        break;
+    case 2: {
+        const auto added = eventListener(input);
+
+        expect(checked(dxfc_dxfeedsubscription_add_event_listener(slot.handle, added, slot.context)),
+               added == nullptr ? DXFC_EC_INVALID_ARGUMENT
+               : slot.closed    ? DXFC_EC_ILLEGAL_STATE
+                                : DXFC_EC_SUCCESS,
+               "add_event_listener answers against the table of states");
+
+        break;
+    }
+    case 3: {
+        const auto removed = eventListener(input);
+
+        expect(checked(dxfc_dxfeedsubscription_remove_event_listener(slot.handle, removed, slot.context)),
+               removed == nullptr ? DXFC_EC_INVALID_ARGUMENT : DXFC_EC_SUCCESS, "remove_event_listener failed");
+
+        break;
+    }
+    case 4:
+        expect(checked(dxfc_dxfeedsubscription_close(slot.handle)), DXFC_EC_SUCCESS, "close of a subscription failed");
+        slot.closed = true;
+
+        break;
+    default:
+        freeSubscription(slot);
+
+        break;
+    }
+}
+
+// The calls on a feed, a publisher or a subscription handle that is not live: every function returns
+// DXFC_EC_INVALID_ARGUMENT and writes nothing.
+void callInvalidFeedHandle(Input &input) {
+    auto quote = []() {
+        dxfc_quote_t result;
+
+        dxfc_quote_init(&result);
+        result.event.event_symbol = "AAPL";
+
+        return result;
+    }();
+    const dxfc_event_t *const events[1]{&quote.event};
+    const dxfc_symbol_t symbol{sizeof(dxfc_symbol_t), DXFC_SK_STRING, "AAPL"};
+    const dxfc_symbol_t *const symbols[1]{&symbol};
+    const dxfc_event_type_t type = DXFC_ET_QUOTE;
+    dxfc_dxfeedsubscription_t created = nullptr;
+    int subscribed = -1;
+    dxfc_error_code_t code{};
+
+    switch (input.byte() % 3) {
+    case 0: {
+        const auto feed = invalidHandle(input, freedFeeds, freedFeedCount);
+        const auto live = subscriptions[0].handle;
+
+        switch (input.byte() % 5) {
+        case 0:
+            code = dxfc_dxfeed_create_subscription(feed, &type, 1, &created);
+            break;
+        case 1:
+            code = dxfc_dxfeed_attach_subscription(feed, live);
+            break;
+        case 2:
+            code = dxfc_dxfeed_detach_subscription(feed, live);
+            break;
+        case 3:
+            code = dxfc_dxfeed_get_last_event(feed, &quote.event);
+            break;
+        default:
+            code = dxfc_dxfeed_get_last_event_if_subscribed(feed, &quote.event, &subscribed);
+            break;
+        }
+
+        break;
+    }
+    case 1:
+        code = dxfc_dxpublisher_publish_events(invalidHandle(input, freedPublishers, freedPublisherCount), events, 1);
+
+        break;
+    default: {
+        const auto subscription = invalidHandle(input, freedSubscriptions, freedSubscriptionCount);
+
+        switch (input.byte() % 7) {
+        case 0:
+            code = dxfc_dxfeedsubscription_add_symbols(subscription, symbols, 1);
+            break;
+        case 1:
+            code = dxfc_dxfeedsubscription_remove_symbols(subscription, symbols, 1);
+            break;
+        case 2:
+            code = dxfc_dxfeedsubscription_add_event_listener(subscription, quietEventListener, nullptr);
+            break;
+        case 3:
+            code = dxfc_dxfeedsubscription_remove_event_listener(subscription, quietEventListener, nullptr);
+            break;
+        case 4:
+            code = dxfc_dxfeedsubscription_close(subscription);
+            break;
+        case 5:
+            code = dxfc_dxfeedsubscription_free(subscription);
+            break;
+        default: {
+            // A live feed with an invalid subscription.
+            auto &slot = endpoints[0];
+
+            if (slot.handle == nullptr) {
+                return;
+            }
+
+            const auto feed = feedOf(slot);
+
+            code = input.byte() % 2 == 0 ? dxfc_dxfeed_attach_subscription(feed, subscription)
+                                         : dxfc_dxfeed_detach_subscription(feed, subscription);
+            break;
+        }
+        }
+
+        break;
+    }
+    }
+
+    expect(checked(code), DXFC_EC_INVALID_ARGUMENT, "an invalid feed, publisher or subscription handle is accepted");
+    require(created == nullptr && subscribed == -1, "a call with an invalid handle wrote its out parameter");
+    require(std::isnan(quote.bid_price), "a call with an invalid handle changed the event");
+}
+
 // An input is a sequence of calls: the first byte of a call chooses its kind below, the next bytes choose the slot, the
 // function and the arguments, in the order the functions above read them (a missing byte reads as 0). The seeds in
 // corpus/c_api_scenario follow this order: a change of the numbering or of the order of the reads changes what they
 // call, so update them together.
 void call(Input &input) {
-    switch (input.byte() % 10) {
+    switch (input.byte() % 14) {
     case 0:
         callSystemProperty(input);
 
@@ -951,6 +1639,22 @@ void call(Input &input) {
         callInvalidEndpoint(input, invalidHandle(input, freedEndpoints, freedEndpointCount));
 
         break;
+    case 10:
+        callFeed(input);
+
+        break;
+    case 11:
+        callPublisher(input);
+
+        break;
+    case 12:
+        callSubscription(input);
+
+        break;
+    case 13:
+        callInvalidFeedHandle(input);
+
+        break;
     default: {
         auto &slot = endpoints[input.byte() % ENDPOINT_SLOTS];
 
@@ -975,7 +1679,14 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size
         call(input);
     }
 
-    // The handles of an input do not outlive it: freeing an endpoint of create, create2 or builder_build closes it.
+    // The handles of an input do not outlive it: freeing a subscription closes it and detaches it from the default
+    // endpoints, freeing an endpoint of create, create2 or builder_build closes it.
+    for (auto &slot : subscriptions) {
+        if (slot.handle != nullptr) {
+            freeSubscription(slot);
+        }
+    }
+
     for (auto &slot : endpoints) {
         if (slot.handle != nullptr) {
             freeEndpoint(slot);

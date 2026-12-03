@@ -38,10 +38,15 @@ After every call the target checks:
 
 - the last error of the thread: empty after a success, the code of the call with a message after a failure;
 - `DXFC_EC_INVALID_ARGUMENT` for a `NULL` argument and for a handle that is not live;
-- the answers of a closed endpoint, by the table of the states of an endpoint;
+- the answers of a closed endpoint and of a closed subscription, by the tables of states;
 - the caller buffers: a value that does not fit leaves the buffer unchanged, a value that fits ends with its NUL;
-- no listener is called after `dxfc_dxendpoint_free()` returns: its `user_data` is deleted then, so ASan reports a
-  late call; the error handler gets a complete `dxfc_error_info_t`.
+- arrays of random events and symbols (a wrong `struct_size` or type, `NULL` and long strings, invalid UTF-8): an
+  invalid element fails the call;
+- the last event keeps the header of the caller, writes nothing past the structure of the library, and stays as it was
+  without a subscription;
+- no listener is called after `dxfc_dxendpoint_free()` or `dxfc_dxfeedsubscription_free()` returns: its `user_data` is
+  deleted then, so ASan reports a late call; an event listener gets complete Quotes, one of the listeners adds another
+  from the callback; the error handler gets a complete `dxfc_error_info_t`.
 
 A broken rule aborts the target with a message. An input creates endpoints, so the target runs a few hundred inputs a
 second. A failing input is reproduced with the options of `run-fuzzers.sh`:

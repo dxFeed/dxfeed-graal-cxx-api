@@ -73,3 +73,25 @@ dxfc_error_code_t dxfc_dxfeed_detach_subscription(dxfc_dxfeed_t feed, dxfc_dxfee
         wrapper->feed->detachSubscription(cxxSubscription);
     });
 }
+
+dxfc_error_code_t dxfc_dxfeed_get_last_event(dxfc_dxfeed_t feed, dxfc_event_t *event) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto wrapper = requireFeed(feed);
+
+        requireValidLastEvent(event, "event");
+        // The feed of a closed endpoint has no subscriptions: the event stays, as in Java.
+        fillLastEvent(*wrapper->feed, event);
+    });
+}
+
+dxfc_error_code_t dxfc_dxfeed_get_last_event_if_subscribed(dxfc_dxfeed_t feed, dxfc_event_t *event,
+                                                           DXFC_OUT int *subscribed) {
+    return runBarrier(__func__, COMPONENT, [&] {
+        const auto wrapper = requireFeed(feed);
+
+        requireValidLastEvent(event, "event");
+        requireNotNull(subscribed, "subscribed");
+
+        *subscribed = fillLastEvent(*wrapper->feed, event) ? 1 : 0;
+    });
+}
