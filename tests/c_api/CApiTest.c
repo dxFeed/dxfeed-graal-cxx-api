@@ -1076,6 +1076,56 @@ static void test_free_waits_for_listeners(void) {
     CHECK(atomic_load_value(&slow_listener_calls) == calls);
 }
 
+/*
+ * Two threads remove the same listener while it runs: both wait for the call, not only the one that removes it first.
+ */
+static dxfc_dxendpoint_t removing_twice_endpoint;
+static test_atomic_t removing_twice_started;
+
+THREAD_FUNCTION(remove_state_listener_thread) {
+    (void)argument;
+    atomic_store_value(&removing_twice_started, 1);
+    EXPECT_SUCCESS(dxfc_dxendpoint_remove_state_change_listener(removing_twice_endpoint, slow_listener));
+
+    THREAD_RETURN;
+}
+
+static void test_remove_twice_waits_for_listener(void) {
+    test_thread_t remover;
+    long long calls = 0;
+
+    atomic_store_value(&slow_listener_calls, 0);
+    atomic_store_value(&slow_listener_entered, 0);
+    atomic_store_value(&slow_listener_done, 0);
+    atomic_store_value(&removing_twice_started, 0);
+
+    EXPECT_SUCCESS(dxfc_dxendpoint_create2(DXFC_DXENDPOINT_ROLE_FEED, NULL, &removing_twice_endpoint));
+    EXPECT_SUCCESS(dxfc_dxendpoint_add_state_change_listener(removing_twice_endpoint, slow_listener));
+    EXPECT_SUCCESS(dxfc_dxendpoint_connect(removing_twice_endpoint, "127.0.0.1:1"));
+    CHECK(wait_for(&slow_listener_entered, 1));
+
+    if (!start_thread(&remover, remove_state_listener_thread)) {
+        CHECK(!"the removing thread was not started");
+        EXPECT_SUCCESS(dxfc_dxendpoint_free(removing_twice_endpoint));
+
+        return;
+    }
+
+    /* The other thread removes the listener first, this one removes it again while the call still runs. */
+    CHECK(wait_for(&removing_twice_started, 1));
+    sleep_ms(50);
+    EXPECT_SUCCESS(dxfc_dxendpoint_remove_state_change_listener(removing_twice_endpoint, slow_listener));
+    CHECK(atomic_load_value(&slow_listener_done) == 1);
+    join_thread(remover);
+
+    calls = atomic_load_value(&slow_listener_calls);
+    EXPECT_SUCCESS(dxfc_dxendpoint_disconnect(removing_twice_endpoint));
+    sleep_ms(200);
+    CHECK(atomic_load_value(&slow_listener_calls) == calls);
+
+    EXPECT_SUCCESS(dxfc_dxendpoint_free(removing_twice_endpoint));
+}
+
 /* free() from a listener of the same handle: no deadlock, and the listener is not called again. */
 static test_atomic_t freeing_endpoint;
 static test_atomic_t freeing_listener_calls;
@@ -1768,11 +1818,23 @@ static void slow_event_listener(dxfc_dxfeedsubscription_t subscription, const dx
     }
 }
 
-enum { WAITING_REMOVE = 0, WAITING_CLOSE = 1, WAITING_FREE = 2 };
+enum { WAITING_REMOVE = 0, WAITING_CLOSE = 1, WAITING_FREE = 2, WAITING_REMOVE_TWICE = 3 };
+
+static dxfc_dxfeedsubscription_t removing_twice_subscription;
+
+THREAD_FUNCTION(remove_event_listener_thread) {
+    (void)argument;
+    atomic_store_value(&removing_twice_started, 1);
+    EXPECT_SUCCESS(
+        dxfc_dxfeedsubscription_remove_event_listener(removing_twice_subscription, slow_event_listener, NULL));
+
+    THREAD_RETURN;
+}
 
 /*
  * remove_event_listener(), close() and free() on another thread wait for the call of a listener in progress, and the
  * listener is not called afterwards. free() is called without removing the listener or closing the subscription first.
+ * Removed twice, by two threads at once, the listener is waited for by both.
  */
 static void test_subscription_waits(int action) {
     dxfc_dxendpoint_t endpoint = NULL;
@@ -1782,11 +1844,15 @@ static void test_subscription_waits(int action) {
     const dxfc_event_type_t event_type = DXFC_ET_QUOTE;
     const dxfc_symbol_t symbol = string_symbol("AAPL");
     const dxfc_symbol_t *const symbols[1] = {&symbol};
+    test_thread_t remover;
+    int remover_started = 0;
     long long calls = 0;
 
     atomic_store_value(&slow_event_calls, 0);
     atomic_store_value(&slow_event_entered, 0);
     atomic_store_value(&slow_event_done, 0);
+    atomic_store_value(&removing_twice_started, 0);
+    memset(&remover, 0, sizeof(remover));
 
     EXPECT_SUCCESS(dxfc_dxendpoint_create2(DXFC_DXENDPOINT_ROLE_LOCAL_HUB, NULL, &endpoint));
     EXPECT_SUCCESS(dxfc_dxendpoint_get_feed(endpoint, &feed));
@@ -1801,11 +1867,27 @@ static void test_subscription_waits(int action) {
         EXPECT_SUCCESS(dxfc_dxfeedsubscription_remove_event_listener(subscription, slow_event_listener, NULL));
     } else if (action == WAITING_CLOSE) {
         EXPECT_SUCCESS(dxfc_dxfeedsubscription_close(subscription));
-    } else {
+    } else if (action == WAITING_FREE) {
         EXPECT_SUCCESS(dxfc_dxfeedsubscription_free(subscription));
+    } else {
+        /* The other thread removes the listener first, this one removes it again while the call still runs. */
+        removing_twice_subscription = subscription;
+        remover_started = start_thread(&remover, remove_event_listener_thread);
+        CHECK(remover_started);
+
+        if (remover_started) {
+            CHECK(wait_for(&removing_twice_started, 1));
+            sleep_ms(50);
+        }
+
+        EXPECT_SUCCESS(dxfc_dxfeedsubscription_remove_event_listener(subscription, slow_event_listener, NULL));
     }
 
     CHECK(atomic_load_value(&slow_event_done) == 1);
+
+    if (remover_started) {
+        join_thread(remover);
+    }
 
     calls = atomic_load_value(&slow_event_calls);
     publish_quote(publisher, "AAPL", 2.0);
@@ -2065,6 +2147,7 @@ static void test_c_api(void) {
     test_two_threads();
     test_listeners();
     test_free_waits_for_listeners();
+    test_remove_twice_waits_for_listener();
     test_free_from_listener();
     test_listener_threads();
     test_free_default_endpoint();
@@ -2078,6 +2161,7 @@ static void test_c_api(void) {
     test_subscription_waits(WAITING_REMOVE);
     test_subscription_waits(WAITING_CLOSE);
     test_subscription_waits(WAITING_FREE);
+    test_subscription_waits(WAITING_REMOVE_TWICE);
     test_subscription_free_from_listener();
     test_subscription_remove_from_listener();
     test_event_listener_threads();

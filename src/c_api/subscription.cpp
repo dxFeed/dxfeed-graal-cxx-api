@@ -11,12 +11,15 @@
 #include "events.hpp"
 #include "subscription.hpp"
 
+#include <condition_variable>
 #include <cstddef>
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -98,6 +101,12 @@ struct SubscriptionWrapper final {
     // The ids of the listeners of the C API in listeners. Guarded by mutex.
     std::unordered_map<ListenerKey, std::size_t, ListenerKeyHash> ids{};
 
+    // The listeners being removed: taken out of ids, their registrations not yet removed from listeners. Another
+    // removal of such a listener waits until it is out of this set (see ListenerRemoval). A listener added again and
+    // removed again while its first removal is in progress is in it twice. Guarded by mutex.
+    std::unordered_multiset<ListenerKey, ListenerKeyHash> removing{};
+    std::condition_variable removalsEnded{};
+
     // dxfc_dxfeedsubscription_free() has released the handle: no listener is added anymore. Guarded by mutex.
     bool freed{};
 
@@ -108,6 +117,33 @@ struct SubscriptionWrapper final {
 };
 
 namespace {
+
+// A removal of a listener, from taking it out of the ids of the wrapper until its registration is removed: the listener
+// is in the removing set of the wrapper meanwhile, so another removal of it waits instead of returning while it may
+// still be called.
+struct ListenerRemoval final {
+    SubscriptionWrapper &wrapper;
+    const ListenerKey key;
+
+    // Called under the mutex of the wrapper, with the key already in the removing set.
+    ListenerRemoval(SubscriptionWrapper &removalWrapper, const ListenerKey &removedKey) noexcept
+        : wrapper{removalWrapper}, key{removedKey} {
+    }
+
+    ~ListenerRemoval() noexcept {
+        {
+            std::lock_guard lock{wrapper.mutex};
+
+            // One entry: another removal of the same listener may still be in progress.
+            wrapper.removing.erase(wrapper.removing.find(key));
+        }
+
+        wrapper.removalsEnded.notify_all();
+    }
+
+    ListenerRemoval(const ListenerRemoval &) = delete;
+    ListenerRemoval &operator=(const ListenerRemoval &) = delete;
+};
 
 std::shared_ptr<SubscriptionWrapper> requireWrapper(dxfc_dxfeedsubscription_t subscription) {
     return SubscriptionRegistry::getInstance().require(subscription, "subscription", "a subscription");
@@ -282,16 +318,29 @@ dxfc_error_code_t dxfc_dxfeedsubscription_remove_event_listener(dxfc_dxfeedsubsc
 
         requireNotNull(listener, "listener");
 
+        const ListenerKey key{listener, user_data};
         decltype(wrapper->ids)::node_type removed{};
+        std::optional<ListenerRemoval> removal{};
 
         {
-            std::lock_guard lock{wrapper->mutex};
+            std::unique_lock lock{wrapper->mutex};
 
-            removed = wrapper->ids.extract(ListenerKey{listener, user_data});
+            // Another thread removing the same listener may still be waiting for its call: this removal waits for it
+            // too, except inside a callback of the library, where the call waited for may be this very one. A removal
+            // that failed puts the listener back, and it is removed here then.
+            while (wrapper->ids.find(key) == wrapper->ids.end()) {
+                if (wrapper->removing.find(key) == wrapper->removing.end() ||
+                    dxfcpp::ListenerCallScope::isActive()) {
+                    return;
+                }
 
-            if (removed.empty()) {
-                return;
+                wrapper->removalsEnded.wait(lock);
             }
+
+            // Into the set first: once the listener is out of the ids, nothing below can fail.
+            wrapper->removing.insert(key);
+            removed = wrapper->ids.extract(key);
+            removal.emplace(*wrapper, key);
         }
 
         // Outside the lock: the removal waits for the calls of the listener in progress, and such a call may add or
