@@ -19,6 +19,7 @@ lands.
 - [Errors](#errors)
 - [Handles](#handles)
 - [Strings](#strings)
+- [Events and symbols](#events-and-symbols)
 - [Callbacks](#callbacks)
 - [NULL arguments](#null-arguments)
 - [Endpoint states](#endpoint-states)
@@ -91,7 +92,7 @@ with the shared `dxfcxx` is not supported: the executable and the shared library
 - `DXFC_API_VERSION` in the header and the `VERSION` and `SOVERSION` of `dxfc` are independent of the version of the
   C++ library.
 - While the C API is preliminary, its version is `0.y` and a minor release may change it, so the `SOVERSION` is `0.y`
-  too: `libdxFeedGraalCApi.so.0.2` on Linux, `libdxFeedGraalCApi.0.2.dylib` on macOS. From `1.0` it is the major
+  too: `libdxFeedGraalCApi.so.0.3` on Linux, `libdxFeedGraalCApi.0.3.dylib` on macOS. From `1.0` it is the major
   version.
 - A pull request that changes the interface (the declarations of the header) raises the minor or the major version
   of `DXFC_API_VERSION_*` in `api.h` (a patch release does not change the interface): the release scripts do not
@@ -109,10 +110,16 @@ with the shared `dxfcxx` is not supported: the executable and the shared library
   the whole library have no entity: `dxfc_get_last_error`, `dxfc_set_error_handler`.
 - Types: `dxfc_<name>_t`. Enumerators: `DXFC_<abbreviation>_<NAME>`, for example `DXFC_EC_SUCCESS`,
   `DXFC_DXENDPOINT_STATE_CLOSED`.
-- Every function returns `dxfc_error_code_t`, except `dxfc_get_last_error` (returns the stored code) and
-  `dxfc_clear_last_error` (returns nothing). Results go to out parameters, which come last.
+- Every function returns `dxfc_error_code_t`, except `dxfc_get_last_error` (returns the stored code),
+  `dxfc_clear_last_error` (returns nothing) and the helpers of the event structures, such as `dxfc_quote_init` and
+  `dxfc_quote_get_time`: they are `static inline` functions of the header, not exported, and do not check their
+  arguments. Results go to out parameters, which come last.
 - A function that creates a handle has a pair that releases it: `..._new_builder` and `..._builder_free`,
-  `..._create` and `..._free`.
+  `..._create` and `..._free`. A borrowed handle has no pair: the publisher handle of `dxfc_dxendpoint_get_publisher`
+  belongs to the endpoint handle and is released with it.
+- Constants of a type that is stored in a structure are integers of a fixed width with named values, not enumerations,
+  so that the layout does not depend on the compiler: `dxfc_event_type_t` (`DXFC_ET_*`), `dxfc_symbol_kind_t`
+  (`DXFC_SK_*`).
 
 ## Errors
 
@@ -269,6 +276,10 @@ typedef struct dxfc_dxpublisher_s *dxfc_dxpublisher_t;
   endpoint returned by `dxfc_dxendpoint_get_instance` is shared by the process and stays open; each call returns a new
   handle to it with its own `user_data`, freed on its own.
 - `dxfc_dxendpoint_builder_free` releases a builder; building an endpoint does not free the builder.
+- `dxfc_dxendpoint_get_publisher` returns a handle borrowed from the endpoint handle, as `getPublisher` of Java returns
+  an object that the endpoint owns. Every call with the same endpoint handle returns the same publisher handle; each
+  handle of the default endpoint gets its own. `dxfc_dxendpoint_free` releases it together with the endpoint handle,
+  and then it returns `DXFC_EC_INVALID_ARGUMENT` like any freed handle.
 - Handles are not shared between the C API and the C++ API, see
   [Two instances in one process](#two-instances-in-one-process).
 
@@ -280,7 +291,50 @@ typedef struct dxfc_dxpublisher_s *dxfc_dxpublisher_t;
 - The library never returns a pointer to a string it owns, except in `dxfc_error_info_t` during a call of the error
   handler. Strings are returned by copying into caller buffers, see [Caller buffers](#caller-buffers).
 - An empty string is a valid argument; whether it is a valid value is decided by the function (an empty property key,
-  for example, fails in the Java code).
+  for example, fails in the Java code). The exception is the symbol of a published event: an empty one is rejected
+  with `DXFC_EC_INVALID_ARGUMENT`.
+
+## Events and symbols
+
+```c
+typedef struct dxfc_event_t {
+    size_t struct_size;            /* sizeof of the whole event structure */
+    dxfc_event_type_t event_type;  /* DXFC_ET_QUOTE, ... */
+    const char *event_symbol;
+    int64_t event_time;
+} dxfc_event_t;
+
+typedef struct dxfc_quote_t {
+    dxfc_event_t event;            /* the common header comes first */
+    int32_t time_millis_sequence;
+    /* ... the other stored fields of Quote */
+} dxfc_quote_t;
+```
+
+- An event is a plain C structure of its type with the common header `dxfc_event_t` as its first member. A pointer to
+  the structure converts to a pointer to the header and back. The members follow the stored fields of the Java event;
+  the values that Java derives from them are read with the helpers of the header (`dxfc_quote_get_sequence`,
+  `dxfc_quote_get_time`, `dxfc_quote_get_time_nanos`), which match the C++ and Java getters.
+- Initialize an event with its helper (`dxfc_quote_init`): it sets `struct_size` and the type, and the defaults of
+  Java, NaN in the prices and the sizes. A zeroed structure has neither and is rejected.
+- The header never grows. The structure of a type grows only at the end, and `struct_size` is its `sizeof` in the
+  version the caller was compiled with:
+
+  | Direction | The caller's structure is smaller | Larger | Smaller than the first version |
+  |---|---|---|---|
+  | Input (publishing) | the missing members get their defaults | `DXFC_EC_INVALID_ARGUMENT` | `DXFC_EC_INVALID_ARGUMENT` |
+
+- Arrays of events and of symbols are arrays of pointers, `const dxfc_event_t *const *` and
+  `const dxfc_symbol_t *const *`, with a count: an array of structures could neither grow nor mix types.
+- A function that takes an array checks every element before it does anything; the message of an invalid element
+  names its index, for example `events[1].event_symbol: invalid UTF-8 at byte 1`. The checks: not `NULL`, a known
+  type, a valid `struct_size`, and for an event a non-empty UTF-8 symbol.
+- An unknown value of `dxfc_event_type_t` or `dxfc_symbol_kind_t` returns `DXFC_EC_INVALID_ARGUMENT`. This version
+  has one type of event, `DXFC_ET_QUOTE`.
+- `dxfc_symbol_t` is tagged by `kind`: `DXFC_SK_STRING` with a UTF-8 `string`, or `DXFC_SK_WILDCARD`, which needs the
+  endpoint property `dxfeed.wildcard.enable=true` (without it, Java accepts the wildcard and delivers nothing).
+- `dxfc_dxpublisher_publish_events` copies the events before it returns. Events without subscribers are dropped, as
+  in Java.
 
 ## Callbacks
 
@@ -366,6 +420,7 @@ A `NULL` handle is always invalid. A value of an enumeration out of its range re
 | `dxfc_dxendpoint_get_feed` | | `endpoint`, `feed` (out) |
 | `dxfc_dxendpoint_get_publisher` | | `endpoint`, `publisher` (out) |
 | `dxfc_dxendpoint_free` | | `endpoint` |
+| `dxfc_dxpublisher_publish_events` | `events` (only with `size` 0) | `publisher`; each `events[i]` and its `event_symbol` |
 | `dxfc_get_last_error` | (no parameters) | |
 | `dxfc_get_last_error_message` | `buffer` (only with `buffer_size` 0), `required_size` (except in a size query) | |
 | `dxfc_clear_last_error` | (no parameters) | |
@@ -378,9 +433,10 @@ later (for example, a key that is not valid UTF-8) fails the call, and the pairs
 
 ## Endpoint states
 
-The rows are the functions that take an endpoint handle. "Open" is any of `NOT_CONNECTED`, `CONNECTING` and
-`CONNECTED`; "Closed" is `CLOSED`. A freed handle returns `DXFC_EC_INVALID_ARGUMENT` from every function; after the
-library shut down at process exit, every function returns `DXFC_EC_ILLEGAL_STATE`.
+The rows are the functions that take an endpoint handle or a publisher handle, by the state of the endpoint. "Open" is
+any of `NOT_CONNECTED`, `CONNECTING` and `CONNECTED`; "Closed" is `CLOSED`. A freed handle returns
+`DXFC_EC_INVALID_ARGUMENT` from every function; after the library shut down at process exit, every function returns
+`DXFC_EC_ILLEGAL_STATE`.
 
 | Function | Open | Closed | Inside a callback of the library |
 |---|---|---|---|
@@ -393,11 +449,15 @@ library shut down at process exit, every function returns `DXFC_EC_ILLEGAL_STATE
 | `await_processed`, `await_not_connected` | waits, then `SUCCESS` | `SUCCESS` at once | `ILLEGAL_STATE` |
 | `add_state_change_listener` | `SUCCESS` | `ILLEGAL_STATE` | as in the state |
 | `remove_state_change_listener` | `SUCCESS` | `SUCCESS` | `SUCCESS`, does not wait |
-| `get_feed`, `get_publisher` | `NOT_IMPLEMENTED` | `NOT_IMPLEMENTED` | `NOT_IMPLEMENTED` |
+| `get_feed` | `NOT_IMPLEMENTED` | `NOT_IMPLEMENTED` | `NOT_IMPLEMENTED` |
+| `get_publisher` | `SUCCESS` | `SUCCESS`, the same handle | as in the state |
 | `free` | `SUCCESS` | `SUCCESS` | `SUCCESS`, does not wait, see [Freeing an endpoint](#freeing-an-endpoint-with-live-listeners) |
+| `dxfc_dxpublisher_publish_events` | `SUCCESS` | `ILLEGAL_STATE` | as in the state |
 
-`dxfc_dxendpoint_get_feed` and `dxfc_dxendpoint_get_publisher` return `DXFC_EC_NOT_IMPLEMENTED` and do not write the
-out handle until the feed and the publisher are implemented. `connect` reports an address of a web service
+`dxfc_dxendpoint_get_feed` returns `DXFC_EC_NOT_IMPLEMENTED` and does not write the out handle until the feed is
+implemented. `get_publisher` works with every role of the endpoint, as in Java. Java drops the events published through
+a closed endpoint silently; the C API returns `DXFC_EC_ILLEGAL_STATE` instead. An endpoint closed by another thread
+during the call may still drop the events with `DXFC_EC_SUCCESS`. `connect` reports an address of a web service
 (`http://`, `https://`, `ws://`, `wss://`) as `DXFC_EC_INVALID_ARGUMENT` and an address that the Java code rejects as
 `DXFC_EC_JAVA_EXCEPTION`.
 
@@ -405,8 +465,8 @@ out handle until the feed and the publisher are implemented. `connect` reports a
 
 - Every function may be called from any thread. The library attaches the thread to its Graal isolate on the first
   call; the caller does not manage isolate threads.
-- A handle of an endpoint may be used from several threads at once. A builder, like the builders of the C++ and Java
-  APIs, is used by one thread at a time.
+- A handle of an endpoint or of a publisher may be used from several threads at once. A builder, like the builders of
+  the C++ and Java APIs, is used by one thread at a time.
 - A call that races with `free` of the same handle either completes normally or returns `DXFC_EC_INVALID_ARGUMENT`; it
   never touches released memory.
 - The last error is per thread, the error handler is per process, and the state change listeners belong to the handle

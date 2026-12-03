@@ -315,6 +315,12 @@ static void test_null_arguments(void) {
     EXPECT_INVALID(dxfc_dxendpoint_get_publisher(endpoint, NULL), "dxfc_dxendpoint_get_publisher",
                    "publisher is NULL");
     EXPECT_INVALID(dxfc_dxendpoint_free(NULL), "dxfc_dxendpoint_free", "endpoint is NULL");
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events(NULL, NULL, 0), "dxfc_dxpublisher_publish_events",
+                   "publisher is NULL");
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_publisher(endpoint, &publisher));
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events(publisher, NULL, 1), "dxfc_dxpublisher_publish_events",
+                   "events is NULL");
+    EXPECT_SUCCESS(dxfc_dxpublisher_publish_events(publisher, NULL, 0));
 
     /* A value of an enumeration out of its range; the out handle is not written. */
     endpoint = NULL;
@@ -419,7 +425,14 @@ static void test_states(void) {
     dxfc_dxendpoint_role_t role = DXFC_DXENDPOINT_ROLE_LOCAL_HUB;
     dxfc_dxendpoint_state_t state = DXFC_DXENDPOINT_STATE_NOT_CONNECTED;
     dxfc_dxfeed_t feed = (dxfc_dxfeed_t)(uintptr_t)0x5;
-    dxfc_dxpublisher_t publisher = (dxfc_dxpublisher_t)(uintptr_t)0x7;
+    dxfc_dxpublisher_t publisher = NULL;
+    dxfc_dxpublisher_t closed_publisher = NULL;
+    dxfc_quote_t quote;
+    const dxfc_event_t *events[1];
+
+    dxfc_quote_init(&quote);
+    quote.event.event_symbol = "AAPL";
+    events[0] = &quote.event;
 
     EXPECT_SUCCESS(dxfc_dxendpoint_create2(DXFC_DXENDPOINT_ROLE_FEED, NULL, &endpoint));
 
@@ -427,9 +440,10 @@ static void test_states(void) {
     EXPECT_FAILURE(dxfc_dxendpoint_get_feed(endpoint, &feed), DXFC_EC_NOT_IMPLEMENTED, "dxfc_dxendpoint_get_feed",
                    "not implemented");
     CHECK(feed == (dxfc_dxfeed_t)(uintptr_t)0x5);
-    EXPECT_FAILURE(dxfc_dxendpoint_get_publisher(endpoint, &publisher), DXFC_EC_NOT_IMPLEMENTED,
-                   "dxfc_dxendpoint_get_publisher", "not implemented");
-    CHECK(publisher == (dxfc_dxpublisher_t)(uintptr_t)0x7);
+
+    /* A FEED endpoint has a publisher too, as in Java. */
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_publisher(endpoint, &publisher));
+    CHECK(publisher != NULL);
 
     EXPECT_SUCCESS(dxfc_dxendpoint_user(endpoint, "user"));
     EXPECT_SUCCESS(dxfc_dxendpoint_password(endpoint, "password"));
@@ -466,7 +480,147 @@ static void test_states(void) {
     EXPECT_FAILURE(dxfc_dxendpoint_get_feed(endpoint, &feed), DXFC_EC_NOT_IMPLEMENTED, "dxfc_dxendpoint_get_feed",
                    "not implemented");
 
+    /* A closed endpoint returns the same publisher, and publishing through it fails instead of dropping the events. */
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_publisher(endpoint, &closed_publisher));
+    CHECK(closed_publisher == publisher);
+    EXPECT_FAILURE(dxfc_dxpublisher_publish_events(publisher, events, 1), DXFC_EC_ILLEGAL_STATE,
+                   "dxfc_dxpublisher_publish_events", "the endpoint of the publisher is closed");
+    EXPECT_FAILURE(dxfc_dxpublisher_publish_events(publisher, NULL, 0), DXFC_EC_ILLEGAL_STATE,
+                   "dxfc_dxpublisher_publish_events", "the endpoint of the publisher is closed");
+
+    /* The events are checked before the state of the endpoint. */
+    quote.event.event_symbol = NULL;
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events(publisher, events, 1), "dxfc_dxpublisher_publish_events",
+                   "events[0].event_symbol is NULL");
+    quote.event.event_symbol = "AAPL";
+
+    /* The publisher handle is released with the endpoint handle. */
     EXPECT_SUCCESS(dxfc_dxendpoint_free(endpoint));
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events(publisher, events, 1), "dxfc_dxpublisher_publish_events",
+                   "publisher is not a valid handle of a publisher");
+}
+
+/* The helpers of the header: the defaults of a quote and the values derived from its members. */
+static void test_quote_helpers(void) {
+    dxfc_quote_t quote;
+
+    memset(&quote, 0xAB, sizeof(quote));
+    dxfc_quote_init(&quote);
+    CHECK(quote.event.struct_size == sizeof(dxfc_quote_t));
+    CHECK(quote.event.event_type == DXFC_ET_QUOTE);
+    CHECK(quote.event.event_symbol == NULL);
+    CHECK(quote.event.event_time == 0);
+    CHECK(quote.time_millis_sequence == 0 && quote.time_nano_part == 0);
+    CHECK(quote.bid_time == 0 && quote.ask_time == 0);
+    CHECK(quote.bid_exchange_code == 0 && quote.ask_exchange_code == 0);
+    /* NaN is the only value that differs from itself. */
+    CHECK(quote.bid_price != quote.bid_price && quote.bid_size != quote.bid_size);
+    CHECK(quote.ask_price != quote.ask_price && quote.ask_size != quote.ask_size);
+
+    /* The later of the two times gives the seconds, time_millis_sequence the milliseconds and the sequence. */
+    quote.bid_time = 1700000000123LL;
+    quote.ask_time = 1700000005999LL;
+    quote.time_millis_sequence = (int32_t)((999U << 22) | 12345U);
+    quote.time_nano_part = 678;
+    CHECK(dxfc_quote_get_sequence(&quote) == 12345);
+    CHECK(dxfc_quote_get_time(&quote) == 1700000005999LL);
+    CHECK(dxfc_quote_get_time_nanos(&quote) == 1700000005999000678LL);
+
+    /* A time before the epoch rounds the seconds down. */
+    quote.bid_time = -1LL;
+    quote.ask_time = -1500LL;
+    quote.time_millis_sequence = (int32_t)(999U << 22);
+    quote.time_nano_part = 0;
+    CHECK(dxfc_quote_get_sequence(&quote) == 0);
+    CHECK(dxfc_quote_get_time(&quote) == -1LL);
+}
+
+/* The checks of the events before publishing, and the handles of the publisher. */
+static void test_publisher(void) {
+    dxfc_dxendpoint_t endpoint = NULL;
+    dxfc_dxendpoint_t first = NULL;
+    dxfc_dxendpoint_t second = NULL;
+    dxfc_dxpublisher_t publisher = NULL;
+    dxfc_dxpublisher_t again = NULL;
+    dxfc_dxpublisher_t first_publisher = NULL;
+    dxfc_dxpublisher_t second_publisher = NULL;
+    dxfc_quote_t quotes[2];
+    const dxfc_event_t *events[2];
+    /* A byte that is never valid in UTF-8. */
+    static const char invalid_symbol[] = {'A', '\xFF', '\0'};
+
+    dxfc_quote_init(&quotes[0]);
+    dxfc_quote_init(&quotes[1]);
+    quotes[0].event.event_symbol = "AAPL";
+    quotes[0].bid_price = 10.5;
+    quotes[1].event.event_symbol = "IBM";
+    events[0] = &quotes[0].event;
+    events[1] = &quotes[1].event;
+
+    EXPECT_SUCCESS(dxfc_dxendpoint_create2(DXFC_DXENDPOINT_ROLE_LOCAL_HUB, NULL, &endpoint));
+
+    /* One publisher handle per endpoint handle. */
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_publisher(endpoint, &publisher));
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_publisher(endpoint, &again));
+    CHECK(publisher != NULL && again == publisher);
+
+    /* A publisher handle is not an endpoint handle. */
+    EXPECT_INVALID(dxfc_dxendpoint_close((dxfc_dxendpoint_t)publisher), "dxfc_dxendpoint_close",
+                   "endpoint is not a valid handle of an endpoint");
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events((dxfc_dxpublisher_t)endpoint, events, 2),
+                   "dxfc_dxpublisher_publish_events", "publisher is not a valid handle of a publisher");
+
+    /* Events without subscribers are dropped; an empty array does nothing. */
+    EXPECT_SUCCESS(dxfc_dxpublisher_publish_events(publisher, events, 2));
+    EXPECT_SUCCESS(dxfc_dxpublisher_publish_events(publisher, events, 0));
+
+    /* Every event is checked before any is published; the message names the index. */
+    quotes[1].event.event_symbol = invalid_symbol;
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events(publisher, events, 2), "dxfc_dxpublisher_publish_events",
+                   "events[1].event_symbol: invalid UTF-8");
+    quotes[1].event.event_symbol = NULL;
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events(publisher, events, 2), "dxfc_dxpublisher_publish_events",
+                   "events[1].event_symbol is NULL");
+    quotes[1].event.event_symbol = "";
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events(publisher, events, 2), "dxfc_dxpublisher_publish_events",
+                   "events[1].event_symbol is empty");
+    quotes[1].event.event_symbol = "IBM";
+
+    events[1] = NULL;
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events(publisher, events, 2), "dxfc_dxpublisher_publish_events",
+                   "events[1] is NULL");
+    events[1] = &quotes[1].event;
+
+    quotes[0].event.event_type = 0;
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events(publisher, events, 2), "dxfc_dxpublisher_publish_events",
+                   "events[0].event_type is 0, not a type of an event");
+    quotes[0].event.event_type = DXFC_ET_QUOTE;
+
+    /* A structure larger than the one of the library (a newer header), and one smaller than its first version. */
+    quotes[0].event.struct_size = sizeof(dxfc_quote_t) + 8;
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events(publisher, events, 2), "dxfc_dxpublisher_publish_events",
+                   "events[0].struct_size is");
+    quotes[0].event.struct_size = sizeof(dxfc_event_t);
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events(publisher, events, 2), "dxfc_dxpublisher_publish_events",
+                   "events[0].struct_size is");
+    quotes[0].event.struct_size = sizeof(dxfc_quote_t);
+    EXPECT_SUCCESS(dxfc_dxpublisher_publish_events(publisher, events, 2));
+
+    /* The handles of the default endpoint get publisher handles of their own. */
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_instance2(DXFC_DXENDPOINT_ROLE_PUBLISHER, NULL, &first));
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_instance2(DXFC_DXENDPOINT_ROLE_PUBLISHER, NULL, &second));
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_publisher(first, &first_publisher));
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_publisher(second, &second_publisher));
+    CHECK(first_publisher != NULL && second_publisher != NULL && first_publisher != second_publisher);
+    EXPECT_SUCCESS(dxfc_dxendpoint_free(first));
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events(first_publisher, events, 1), "dxfc_dxpublisher_publish_events",
+                   "publisher is not a valid handle of a publisher");
+    EXPECT_SUCCESS(dxfc_dxpublisher_publish_events(second_publisher, events, 1));
+    EXPECT_SUCCESS(dxfc_dxendpoint_free(second));
+
+    EXPECT_SUCCESS(dxfc_dxendpoint_free(endpoint));
+    EXPECT_INVALID(dxfc_dxpublisher_publish_events(publisher, events, 2), "dxfc_dxpublisher_publish_events",
+                   "publisher is not a valid handle of a publisher");
 }
 
 /* The handle of the endpoint and the result of the waits inside its listener: 0 not called, 1 all ILLEGAL_STATE, 2
@@ -935,6 +1089,8 @@ static void test_c_api(void) {
     test_buffers();
     test_java_exception();
     test_states();
+    test_quote_helpers();
+    test_publisher();
     test_waits_inside_a_callback();
     test_two_threads();
     test_listeners();
