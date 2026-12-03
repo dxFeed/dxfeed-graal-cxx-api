@@ -38,6 +38,12 @@ enum class Collector {
     TICKER,
 };
 
+/// How the consumer takes the events (--delivery): from a listener of its subscription or by polling its event queue.
+enum class Delivery {
+    LISTENER,
+    POLL,
+};
+
 /// The role of an endpoint (the roles that the modes of NetTest use).
 enum class Role {
     FEED,
@@ -72,6 +78,8 @@ struct Settings {
     std::optional<Collector> collector{};
     /// The role of the endpoints given by --role, unset when -c selects it (see endpointRole()).
     std::optional<Role> role{};
+    /// How the consumer takes the events (--delivery of the mode c).
+    Delivery delivery = Delivery::LISTENER;
     /// Republish the pre-built events in place instead of copying them (--reuse).
     bool reuse = false;
     /// The length of the run in milliseconds (--duration), unset when it ends on a signal only.
@@ -127,6 +135,9 @@ std::string roleName(Role role);
 
 /// The name of a contract (`stream`, `ticker`).
 std::string collectorName(Collector collector);
+
+/// The name of a way of delivery (`listener`, `poll`).
+std::string deliveryName(Delivery delivery);
 
 /// The name of an event type (`Trade`, `TimeAndSale`, `Quote`).
 std::string eventName(EventKind event);

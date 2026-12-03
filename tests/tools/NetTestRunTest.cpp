@@ -1224,6 +1224,41 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the summaries of a Quote run have the 
     CHECK(readSummary(producerFile)["config"]["event"].asString() == "Quote");
 }
 
+// Each instance polls the event queue of its subscription from its own thread; the end of the run closes the queues
+// and ends the threads without an error.
+TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer instances with --delivery poll receive Trade and Quote") {
+    for (const std::string event : {"Trade", "Quote"}) {
+        INFO(event);
+
+        const auto port = test::findFreeLoopbackPort();
+        BackgroundProducer producer({"p", listenAddress(port), "-S", "10", "--event", event, "-r", "*/1000"});
+
+        REQUIRE(waitListening(port));
+
+        const auto file = summaryFile("nettest-summary-poll-" + event + ".json");
+        std::ostringstream out;
+        std::ostringstream err;
+        const auto exitCode =
+            NetTestTool::runProcess({"c", clientAddress(port), "-S", "10", "-C", "2", "--event", event, "--delivery",
+                                     "poll", "--duration", "3s", "--summary", file},
+                                    out, err);
+        const auto &produced = producer.finish();
+
+        REQUIRE_MESSAGE(exitCode == 0, err.str());
+        REQUIRE_MESSAGE(produced.exitCode == 0, produced.error);
+
+        const auto consumer = readSummary(file);
+
+        CHECK(consumer["status"].asString() == "ok");
+        CHECK(consumer["config"]["delivery"].asString() == "poll");
+        CHECK(consumer["config"]["event"].asString() == event);
+        CHECK(consumer["records"].asInteger() > 0);
+        // Both instances got their symbols.
+        CHECK(consumer["symbols_seen"].asInteger() == 10);
+        CHECK(intervalRecords(consumer) == consumer["records"].asInteger());
+    }
+}
+
 TEST_CASE_FIXTURE(ToolsProcess, "NetTest: a failure before the run writes the summary with the status error") {
     const auto file = summaryFile("nettest-summary-before-run.json");
     const auto symbols = (std::filesystem::path(DXFCXX_TEST_TEMP_DIR) / "nettest-no-such.ipf").string();

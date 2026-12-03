@@ -59,6 +59,7 @@ enum class Option {
     NAME,
     COLLECTOR,
     EVENT,
+    DELIVERY,
     BATCH,
     REUSE,
     ROLE,
@@ -78,6 +79,8 @@ struct OptionSpec {
     bool hasValue;
     // An option of the mode p only: rejected on `c`.
     bool producerOnly;
+    // An option of the mode c only: rejected on `p`.
+    bool consumerOnly = false;
 };
 
 constexpr OptionSpec OPTIONS[] = {
@@ -92,6 +95,7 @@ constexpr OptionSpec OPTIONS[] = {
     {"-c", Option::COLLECTOR, true, false},
     {"--collector", Option::COLLECTOR, true, false},
     {"--event", Option::EVENT, true, false},
+    {"--delivery", Option::DELIVERY, true, false, true},
     {"--batch", Option::BATCH, true, true},
     {"--reuse", Option::REUSE, false, true},
     {"--role", Option::ROLE, true, false},
@@ -354,6 +358,16 @@ struct Parser {
             }
 
             return true;
+        case Option::DELIVERY:
+            if (value == "listener") {
+                settings.delivery = Delivery::LISTENER;
+            } else if (value == "poll") {
+                settings.delivery = Delivery::POLL;
+            } else {
+                return fail(flag + " is listener or poll: '" + value + "'");
+            }
+
+            return true;
         case Option::BATCH: {
             std::int64_t batch = 0;
 
@@ -531,6 +545,10 @@ struct Parser {
                 return fail(flag + " is an option of the mode p");
             }
 
+            if (spec->consumerOnly && producer()) {
+                return fail(flag + " is an option of the mode c");
+            }
+
             std::string value{};
 
             if (spec->hasValue) {
@@ -705,6 +723,10 @@ std::string collectorName(Collector collector) {
     return collector == Collector::STREAM ? "stream" : "ticker";
 }
 
+std::string deliveryName(Delivery delivery) {
+    return delivery == Delivery::POLL ? "poll" : "listener";
+}
+
 std::string eventName(EventKind event) {
     switch (event) {
     case EventKind::TRADE:
@@ -760,6 +782,8 @@ std::string usageText() {
                "                       stream or ticker: the contract that the consumer receives and the\n"
                "                       default roles (none: PUBLISHER and STREAM_FEED)\n"
                "  --event <type>       Trade (default), TimeAndSale or Quote\n"
+               "  --delivery <how>     c: listener (default) or poll: each instance polls the event queue of its\n"
+               "                       subscription from its own thread (100 ms, up to 4096 events per call)\n"
                "  --role <role>        PUBLISHER or STREAM_PUBLISHER on p, FEED or STREAM_FEED on c\n"
                "  --batch <n>          p: the events per publishing call, default 100\n"
                "  --reuse              p: republish the pre-built events in place instead of copying them\n"

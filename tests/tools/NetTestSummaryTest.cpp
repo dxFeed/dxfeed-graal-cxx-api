@@ -276,6 +276,7 @@ TEST_CASE("NetTest kit: the summary of a producer has every key that nettest-sum
     CHECK(value["config"]["reuse"].boolean);
     CHECK_FALSE(value["config"]["reuse_effective"].boolean);
     CHECK(value["config"]["isolate_arguments"].array.empty());
+    CHECK(value["config"]["delivery"].isNull());
     CHECK(value["e2e_lag"].isNull());
     CHECK(value["symbols_seen"].isNull());
     CHECK(value["publish_call"]["ns_per_event_mean"].asInteger() == 120);
@@ -344,6 +345,21 @@ TEST_CASE("NetTest kit: the summary of a consumer stopped by a signal is valid a
     REQUIRE(value["config"]["isolate_arguments"].array.size() == 2);
     CHECK(value["config"]["isolate_arguments"].array[0].asString() == "-Xmx512m");
     CHECK(value["config"]["isolate_arguments"].array[1].asString() == "-XX:+PrintGC");
+    CHECK(value["config"]["delivery"].asString() == "listener");
+    // The last key of the configuration.
+    CHECK(text.find("\"delivery\"") > text.find("\"isolate_arguments\""));
+    CHECK(text.find("\"delivery\"") < text.find("\"start_epoch_ns\""));
+
+    auto polling = settings;
+
+    polling.delivery = Delivery::POLL;
+
+    const auto pollingText = formatSummary(polling, consumerReport(), status);
+    const auto pollingErrors = schemaErrors(*directory, pollingText);
+
+    INFO(joined(pollingErrors));
+    CHECK(pollingErrors.empty());
+    CHECK(kit::JsonReader(pollingText).read()["config"]["delivery"].asString() == "poll");
     CHECK(value["e2e_lag"]["negative"].asInteger() == 3);
     CHECK(value["e2e_lag"]["mean_ns"].asInteger() == -12);
     CHECK(value["publish_call"].isNull());

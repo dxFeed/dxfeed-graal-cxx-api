@@ -7,11 +7,16 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <exception>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <stdexcept>
 #include <string>
+#include <system_error>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -166,7 +171,7 @@ const EventTypeEnum &eventTypeOf(EventKind kind) {
 }
 
 // The listener of one consumer instance: counts the records, sums their e2e lags and marks the symbols of its slice; it
-// runs on the threads of the SDK.
+// runs on the threads of the SDK, or with --delivery poll on the polling thread of the instance.
 class ConsumerListener {
     std::shared_ptr<ConsumerState> state_;
     std::size_t index_;
@@ -271,11 +276,21 @@ class ConsumerListener {
     }
 };
 
-// One feed endpoint with its subscription to a slice of the symbols.
+// The timeout of one poll of the event queue (--delivery poll); the specification allows at most 100 ms.
+constexpr std::chrono::milliseconds POLL_TIMEOUT{100};
+// The maximum number of the events of one poll.
+constexpr std::size_t POLL_LIMIT = 4096;
+
+// One feed endpoint with its subscription to a slice of the symbols, and with --delivery poll the event queue of the
+// subscription and the thread that polls it.
 struct Consumer {
     std::string name;
     std::shared_ptr<DXEndpoint> endpoint{};
     std::shared_ptr<DXFeedSubscription> subscription{};
+    std::shared_ptr<EventQueue> queue{};
+    std::thread poller{};
+    // Set before the queue is closed: the polling thread exits then, and a failed poll is not an error.
+    std::atomic<bool> stopping{false};
 
     explicit Consumer(std::string endpointName) : name(std::move(endpointName)) {
     }
@@ -284,6 +299,24 @@ struct Consumer {
     Consumer &operator=(const Consumer &) = delete;
 
     ~Consumer() {
+        // The polling thread ends before its queue and the subscription are released. It also checks the flag after
+        // each poll, so it ends when closing the queue fails too.
+        stopping.store(true);
+
+        if (queue) {
+            try {
+                queue->close();
+            } catch (...) {
+                // The flag ends the thread.
+            }
+        }
+
+        if (poller.joinable()) {
+            poller.join();
+        }
+
+        queue.reset();
+
         if (subscription) {
             try {
                 subscription->close();
@@ -295,19 +328,62 @@ struct Consumer {
         closeEndpoint(endpoint);
     }
 
-    // Creates the endpoint, the subscription for the event, its listener and then its symbols. The endpoint connects
-    // later.
+    // Creates the endpoint, the subscription for the event, its listener (or its queue and the polling thread) and then
+    // its symbols. The endpoint connects later. A failed poll calls pollFailed with the message.
     void create(const Settings &settings, const std::shared_ptr<ConsumerState> &state, std::size_t index,
-                const std::vector<std::string> &slice) {
+                const std::vector<std::string> &slice, const std::function<void(const std::string &)> &pollFailed) {
         endpoint = buildEndpoint(settings, name);
         subscription = endpoint->getFeed()->createSubscription(eventTypeOf(settings.event));
 
         auto listener = std::make_shared<ConsumerListener>(state, index, settings.event, slice);
 
-        subscription->addEventListener([listener](const std::vector<std::shared_ptr<EventType>> &events) {
-            listener->receive(events);
-        });
+        if (settings.delivery == Delivery::POLL) {
+            queue = EventQueue::create(subscription);
+            startPolling(listener, pollFailed);
+        } else {
+            subscription->addEventListener([listener](const std::vector<std::shared_ptr<EventType>> &events) {
+                listener->receive(events);
+            });
+        }
+
         subscription->addSymbols(slice);
+    }
+
+    // Starts the thread that polls the queue until it is closed; a call of the poll that returns events is a call of
+    // the listener.
+    void startPolling(const std::shared_ptr<ConsumerListener> &listener,
+                      const std::function<void(const std::string &)> &pollFailed) {
+        try {
+            poller = std::thread([this, listener, pollFailed, polled = queue] {
+                while (!stopping.load()) {
+                    try {
+                        auto result = polled->poll(POLL_TIMEOUT, POLL_LIMIT);
+
+                        if (result.status == EventQueue::PollStatus::CLOSED) {
+                            return;
+                        }
+
+                        if (result.status == EventQueue::PollStatus::EVENTS) {
+                            listener->receive(result.events);
+                        }
+                    } catch (const std::exception &e) {
+                        if (!stopping.load()) {
+                            pollFailed("cannot poll the event queue of the endpoint " + name + ": " + e.what());
+                        }
+
+                        return;
+                    } catch (...) {
+                        if (!stopping.load()) {
+                            pollFailed("cannot poll the event queue of the endpoint " + name + ": unknown error");
+                        }
+
+                        return;
+                    }
+                }
+            });
+        } catch (const std::system_error &e) {
+            throw std::runtime_error("cannot start the polling thread of the endpoint " + name + ": " + e.what());
+        }
     }
 
     bool connect(const std::string &address, std::string &error) {
@@ -398,7 +474,6 @@ RunResult runConsumer(const Settings &settings, const Symbols &symbols, StopCont
     const auto startEpochNs = systemNanos();
     const auto state =
         std::make_shared<ConsumerState>(liveCountersOf(settings, std::move(live)), isNanoTimeOn(settings));
-    std::vector<std::unique_ptr<Consumer>> consumers;
     std::mutex failureMutex;
     std::string failure;
     RunStatus failureStatus = RunStatus::FAILED;
@@ -415,6 +490,16 @@ RunResult runConsumer(const Settings &settings, const Symbols &symbols, StopCont
 
         stop.request();
     };
+    const auto failed = [&] {
+        std::lock_guard<std::mutex> lock(failureMutex);
+
+        return !failure.empty();
+    };
+    const std::function<void(const std::string &)> pollFailed = [&fail](const std::string &message) {
+        fail(message, RunStatus::FAILED);
+    };
+    // After the failure and the function that sets it: the polling threads, which may call it, end before they do.
+    std::vector<std::unique_ptr<Consumer>> consumers;
 
     // The intervals of the summary and the lags of the measured ones; the reporter writes them, and they outlive it.
     ReportCollector collector;
@@ -454,9 +539,9 @@ RunResult runConsumer(const Settings &settings, const Symbols &symbols, StopCont
                 std::make_unique<Consumer>(settings.name + "." + std::to_string(index)));
             std::string error;
 
-            // The listener comes before the symbols, and the endpoint connects last.
+            // The listener (or the queue) comes before the symbols, and the endpoint connects last.
             consumer.create(settings, state, static_cast<std::size_t>(index - 1),
-                            consumerSlice(*symbols, index, settings.instances));
+                            consumerSlice(*symbols, index, settings.instances), pollFailed);
             result.endpointNames.push_back(consumer.endpoint->getName());
 
             if (!consumer.connect(settings.address, error)) {
@@ -466,7 +551,8 @@ RunResult runConsumer(const Settings &settings, const Symbols &symbols, StopCont
             }
         }
 
-        if (failure.empty()) {
+        // A polling thread may have failed already: the failure is read under its mutex while the threads run.
+        if (!failed()) {
             std::vector<std::shared_ptr<DXEndpoint>> endpoints;
 
             for (const auto &consumer : consumers) {
