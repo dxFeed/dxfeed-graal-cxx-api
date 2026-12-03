@@ -550,6 +550,10 @@ Tools NetTest p :7001 -S 100000 -c stream -r */500k --duration 5m --summary prod
 Tools NetTest c 127.0.0.1:7001 -S 100000 -c stream --warmup 30s --duration 5m --summary consumer.json
 ```
 
+`--event` selects the event type: `Trade` (the default), `TimeAndSale` or `Quote`. Quote, like Trade, has the `ticker`
+contract and is conflated by the `FEED` role; the consumer measures its lag from the bid and ask times, the sequence and
+the nanosecond part. Of the optional features of the specification, the tool has `isolate` and `quote`.
+
 The `-Xmx<size>`, `-Xms<size>`, `-Xmn<size>`, `-Xss<size>` and `-XX:<option>` options go to the Graal isolate, in the
 command line order, when it is created (as `System::setIsolateArguments()` does); the `DXFCPP_ISOLATE_ARGUMENTS`
 environment variable adds its arguments after them. Other `-X` arguments are command line errors. An option that the isolate rejects (`-Xmx64q`, an unknown `-XX:` option)
@@ -560,6 +564,7 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
 
 - `--legacy` is not supported (`unsupported option: --legacy`, exit code 2): the C++ API has no deprecated publishing
   call.
+- `--delivery` is not supported yet (exit code 2): the consumer takes the events through a listener.
 - `reuse_effective` of the producer summary is always `false`: the C++ API copies the published events into the isolate, so
   `--reuse` changes only the C++ objects.
 - The isolate is not torn down at the end of the run, so the options of the isolate that print at its tear-down, such
