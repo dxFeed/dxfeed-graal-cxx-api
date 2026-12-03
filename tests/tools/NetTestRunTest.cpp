@@ -1074,27 +1074,18 @@ kit::Json readSummary(const std::string &file) {
 
     if (std::filesystem::is_directory(directory)) {
         const auto schemaText = kit::readText(directory + "/nettest-summary.schema.json");
+        std::vector<std::string> errors;
 
-        // The schema of a kit before the Quote event lists no Quote in config.event: a summary of a Quote run is not
-        // checked against it.
-        // TODO: remove the exception after the upgrade to Graal Native SDK 3.20.0, whose schema has Quote.
-        const bool quoteRun = summary.has("config") && summary["config"].has("event") &&
-                              summary["config"]["event"].asString() == "Quote";
+        kit::checkSchema(summary, kit::JsonReader(schemaText).read(), "$", errors);
 
-        if (!quoteRun || schemaText.find("\"Quote\"") != std::string::npos) {
-            std::vector<std::string> errors;
+        std::string joined;
 
-            kit::checkSchema(summary, kit::JsonReader(schemaText).read(), "$", errors);
-
-            std::string joined;
-
-            for (const auto &error : errors) {
-                joined += error + "; ";
-            }
-
-            INFO(text);
-            CHECK_MESSAGE(errors.empty(), joined);
+        for (const auto &error : errors) {
+            joined += error + "; ";
         }
+
+        INFO(text);
+        CHECK_MESSAGE(errors.empty(), joined);
     }
 
     return summary;

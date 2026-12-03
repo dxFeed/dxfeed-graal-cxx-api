@@ -196,43 +196,10 @@ bool needsFeature(const kit::Json &entry) {
     });
 }
 
-// Whether the kit has the vectors of the Quote event (an SDK before it has none).
-bool kitHasQuote(const kit::Json &vectors) {
-    return std::any_of(vectors["vectors"].array.begin(), vectors["vectors"].array.end(), [](const kit::Json &entry) {
-        if (!entry.has("requires")) {
-            return false;
-        }
-
-        const auto &features = entry["requires"].array;
-
-        return std::any_of(features.begin(), features.end(),
-                           [](const kit::Json &feature) { return feature.asString() == "quote"; });
-    });
-}
-
-// A kit before the Quote event expects an error for `--event Quote` and the old texts of the errors that name the events;
-// the tool has the event, so the entry does not apply to it.
-// TODO: remove with kitHasQuote() after the upgrade to Graal Native SDK 3.20.0, whose kit has the Quote vectors.
-bool supersededByQuote(const kit::Json &entry) {
-    if (entry["exit"].asInteger() != 2) {
-        return false;
-    }
-
-    for (const auto &argument : entry["args"].array) {
-        if (argument.asString() == "Quote") {
-            return true;
-        }
-    }
-
-    if (!entry.has("error")) {
-        return false;
-    }
-
-    const auto &error = entry["error"].asString();
-
-    return error.rfind("--event is Trade or TimeAndSale: ", 0) == 0 ||
-           error.rfind("-c ticker needs --event Trade: ", 0) == 0;
-}
+// The Quote vectors came with the kit of the Graal Native SDK 3.20.0: with an older SDK the tests need a newer kit.
+constexpr const char *NEEDS_QUOTE_KIT = "the NetTest kit has no Quote vectors: it is the kit of a Graal Native SDK "
+                                        "before 3.20.0; set DXFCXX_NETTEST_KIT_DIR to the kit of the SDK 3.20.0 "
+                                        "or newer";
 
 struct ProcessResult {
     int exitCode{};
@@ -600,7 +567,6 @@ TEST_CASE("NetTest kit: the parser gives the settings and the errors of cli-vect
 
     const auto vectors = kit::readJson(*directory + "/cli-vectors.json");
     const std::string prefix = "NetTest: ";
-    const bool quoteInKit = kitHasQuote(vectors);
     std::size_t checked = 0;
     std::vector<std::string> skipped;
 
@@ -613,7 +579,7 @@ TEST_CASE("NetTest kit: the parser gives the settings and the errors of cli-vect
             commandLine += " " + argument.asString();
         }
 
-        if (needsFeature(entry) || (!quoteInKit && supersededByQuote(entry))) {
+        if (needsFeature(entry)) {
             skipped.push_back("NetTest" + commandLine);
 
             continue;
@@ -941,11 +907,7 @@ TEST_CASE("NetTest kit: the first batch of Quote events of pool-vectors.json") {
     for (const auto &instance : nonEmpty(vectors["instances"])) {
         const auto &events = instance["events"];
 
-        // A kit of an SDK before the Quote event has no Quote vectors: the instance is skipped.
-        if (!events.has("first_quotes")) {
-            continue;
-        }
-
+        REQUIRE_MESSAGE(events.has("first_quotes"), NEEDS_QUOTE_KIT);
         ++checkedInstances;
 
         const auto number = static_cast<std::int32_t>(instance["instance"].asInteger());
@@ -1007,8 +969,7 @@ TEST_CASE("NetTest kit: the first batch of Quote events of pool-vectors.json") {
         }
     }
 
-    // The tool of the same version of the kit has the Quote vectors in the pool and the time sections together.
-    CHECK(vectors.has("quote_time") == (checkedInstances > 0));
+    CHECK(checkedInstances > 0);
 }
 
 TEST_CASE("NetTest kit: the time of a Quote in quote_time of pool-vectors.json") {
@@ -1020,12 +981,7 @@ TEST_CASE("NetTest kit: the time of a Quote in quote_time of pool-vectors.json")
 
     const auto vectors = kit::readJson(*directory + "/pool-vectors.json");
 
-    // A kit of an SDK before the Quote event has no quote_time.
-    if (!vectors.has("quote_time")) {
-        MESSAGE("The kit has no Quote time vectors: the test is skipped");
-
-        return;
-    }
+    REQUIRE_MESSAGE(vectors.has("quote_time"), NEEDS_QUOTE_KIT);
 
     // The columns received_* are the time of a Quote that came through the native structure, with the times cut to
     // seconds: building such a Quote needs a native dxfg quote struct, which the test does not have. Here the Quote
