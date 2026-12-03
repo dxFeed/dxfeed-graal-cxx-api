@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // The process ends when main() returns while the Graal threads of the shared C API library (dxfc) are still running.
-// c-api-endpoint uses only the C API. two-libraries uses the C API and the C++ library in one process: two Graal isolates
+// c-api-endpoint uses only the C API; c-api-subscription too, with a subscription whose listener has received events.
+// two-libraries uses the C API and the C++ library in one process: two Graal isolates
 // (C_API.md, "Two instances in one process"), each must work and keep its own system properties. after-shutdown calls
 // the C API from a handler of std::atexit that runs after the library has shut down. Each scenario is a separate
 // process, and the test fails by its timeout when the process hangs at exit. Usage: <executable> <scenario>.
@@ -28,6 +29,7 @@ namespace {
 
 std::atomic<int> cApiStateChanges{0};
 std::atomic<int> cxxQuotes{0};
+std::atomic<int> cApiQuotes{0};
 
 void require(bool condition, const char *reason) {
     if (!condition) {
@@ -85,6 +87,51 @@ void startCxxEndpoint() {
             "The quote of the C++ library was not received");
 }
 
+/// A LOCAL_HUB endpoint of the C API with a subscription whose listener has received a published quote. The endpoint,
+/// the subscription and the listener stay when the process ends.
+int cApiSubscription() {
+    dxfc_dxendpoint_t endpoint{};
+    dxfc_dxfeed_t feed{};
+    dxfc_dxpublisher_t publisher{};
+    dxfc_dxfeedsubscription_t subscription{};
+    const dxfc_event_type_t eventType = DXFC_ET_QUOTE;
+    dxfc_symbol_t symbol{};
+    const dxfc_symbol_t *const symbols[1] = {&symbol};
+    dxfc_quote_t quote{};
+    const dxfc_event_t *const events[1] = {&quote.event};
+
+    symbol.struct_size = sizeof(symbol);
+    symbol.kind = DXFC_SK_STRING;
+    symbol.string = "C_API_EXIT_TEST";
+    dxfc_quote_init(&quote);
+    quote.event.event_symbol = "C_API_EXIT_TEST";
+
+    require(dxfc_dxendpoint_create2(DXFC_DXENDPOINT_ROLE_LOCAL_HUB, nullptr, &endpoint) == DXFC_EC_SUCCESS,
+            "dxfc_dxendpoint_create2() failed");
+    require(dxfc_dxendpoint_get_feed(endpoint, &feed) == DXFC_EC_SUCCESS, "dxfc_dxendpoint_get_feed() failed");
+    require(dxfc_dxendpoint_get_publisher(endpoint, &publisher) == DXFC_EC_SUCCESS,
+            "dxfc_dxendpoint_get_publisher() failed");
+    require(dxfc_dxfeed_create_subscription(feed, &eventType, 1, &subscription) == DXFC_EC_SUCCESS,
+            "dxfc_dxfeed_create_subscription() failed");
+    require(dxfc_dxfeedsubscription_add_event_listener(
+                subscription,
+                [](dxfc_dxfeedsubscription_t, const dxfc_event_t *const *, size_t size, void *) {
+                    cApiQuotes += static_cast<int>(size);
+                },
+                nullptr) == DXFC_EC_SUCCESS,
+            "dxfc_dxfeedsubscription_add_event_listener() failed");
+    require(dxfc_dxfeedsubscription_add_symbols(subscription, symbols, 1) == DXFC_EC_SUCCESS,
+            "dxfc_dxfeedsubscription_add_symbols() failed");
+    require(dxfc_dxpublisher_publish_events(publisher, events, 1) == DXFC_EC_SUCCESS,
+            "dxfc_dxpublisher_publish_events() failed");
+    require(waitFor([] {
+        return cApiQuotes > 0;
+    }),
+            "The quote of the C API was not received");
+
+    return 0;
+}
+
 int twoLibraries() {
     const auto key = "dxfc.test.instance";
 
@@ -131,7 +178,7 @@ int afterShutdown() {
 
 int main(int argc, char *argv[]) {
     if (argc != 2) {
-        std::fputs("Usage: <executable> c-api-endpoint | two-libraries | after-shutdown\n", stderr);
+        std::fputs("Usage: <executable> c-api-endpoint | c-api-subscription | two-libraries | after-shutdown\n", stderr);
 
         return 1;
     }
@@ -143,6 +190,10 @@ int main(int argc, char *argv[]) {
             startCApiEndpoint();
 
             return 0;
+        }
+
+        if (scenario == "c-api-subscription") {
+            return cApiSubscription();
         }
 
         if (scenario == "two-libraries") {

@@ -7,13 +7,17 @@
 
 #include "../../include/dxfeed_graal_cpp_api/detail/Conf.hpp"
 #include "../../include/dxfeed_graal_cpp_api/event/EventType.hpp"
+#include "../../include/dxfeed_graal_cpp_api/event/EventTypeEnum.hpp"
 #include "../../include/dxfeed_graal_cpp_api/symbols/SymbolWrapper.hpp"
 
 #include <cstddef>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 DXFCPP_BEGIN_NAMESPACE
+
+class Quote;
 
 namespace c_api {
 
@@ -53,6 +57,25 @@ void requireValidSymbol(const dxfc_symbol_t *symbol, std::string_view name);
  * @return The symbol of the C++ API.
  */
 SymbolWrapper toCxxSymbol(const dxfc_symbol_t *symbol);
+
+/**
+ * Checks the types of the events of an argument and converts them into the types of the C++ API.
+ *
+ * @param eventTypes The types, `event_types` of the call.
+ * @param size The number of the types.
+ * @return The types of the C++ API, in the order of the argument.
+ * @throws CApiError with DXFC_EC_INVALID_ARGUMENT if the array is `NULL` or empty or a type is unknown.
+ */
+std::vector<EventTypeEnum> toCxxEventTypes(const dxfc_event_type_t *eventTypes, std::size_t size);
+
+/**
+ * Converts a quote of the C++ API into a quote of the C API. The event symbol points into the quote: it is valid while
+ * the quote lives.
+ *
+ * @param quote The quote.
+ * @param result The quote of the C API, initialized by this function.
+ */
+void quoteToCApi(const Quote &quote, dxfc_quote_t &result);
 
 } // namespace c_api
 

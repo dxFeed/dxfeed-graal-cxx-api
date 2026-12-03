@@ -115,8 +115,8 @@ with the shared `dxfcxx` is not supported: the executable and the shared library
   `dxfc_quote_get_time`: they are `static inline` functions of the header, not exported, and do not check their
   arguments. Results go to out parameters, which come last.
 - A function that creates a handle has a pair that releases it: `..._new_builder` and `..._builder_free`,
-  `..._create` and `..._free`. A borrowed handle has no pair: the publisher handle of `dxfc_dxendpoint_get_publisher`
-  belongs to the endpoint handle and is released with it.
+  `..._create` and `..._free`. A borrowed handle has no pair: the feed and the publisher handles of
+  `dxfc_dxendpoint_get_feed` and `dxfc_dxendpoint_get_publisher` belong to the endpoint handle and are released with it.
 - Constants of a type that is stored in a structure are integers of a fixed width with named values, not enumerations,
   so that the layout does not depend on the compiler: `dxfc_event_type_t` (`DXFC_ET_*`), `dxfc_symbol_kind_t`
   (`DXFC_SK_*`).
@@ -263,6 +263,7 @@ typedef struct dxfc_dxendpoint_builder_s *dxfc_dxendpoint_builder_t;
 typedef struct dxfc_dxendpoint_s *dxfc_dxendpoint_t;
 typedef struct dxfc_dxfeed_s *dxfc_dxfeed_t;
 typedef struct dxfc_dxpublisher_s *dxfc_dxpublisher_t;
+typedef struct dxfc_dxfeedsubscription_s *dxfc_dxfeedsubscription_t;
 ```
 
 - Each kind of handle is a distinct type: a builder handle passed where an endpoint handle is expected does not
@@ -276,10 +277,14 @@ typedef struct dxfc_dxpublisher_s *dxfc_dxpublisher_t;
   endpoint returned by `dxfc_dxendpoint_get_instance` is shared by the process and stays open; each call returns a new
   handle to it with its own `user_data`, freed on its own.
 - `dxfc_dxendpoint_builder_free` releases a builder; building an endpoint does not free the builder.
-- `dxfc_dxendpoint_get_publisher` returns a handle borrowed from the endpoint handle, as `getPublisher` of Java returns
-  an object that the endpoint owns. Every call with the same endpoint handle returns the same publisher handle; each
-  handle of the default endpoint gets its own. `dxfc_dxendpoint_free` releases it together with the endpoint handle,
-  and then it returns `DXFC_EC_INVALID_ARGUMENT` like any freed handle.
+- `dxfc_dxendpoint_get_feed` and `dxfc_dxendpoint_get_publisher` return handles borrowed from the endpoint handle, as
+  `getFeed` and `getPublisher` of Java return objects that the endpoint owns. Every call with the same endpoint handle
+  returns the same feed handle and the same publisher handle; each handle of the default endpoint gets its own.
+  `dxfc_dxendpoint_free` releases them together with the endpoint handle, and then they return
+  `DXFC_EC_INVALID_ARGUMENT` like any freed handle.
+- A subscription handle comes from `dxfc_dxfeed_create_subscription` or `dxfc_dxfeedsubscription_create` and is
+  released by `dxfc_dxfeedsubscription_free`. A subscription does not belong to an endpoint, as in Java: it stays valid
+  after `dxfc_dxendpoint_free` of the endpoints it is attached to, and is freed by its own call.
 - Handles are not shared between the C API and the C++ API, see
   [Two instances in one process](#two-instances-in-one-process).
 
@@ -324,6 +329,10 @@ typedef struct dxfc_quote_t {
   |---|---|---|---|
   | Input (publishing) | the missing members get their defaults | `DXFC_EC_INVALID_ARGUMENT` | `DXFC_EC_INVALID_ARGUMENT` |
 
+  An event passed to a listener is a structure of the library: its `struct_size` is the `sizeof` in the version of the
+  library, which may be newer than the header of the caller. The members the caller knows are there; a caller that
+  reads a member of a newer version checks `struct_size` first.
+
 - Arrays of events and of symbols are arrays of pointers, `const dxfc_event_t *const *` and
   `const dxfc_symbol_t *const *`, with a count: an array of structures could neither grow nor mix types.
 - A function that takes an array checks every element before it does anything; the message of an invalid element
@@ -335,6 +344,8 @@ typedef struct dxfc_quote_t {
   endpoint property `dxfeed.wildcard.enable=true` (without it, Java accepts the wildcard and delivers nothing).
 - `dxfc_dxpublisher_publish_events` copies the events before it returns. Events without subscribers are dropped, as
   in Java.
+- `dxfc_dxfeedsubscription_add_symbols` and `dxfc_dxfeedsubscription_remove_symbols` copy the symbols before they
+  return.
 
 ## Callbacks
 
@@ -382,6 +393,34 @@ already in progress on another thread may still run. The handle is released when
 `free` removes the listeners before the endpoint is closed, so they do not receive the `CLOSED` notification. To see
 it, call `dxfc_dxendpoint_close` first and free the handle after the notification.
 
+### Event listeners
+
+```c
+typedef void (*dxfc_dxfeedsubscription_event_listener)(dxfc_dxfeedsubscription_t subscription,
+                                                       const dxfc_event_t *const *events, size_t size,
+                                                       void *user_data);
+```
+
+- A call gets the events of one notification, at least one. The array, the events and their strings belong to the
+  library and are valid only until the listener returns. Events of a type that the C API has no structure for are not
+  passed.
+- A listener runs on a thread of the SDK. The calls for one subscription do not overlap: its listeners are called one
+  after another for each notification, and the next notification waits for them.
+- A listener is the pair of the function and `user_data`: the same function with another `user_data` is another
+  listener. Adding a pair that is already registered does nothing; removing a pair that is not registered returns
+  `DXFC_EC_SUCCESS`. A listener added during a notification gets the next one.
+- Called outside callbacks of the library, `dxfc_dxfeedsubscription_remove_event_listener` returns after the running
+  calls of that listener have finished. Called inside any callback, it does not wait, as for the state change
+  listeners.
+- Adding a listener to a closed subscription returns `DXFC_EC_ILLEGAL_STATE`: it would never be called.
+- `dxfc_dxfeedsubscription_free` removes the listeners and closes the subscription. Called outside callbacks, it returns
+  when no listener of the subscription runs, and none will be called again; then `user_data` may be freed. Called
+  inside a callback, including a listener of the same subscription, it does not wait: the listener that called it runs
+  to its end, and a call in progress on another thread may still run. The handle is invalid after `free`, even when it
+  fails.
+- A listener may call `dxfc_*` functions, except the blocking ones, which return `DXFC_EC_ILLEGAL_STATE` inside any
+  callback of the library.
+
 ## NULL arguments
 
 Every pointer argument is checked. A `NULL` where the table does not allow it returns `DXFC_EC_INVALID_ARGUMENT`.
@@ -421,6 +460,16 @@ A `NULL` handle is always invalid. A value of an enumeration out of its range re
 | `dxfc_dxendpoint_get_publisher` | | `endpoint`, `publisher` (out) |
 | `dxfc_dxendpoint_free` | | `endpoint` |
 | `dxfc_dxpublisher_publish_events` | `events` (only with `size` 0) | `publisher`; each `events[i]` and its `event_symbol` |
+| `dxfc_dxfeed_create_subscription` | | `feed`, `event_types`, `subscription` (out) |
+| `dxfc_dxfeed_attach_subscription` | | `feed`, `subscription` |
+| `dxfc_dxfeed_detach_subscription` | | `feed`, `subscription` |
+| `dxfc_dxfeedsubscription_create` | | `event_types`, `subscription` (out) |
+| `dxfc_dxfeedsubscription_add_symbols` | `symbols` (only with `size` 0) | `subscription`; each `symbols[i]` and its `string` (`DXFC_SK_STRING`) |
+| `dxfc_dxfeedsubscription_remove_symbols` | `symbols` (only with `size` 0) | `subscription`; each `symbols[i]` and its `string` (`DXFC_SK_STRING`) |
+| `dxfc_dxfeedsubscription_add_event_listener` | `user_data` | `subscription`, `listener` |
+| `dxfc_dxfeedsubscription_remove_event_listener` | `user_data` | `subscription`, `listener` |
+| `dxfc_dxfeedsubscription_close` | | `subscription` |
+| `dxfc_dxfeedsubscription_free` | | `subscription` |
 | `dxfc_get_last_error` | (no parameters) | |
 | `dxfc_get_last_error_message` | `buffer` (only with `buffer_size` 0), `required_size` (except in a size query) | |
 | `dxfc_clear_last_error` | (no parameters) | |
@@ -428,12 +477,15 @@ A `NULL` handle is always invalid. A value of an enumeration out of its range re
 
 `dxfc_system_get_property` gains the `required_size` parameter. A property that is not set reads as an empty string.
 
+`event_types` of `dxfc_dxfeed_create_subscription` and `dxfc_dxfeedsubscription_create` holds at least one type: an
+empty list returns `DXFC_EC_INVALID_ARGUMENT`.
+
 `dxfc_dxendpoint_builder_with_properties` checks every pair for `NULL` before it sets any. A pair that is rejected
 later (for example, a key that is not valid UTF-8) fails the call, and the pairs before it stay set.
 
 ## Endpoint states
 
-The rows are the functions that take an endpoint handle or a publisher handle, by the state of the endpoint. "Open" is
+The rows are the functions that take an endpoint, a feed or a publisher handle, by the state of the endpoint. "Open" is
 any of `NOT_CONNECTED`, `CONNECTING` and `CONNECTED`; "Closed" is `CLOSED`. A freed handle returns
 `DXFC_EC_INVALID_ARGUMENT` from every function; after the library shut down at process exit, every function returns
 `DXFC_EC_ILLEGAL_STATE`.
@@ -449,28 +501,45 @@ any of `NOT_CONNECTED`, `CONNECTING` and `CONNECTED`; "Closed" is `CLOSED`. A fr
 | `await_processed`, `await_not_connected` | waits, then `SUCCESS` | `SUCCESS` at once | `ILLEGAL_STATE` |
 | `add_state_change_listener` | `SUCCESS` | `ILLEGAL_STATE` | as in the state |
 | `remove_state_change_listener` | `SUCCESS` | `SUCCESS` | `SUCCESS`, does not wait |
-| `get_feed` | `NOT_IMPLEMENTED` | `NOT_IMPLEMENTED` | `NOT_IMPLEMENTED` |
-| `get_publisher` | `SUCCESS` | `SUCCESS`, the same handle | as in the state |
+| `get_feed`, `get_publisher` | `SUCCESS` | `SUCCESS`, the same handle | as in the state |
 | `free` | `SUCCESS` | `SUCCESS` | `SUCCESS`, does not wait, see [Freeing an endpoint](#freeing-an-endpoint-with-live-listeners) |
 | `dxfc_dxpublisher_publish_events` | `SUCCESS` | `ILLEGAL_STATE` | as in the state |
+| `dxfc_dxfeed_create_subscription`, `dxfc_dxfeed_attach_subscription` | `SUCCESS` | `ILLEGAL_STATE` | as in the state |
+| `dxfc_dxfeed_detach_subscription` | `SUCCESS` | `SUCCESS` | as in the state |
 
-`dxfc_dxendpoint_get_feed` returns `DXFC_EC_NOT_IMPLEMENTED` and does not write the out handle until the feed is
-implemented. `get_publisher` works with every role of the endpoint, as in Java. Java drops the events published through
-a closed endpoint silently; the C API returns `DXFC_EC_ILLEGAL_STATE` instead. An endpoint closed by another thread
-during the call may still drop the events with `DXFC_EC_SUCCESS`. `connect` reports an address of a web service
-(`http://`, `https://`, `ws://`, `wss://`) as `DXFC_EC_INVALID_ARGUMENT` and an address that the Java code rejects as
-`DXFC_EC_JAVA_EXCEPTION`.
+`get_feed` and `get_publisher` work with every role of the endpoint, as in Java. Java drops the events published
+through a closed endpoint silently; the C API returns `DXFC_EC_ILLEGAL_STATE` instead, and so do creating and
+attaching a subscription through the feed of a closed endpoint. An endpoint closed by another thread during the call
+may still drop the events or the subscription with `DXFC_EC_SUCCESS`. Closing an endpoint does not close the
+subscriptions attached to it: they stay usable and may be attached to another feed. `connect` reports an address of a
+web service (`http://`, `https://`, `ws://`, `wss://`) as `DXFC_EC_INVALID_ARGUMENT` and an address that the Java code
+rejects as `DXFC_EC_JAVA_EXCEPTION`.
+
+A subscription is open until `dxfc_dxfeedsubscription_close` or `dxfc_dxfeedsubscription_free`. A closed subscription
+is detached from its feeds and delivers no events:
+
+| Function | Open subscription | Closed subscription |
+|---|---|---|
+| `dxfc_dxfeed_attach_subscription` | `SUCCESS` | `ILLEGAL_STATE` |
+| `dxfc_dxfeed_detach_subscription` | `SUCCESS` | `SUCCESS` |
+| `add_symbols` | `SUCCESS` | `ILLEGAL_STATE` |
+| `remove_symbols` | `SUCCESS` | `SUCCESS` |
+| `add_event_listener` | `SUCCESS` | `ILLEGAL_STATE` |
+| `remove_event_listener`, `close` | `SUCCESS` | `SUCCESS` |
+
+Java ignores the symbols added to a closed subscription silently; the C API reports them, and an attachment that
+would deliver nothing, as `DXFC_EC_ILLEGAL_STATE`.
 
 ## Threads
 
 - Every function may be called from any thread. The library attaches the thread to its Graal isolate on the first
   call; the caller does not manage isolate threads.
-- A handle of an endpoint or of a publisher may be used from several threads at once. A builder, like the builders of
-  the C++ and Java APIs, is used by one thread at a time.
+- A handle of an endpoint, a feed, a publisher or a subscription may be used from several threads at once. A builder,
+  like the builders of the C++ and Java APIs, is used by one thread at a time.
 - A call that races with `free` of the same handle either completes normally or returns `DXFC_EC_INVALID_ARGUMENT`; it
   never touches released memory.
-- The last error is per thread, the error handler is per process, and the state change listeners belong to the handle
-  they were added through.
+- The last error is per thread, the error handler is per process, the state change listeners belong to the handle
+  they were added through, and the event listeners to their subscription.
 
 ## Process exit
 
@@ -489,7 +558,11 @@ during the call may still drop the events with `DXFC_EC_SUCCESS`. `connect` repo
   `NULL` argument that the [NULL arguments](#null-arguments) table forbids, checks the code and the last error, and
   checks that a success clears it.
 - Two threads get different errors at the same time and each reads its own, under ThreadSanitizer.
-- The listener and `free` rules are tested from several threads under ThreadSanitizer.
+- The listener and `free` rules are tested from several threads under ThreadSanitizer, the event listeners with
+  events published on several threads at once.
+- A quote published through a `LOCAL_HUB` endpoint reaches the listeners of a subscription with every member intact.
+- Separate processes end with live handles: an endpoint that keeps reconnecting, and a subscription whose listener has
+  received events.
 - A scenario fuzzer runs random sequences of `dxfc_*` calls with random and `NULL` arguments (strings up to 16 KB) on a
   pool of live, freed and foreign handles, in one process with one isolate, on a `LOCAL_HUB` endpoint without network.
   Its invariants: the process stays alive, a failure leaves a non-empty last error, a success leaves it empty.

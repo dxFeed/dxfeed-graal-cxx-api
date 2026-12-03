@@ -616,12 +616,11 @@ void callEndpoint(Input &input, EndpointSlot &slot) {
 
         if (nullArgument) {
             expect(code, DXFC_EC_INVALID_ARGUMENT, "a NULL argument is accepted");
-        } else if (getsFeed) {
-            expect(code, DXFC_EC_NOT_IMPLEMENTED, "get_feed did not return NOT_IMPLEMENTED");
         } else {
-            // A closed endpoint returns its publisher too.
-            expect(code, DXFC_EC_SUCCESS, "get_publisher failed on a live endpoint handle");
-            require(publisher != nullptr, "get_publisher returned a NULL handle");
+            // A closed endpoint returns its feed and its publisher too.
+            expect(code, DXFC_EC_SUCCESS, "get_feed or get_publisher failed on a live endpoint handle");
+            require(getsFeed ? feed != nullptr : publisher != nullptr,
+                    "get_feed or get_publisher returned a NULL handle");
         }
 
         return;

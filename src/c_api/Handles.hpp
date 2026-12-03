@@ -24,6 +24,8 @@ enum class HandleType : std::uint8_t {
     BUILDER = 1,
     ENDPOINT = 2,
     PUBLISHER = 3,
+    FEED = 4,
+    SUBSCRIPTION = 5,
 };
 
 static_assert(sizeof(std::uintptr_t) >= sizeof(std::uint64_t), "a handle holds a type and a 56-bit id");

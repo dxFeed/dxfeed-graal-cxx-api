@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <vector>
@@ -142,6 +143,61 @@ TEST_CASE("The C API converts every member of dxfc_quote_t to the C++ Quote") {
     CHECK(static_cast<std::uint16_t>(cxx->getAskExchangeCode()) == quote.ask_exchange_code);
     CHECK(cxx->getAskPrice() == doctest::Approx(quote.ask_price));
     CHECK(cxx->getAskSize() == doctest::Approx(quote.ask_size));
+}
+
+TEST_CASE("The C API converts the C++ Quote back to every member of dxfc_quote_t") {
+    dxfc_quote_t quote;
+
+    dxfc_quote_init(&quote);
+    quote.event.event_symbol = "AAPL";
+    quote.event.event_time = 1'700'000'000'001;
+    // The milliseconds of time_millis_sequence differ from the times: they are taken as they are, not recomputed.
+    quote.time_millis_sequence = static_cast<std::int32_t>((123U << 22U) | 4'567U);
+    quote.time_nano_part = 89;
+    quote.bid_time = 1'700'000'000'000;
+    quote.bid_exchange_code = 0x8000U;
+    quote.bid_price = 10.5;
+    quote.bid_size = 100.0;
+    quote.ask_time = 1'700'000'001'000;
+    quote.ask_exchange_code = 0xFFFFU;
+    quote.ask_price = 10.75;
+    quote.ask_size = 200.0;
+
+    const auto cxx = c_api::toCxxEvent(&quote.event)->sharedAs<Quote>();
+
+    REQUIRE(cxx != nullptr);
+
+    dxfc_quote_t result;
+
+    std::memset(&result, 0xAB, sizeof(result));
+    c_api::quoteToCApi(*cxx, result);
+
+    CHECK(result.event.struct_size == sizeof(dxfc_quote_t));
+    CHECK(result.event.event_type == DXFC_ET_QUOTE);
+    // The symbol points into the C++ quote.
+    CHECK(result.event.event_symbol == cxx->getEventSymbol().c_str());
+    CHECK(result.event.event_time == quote.event.event_time);
+    CHECK(result.time_millis_sequence == quote.time_millis_sequence);
+    CHECK(result.time_nano_part == quote.time_nano_part);
+    CHECK(result.bid_time == quote.bid_time);
+    CHECK(result.bid_exchange_code == quote.bid_exchange_code);
+    CHECK(result.bid_price == quote.bid_price);
+    CHECK(result.bid_size == quote.bid_size);
+    CHECK(result.ask_time == quote.ask_time);
+    CHECK(result.ask_exchange_code == quote.ask_exchange_code);
+    CHECK(result.ask_price == quote.ask_price);
+    CHECK(result.ask_size == quote.ask_size);
+
+    // The defaults of the C++ Quote give the defaults of dxfc_quote_init(), the NaN prices included.
+    const Quote empty{};
+    dxfc_quote_t defaults;
+
+    c_api::quoteToCApi(empty, defaults);
+    CHECK(defaults.event.event_symbol == empty.getEventSymbol().c_str());
+    CHECK(defaults.time_millis_sequence == 0);
+    CHECK(defaults.bid_exchange_code == 0);
+    CHECK(std::isnan(defaults.bid_price));
+    CHECK(std::isnan(defaults.ask_size));
 }
 
 #endif

@@ -9,6 +9,7 @@
 #include "../internal/CallbackBarrier.hpp"
 #include "Barrier.hpp"
 #include "Handles.hpp"
+#include "feed.hpp"
 #include "publisher.hpp"
 
 #include <condition_variable>
@@ -52,6 +53,10 @@ struct EndpointWrapper final {
     // The removals of listeners in progress (see ListenerRemoval). Guarded by mutex.
     std::size_t removals{};
     std::condition_variable removalsEnded{};
+
+    // The feed handle of this endpoint handle, created by the first dxfc_dxendpoint_get_feed() and released by
+    // dxfc_dxendpoint_free(). Guarded by mutex.
+    dxfc_dxfeed_t feed{};
 
     // The publisher handle of this endpoint handle, created by the first dxfc_dxendpoint_get_publisher() and released
     // by dxfc_dxendpoint_free(). Guarded by mutex.
@@ -522,11 +527,27 @@ dxfc_error_code_t dxfc_dxendpoint_remove_state_change_listener(dxfc_dxendpoint_t
 
 dxfc_error_code_t dxfc_dxendpoint_get_feed(dxfc_dxendpoint_t endpoint, DXFC_OUT dxfc_dxfeed_t *feed) {
     return runBarrier(__func__, COMPONENT, [&] {
-        requireEndpoint(endpoint);
+        const auto wrapper = requireEndpoint(endpoint);
+
         requireNotNull(feed, "feed");
 
-        // TODO: MDAPI-57 implement the feed
-        throw CApiError(DXFC_EC_NOT_IMPLEMENTED, "the feed of the C API is not implemented yet");
+        // The feed of a closed endpoint is returned too, as in Java: creating or attaching a subscription through it
+        // fails. The Java call is made outside the mutex of the wrapper, which the callbacks of the endpoint take.
+        auto feedWrapper = std::make_shared<FeedWrapper>(wrapper->endpoint, wrapper->endpoint->getFeed());
+
+        std::lock_guard lock{wrapper->mutex};
+
+        // dxfc_dxendpoint_free() has released the handle meanwhile: a new feed handle would never be released.
+        if (wrapper->freed) {
+            throw CApiError(DXFC_EC_INVALID_ARGUMENT,
+                            "endpoint is not a valid handle of an endpoint (freed, unknown or of another type)");
+        }
+
+        if (wrapper->feed == nullptr) {
+            wrapper->feed = FeedRegistry::getInstance().add(std::move(feedWrapper));
+        }
+
+        *feed = wrapper->feed;
     });
 }
 
@@ -570,17 +591,23 @@ dxfc_error_code_t dxfc_dxendpoint_free(dxfc_dxendpoint_t endpoint) {
         }
 
         decltype(wrapper->listeners) listeners{};
+        dxfc_dxfeed_t feed{};
         dxfc_dxpublisher_t publisher{};
 
         {
             std::lock_guard lock{wrapper->mutex};
 
             wrapper->freed = true;
+            feed = wrapper->feed;
             publisher = wrapper->publisher;
         }
 
         // The handles borrowed from the endpoint handle are invalid before the endpoint is closed. A call in progress
         // with one of them keeps its wrapper alive.
+        if (feed != nullptr) {
+            FeedRegistry::getInstance().remove(feed);
+        }
+
         if (publisher != nullptr) {
             PublisherRegistry::getInstance().remove(publisher);
         }
