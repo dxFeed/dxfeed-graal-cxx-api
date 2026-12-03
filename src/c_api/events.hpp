@@ -17,6 +17,7 @@
 
 DXFCPP_BEGIN_NAMESPACE
 
+struct DXFeed;
 class Quote;
 
 namespace c_api {
@@ -76,6 +77,28 @@ std::vector<EventTypeEnum> toCxxEventTypes(const dxfc_event_type_t *eventTypes, 
  * @param result The quote of the C API, initialized by this function.
  */
 void quoteToCApi(const Quote &quote, dxfc_quote_t &result);
+
+/**
+ * Checks an event that a feed fills with its last value: not `NULL`, a type of a lasting event, a `struct_size` from
+ * the first version of the type (a newer structure than the one of the library is allowed), and a symbol that is a
+ * non-empty UTF-8 string.
+ *
+ * @param event The event.
+ * @param name The name of the argument, for the message.
+ * @throws CApiError with DXFC_EC_INVALID_ARGUMENT if the event is not valid.
+ */
+void requireValidLastEvent(const dxfc_event_t *event, std::string_view name);
+
+/**
+ * Fills an event checked by requireValidLastEvent() with the last value of its type and symbol that the feed has.
+ *
+ * @param feed The feed.
+ * @param event The event: `struct_size`, the type and the symbol stay, the members of the library up to `struct_size`
+ * get the last value.
+ * @return `true` if the feed has a subscription to the type and the symbol and the event was filled, `false` if the
+ * event was not changed.
+ */
+bool fillLastEvent(DXFeed &feed, dxfc_event_t *event);
 
 } // namespace c_api
 

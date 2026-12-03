@@ -374,6 +374,25 @@ static void test_null_arguments(void) {
                    "feed is NULL");
     EXPECT_INVALID(dxfc_dxfeed_detach_subscription(feed, NULL), "dxfc_dxfeed_detach_subscription",
                    "subscription is NULL");
+    {
+        dxfc_quote_t last_quote;
+        int subscribed = 0;
+
+        dxfc_quote_init(&last_quote);
+        last_quote.event.event_symbol = "AAPL";
+        EXPECT_INVALID(dxfc_dxfeed_get_last_event(NULL, &last_quote.event), "dxfc_dxfeed_get_last_event",
+                       "feed is NULL");
+        EXPECT_INVALID(dxfc_dxfeed_get_last_event(feed, NULL), "dxfc_dxfeed_get_last_event", "event is NULL");
+        EXPECT_INVALID(dxfc_dxfeed_get_last_event_if_subscribed(NULL, &last_quote.event, &subscribed),
+                       "dxfc_dxfeed_get_last_event_if_subscribed", "feed is NULL");
+        EXPECT_INVALID(dxfc_dxfeed_get_last_event_if_subscribed(feed, NULL, &subscribed),
+                       "dxfc_dxfeed_get_last_event_if_subscribed", "event is NULL");
+        EXPECT_INVALID(dxfc_dxfeed_get_last_event_if_subscribed(feed, &last_quote.event, NULL),
+                       "dxfc_dxfeed_get_last_event_if_subscribed", "subscribed is NULL");
+        last_quote.event.event_symbol = NULL;
+        EXPECT_INVALID(dxfc_dxfeed_get_last_event(feed, &last_quote.event), "dxfc_dxfeed_get_last_event",
+                       "event.event_symbol is NULL");
+    }
     EXPECT_INVALID(dxfc_dxfeedsubscription_add_symbols(NULL, symbols, 1), "dxfc_dxfeedsubscription_add_symbols",
                    "subscription is NULL");
     EXPECT_INVALID(dxfc_dxfeedsubscription_add_symbols(subscription, NULL, 1), "dxfc_dxfeedsubscription_add_symbols",
@@ -509,6 +528,7 @@ static void test_states(void) {
     const dxfc_symbol_t *const symbols[1] = {&symbol};
     dxfc_quote_t quote;
     const dxfc_event_t *events[1];
+    int subscribed = 0;
 
     dxfc_quote_init(&quote);
     quote.event.event_symbol = "AAPL";
@@ -519,6 +539,9 @@ static void test_states(void) {
     EXPECT_SUCCESS(dxfc_dxendpoint_get_feed(endpoint, &feed));
     CHECK(feed != NULL);
     EXPECT_SUCCESS(dxfc_dxfeed_create_subscription(feed, &event_type, 1, &subscription));
+    EXPECT_SUCCESS(dxfc_dxfeedsubscription_add_symbols(subscription, symbols, 1));
+    EXPECT_SUCCESS(dxfc_dxfeed_get_last_event_if_subscribed(feed, &quote.event, &subscribed));
+    CHECK(subscribed == 1);
 
     /* A FEED endpoint has a publisher too, as in Java. */
     EXPECT_SUCCESS(dxfc_dxendpoint_get_publisher(endpoint, &publisher));
@@ -567,6 +590,13 @@ static void test_states(void) {
     EXPECT_FAILURE(dxfc_dxfeed_attach_subscription(feed, subscription), DXFC_EC_ILLEGAL_STATE,
                    "dxfc_dxfeed_attach_subscription", "the endpoint of the feed is closed");
     EXPECT_SUCCESS(dxfc_dxfeed_detach_subscription(feed, subscription));
+
+    /* The feed of a closed endpoint has no last events, as in Java: the event stays. */
+    quote.bid_price = 1.5;
+    EXPECT_SUCCESS(dxfc_dxfeed_get_last_event_if_subscribed(feed, &quote.event, &subscribed));
+    CHECK(subscribed == 0);
+    EXPECT_SUCCESS(dxfc_dxfeed_get_last_event(feed, &quote.event));
+    CHECK(quote.bid_price == 1.5);
 
     /* Closing the endpoint does not close its subscriptions. */
     EXPECT_SUCCESS(dxfc_dxfeedsubscription_add_symbols(subscription, symbols, 1));
@@ -1517,6 +1547,208 @@ static void test_subscription_feeds(void) {
     EXPECT_SUCCESS(dxfc_dxfeedsubscription_free(subscription));
 }
 
+/* A quote of the symbol for the last event, with a bid price that marks it unchanged. */
+static dxfc_quote_t marked_quote(const char *symbol) {
+    dxfc_quote_t quote;
+
+    dxfc_quote_init(&quote);
+    quote.event.event_symbol = symbol;
+    quote.bid_price = 1.5;
+
+    return quote;
+}
+
+/* Waits up to 10 seconds until the last quote of the symbol has the bid price. */
+static int wait_for_last_bid(dxfc_dxfeed_t feed, const char *symbol, double bid_price) {
+    int waited = 0;
+
+    for (;;) {
+        dxfc_quote_t quote = marked_quote(symbol);
+
+        EXPECT_SUCCESS(dxfc_dxfeed_get_last_event(feed, &quote.event));
+
+        if (quote.bid_price == bid_price) {
+            return 1;
+        }
+
+        if (waited >= 10000) {
+            return 0;
+        }
+
+        sleep_ms(10);
+        waited += 10;
+    }
+}
+
+/* The last event of a subscribed symbol and of a symbol without a subscription, and the sizes of the structure. */
+static void test_last_event(void) {
+    dxfc_dxendpoint_t endpoint = NULL;
+    dxfc_dxfeed_t feed = NULL;
+    dxfc_dxpublisher_t publisher = NULL;
+    dxfc_dxfeedsubscription_t subscription = NULL;
+    const dxfc_event_type_t event_type = DXFC_ET_QUOTE;
+    const dxfc_symbol_t symbol = string_symbol("AAPL");
+    const dxfc_symbol_t *const symbols[1] = {&symbol};
+    /* The symbol of the caller, to check that its pointer stays. */
+    static const char aapl[] = "AAPL";
+    dxfc_quote_t quote;
+    int subscribed = -1;
+
+    /* A structure of a newer version than the library: the members of the library and a tail it does not know. */
+    struct {
+        dxfc_quote_t quote;
+        uint64_t tail;
+    } newer;
+
+    EXPECT_SUCCESS(dxfc_dxendpoint_create2(DXFC_DXENDPOINT_ROLE_LOCAL_HUB, NULL, &endpoint));
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_feed(endpoint, &feed));
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_publisher(endpoint, &publisher));
+    EXPECT_SUCCESS(dxfc_dxfeed_create_subscription(feed, &event_type, 1, &subscription));
+    EXPECT_SUCCESS(dxfc_dxfeedsubscription_add_symbols(subscription, symbols, 1));
+
+    /* Subscribed without data: the members get their defaults. Not subscribed: the event stays, and it is no error. */
+    quote = marked_quote(aapl);
+    EXPECT_SUCCESS(dxfc_dxfeed_get_last_event_if_subscribed(feed, &quote.event, &subscribed));
+    CHECK(subscribed == 1);
+    CHECK(quote.bid_price != quote.bid_price);
+    CHECK(quote.event.event_symbol == aapl);
+    quote = marked_quote("IBM");
+    EXPECT_SUCCESS(dxfc_dxfeed_get_last_event_if_subscribed(feed, &quote.event, &subscribed));
+    CHECK(subscribed == 0);
+    CHECK(quote.bid_price == 1.5);
+    EXPECT_SUCCESS(dxfc_dxfeed_get_last_event(feed, &quote.event));
+    CHECK(quote.bid_price == 1.5);
+
+    /* The last value after a publication; the symbol pointer of the caller stays. */
+    publish_quote(publisher, "AAPL", 10.5);
+    CHECK(wait_for_last_bid(feed, "AAPL", 10.5));
+    quote = marked_quote(aapl);
+    EXPECT_SUCCESS(dxfc_dxfeed_get_last_event(feed, &quote.event));
+    CHECK(quote.bid_price == 10.5);
+    CHECK(quote.event.event_symbol == aapl);
+    CHECK(quote.event.struct_size == sizeof(dxfc_quote_t));
+    CHECK(quote.event.event_type == DXFC_ET_QUOTE);
+
+    /* A newer structure gets the members of the library, its tail stays. */
+    newer.quote = marked_quote(aapl);
+    newer.quote.event.struct_size = sizeof(newer);
+    newer.tail = 0x0123456789ABCDEFULL;
+    EXPECT_SUCCESS(dxfc_dxfeed_get_last_event(feed, &newer.quote.event));
+    CHECK(newer.quote.bid_price == 10.5);
+    CHECK(newer.quote.event.struct_size == sizeof(newer));
+    CHECK(newer.tail == 0x0123456789ABCDEFULL);
+
+    /* A structure smaller than the first version and a type without last values fail; the event stays. */
+    quote = marked_quote(aapl);
+    quote.event.struct_size = sizeof(dxfc_event_t);
+    EXPECT_INVALID(dxfc_dxfeed_get_last_event(feed, &quote.event), "dxfc_dxfeed_get_last_event",
+                   "event.struct_size is");
+    CHECK(quote.bid_price == 1.5);
+    quote = marked_quote(aapl);
+    quote.event.event_type = 0;
+    subscribed = -1;
+    EXPECT_INVALID(dxfc_dxfeed_get_last_event_if_subscribed(feed, &quote.event, &subscribed),
+                   "dxfc_dxfeed_get_last_event_if_subscribed", "event.event_type is 0, not a type of a lasting event");
+    CHECK(subscribed == -1);
+    quote = marked_quote("");
+    EXPECT_INVALID(dxfc_dxfeed_get_last_event(feed, &quote.event), "dxfc_dxfeed_get_last_event",
+                   "event.event_symbol is empty");
+
+    EXPECT_SUCCESS(dxfc_dxfeedsubscription_free(subscription));
+    EXPECT_SUCCESS(dxfc_dxendpoint_free(endpoint));
+}
+
+static event_record wildcard_last_record;
+
+/* A symbol covered only by a wildcard subscription has no last event. */
+static void test_last_event_wildcard(void) {
+    dxfc_dxendpoint_builder_t builder = NULL;
+    dxfc_dxendpoint_t endpoint = NULL;
+    dxfc_dxfeed_t feed = NULL;
+    dxfc_dxpublisher_t publisher = NULL;
+    dxfc_dxfeedsubscription_t subscription = NULL;
+    const dxfc_event_type_t event_type = DXFC_ET_QUOTE;
+    dxfc_symbol_t symbol = string_symbol(NULL);
+    const dxfc_symbol_t *const symbols[1] = {&symbol};
+    dxfc_quote_t quote;
+    int subscribed = -1;
+
+    symbol.kind = DXFC_SK_WILDCARD;
+
+    EXPECT_SUCCESS(dxfc_dxendpoint_new_builder(&builder));
+    EXPECT_SUCCESS(dxfc_dxendpoint_builder_with_role(builder, DXFC_DXENDPOINT_ROLE_LOCAL_HUB));
+    EXPECT_SUCCESS(dxfc_dxendpoint_builder_with_property(builder, "dxfeed.wildcard.enable", "true"));
+    EXPECT_SUCCESS(dxfc_dxendpoint_builder_build(builder, NULL, &endpoint));
+    EXPECT_SUCCESS(dxfc_dxendpoint_builder_free(builder));
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_feed(endpoint, &feed));
+    EXPECT_SUCCESS(dxfc_dxendpoint_get_publisher(endpoint, &publisher));
+    EXPECT_SUCCESS(dxfc_dxfeed_create_subscription(feed, &event_type, 1, &subscription));
+    EXPECT_SUCCESS(dxfc_dxfeedsubscription_add_event_listener(subscription, record_events, &wildcard_last_record));
+    EXPECT_SUCCESS(dxfc_dxfeedsubscription_add_symbols(subscription, symbols, 1));
+
+    publish_quote(publisher, "IBM", 7.0);
+    CHECK(wait_for(&wildcard_last_record.last_bid, 700));
+    quote = marked_quote("IBM");
+    EXPECT_SUCCESS(dxfc_dxfeed_get_last_event_if_subscribed(feed, &quote.event, &subscribed));
+    CHECK(subscribed == 0);
+    CHECK(quote.bid_price == 1.5);
+
+    EXPECT_SUCCESS(dxfc_dxfeedsubscription_free(subscription));
+    EXPECT_SUCCESS(dxfc_dxendpoint_free(endpoint));
+}
+
+static event_record role_last_records[3];
+
+/*
+ * The last events of the other roles: the feed of a publisher keeps the published events, the stream roles have no last
+ * events, and a subscribed symbol is reported as not subscribed even after its event reached the listener.
+ */
+static void test_last_event_roles(void) {
+    const dxfc_dxendpoint_role_t roles[3] = {DXFC_DXENDPOINT_ROLE_PUBLISHER, DXFC_DXENDPOINT_ROLE_STREAM_FEED,
+                                             DXFC_DXENDPOINT_ROLE_STREAM_PUBLISHER};
+    const int has_last_events[3] = {1, 0, 0};
+    const dxfc_event_type_t event_type = DXFC_ET_QUOTE;
+    const dxfc_symbol_t symbol = string_symbol("AAPL");
+    const dxfc_symbol_t *const symbols[1] = {&symbol};
+    size_t i = 0;
+
+    for (i = 0; i < sizeof(roles) / sizeof(roles[0]); i++) {
+        dxfc_dxendpoint_t endpoint = NULL;
+        dxfc_dxfeed_t feed = NULL;
+        dxfc_dxpublisher_t publisher = NULL;
+        dxfc_dxfeedsubscription_t subscription = NULL;
+        dxfc_quote_t published = marked_quote("AAPL");
+        const dxfc_event_t *const events[1] = {&published.event};
+        dxfc_quote_t quote = marked_quote("AAPL");
+        int subscribed = -1;
+
+        published.bid_price = 10.5;
+
+        EXPECT_SUCCESS(dxfc_dxendpoint_create2(roles[i], NULL, &endpoint));
+        EXPECT_SUCCESS(dxfc_dxendpoint_get_feed(endpoint, &feed));
+        EXPECT_SUCCESS(dxfc_dxendpoint_get_publisher(endpoint, &publisher));
+        EXPECT_SUCCESS(dxfc_dxfeed_create_subscription(feed, &event_type, 1, &subscription));
+        EXPECT_SUCCESS(dxfc_dxfeedsubscription_add_event_listener(subscription, record_events, &role_last_records[i]));
+        EXPECT_SUCCESS(dxfc_dxfeedsubscription_add_symbols(subscription, symbols, 1));
+        EXPECT_SUCCESS(dxfc_dxpublisher_publish_events(publisher, events, 1));
+        CHECK(wait_for(&role_last_records[i].last_bid, 1050));
+
+        if (has_last_events[i]) {
+            CHECK(wait_for_last_bid(feed, "AAPL", 10.5));
+            EXPECT_SUCCESS(dxfc_dxfeed_get_last_event_if_subscribed(feed, &quote.event, &subscribed));
+            CHECK(subscribed == 1);
+            CHECK(quote.bid_price == 10.5);
+        } else {
+            EXPECT_SUCCESS(dxfc_dxfeed_get_last_event_if_subscribed(feed, &quote.event, &subscribed));
+            CHECK(subscribed == 0);
+            CHECK(quote.bid_price == 1.5);
+        }
+
+        EXPECT_SUCCESS(dxfc_dxfeedsubscription_free(subscription));
+        EXPECT_SUCCESS(dxfc_dxendpoint_free(endpoint));
+    }
+}
+
 static test_atomic_t slow_event_calls;
 static test_atomic_t slow_event_entered;
 static test_atomic_t slow_event_done;
@@ -1840,6 +2072,9 @@ static void test_c_api(void) {
     test_events();
     test_event_listeners();
     test_subscription_feeds();
+    test_last_event();
+    test_last_event_wildcard();
+    test_last_event_roles();
     test_subscription_waits(WAITING_REMOVE);
     test_subscription_waits(WAITING_CLOSE);
     test_subscription_waits(WAITING_FREE);

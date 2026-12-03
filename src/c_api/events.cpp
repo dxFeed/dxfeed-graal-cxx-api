@@ -3,6 +3,7 @@
 
 #include "events.hpp"
 
+#include "../../include/dxfeed_graal_cpp_api/api/DXFeed.hpp"
 #include "../../include/dxfeed_graal_cpp_api/api/osub/WildcardSymbol.hpp"
 #include "../../include/dxfeed_graal_cpp_api/event/market/Quote.hpp"
 #include "../../include/dxfeed_graal_cpp_api/symbols/StringSymbol.hpp"
@@ -184,6 +185,55 @@ void quoteToCApi(const Quote &quote, dxfc_quote_t &result) {
     result.ask_exchange_code = static_cast<std::uint16_t>(graalQuote->ask_exchange_code);
     result.ask_price = graalQuote->ask_price;
     result.ask_size = graalQuote->ask_size;
+}
+
+void requireValidLastEvent(const dxfc_event_t *event, std::string_view name) {
+    requireNotNull(event, name);
+
+    switch (event->event_type) {
+    case DXFC_ET_QUOTE:
+        // A newer structure than the one of the library is allowed: the library fills its members, the rest stays.
+        if (event->struct_size < QUOTE_FIRST_VERSION_SIZE) {
+            throw CApiError(DXFC_EC_INVALID_ARGUMENT,
+                            std::string{name} + ".struct_size is " + std::to_string(event->struct_size) +
+                                ", the size of dxfc_quote_t is at least " + std::to_string(QUOTE_FIRST_VERSION_SIZE));
+        }
+
+        break;
+    default:
+        throw CApiError(DXFC_EC_INVALID_ARGUMENT, std::string{name} + ".event_type is " +
+                                                      std::to_string(event->event_type) +
+                                                      ", not a type of a lasting event");
+    }
+
+    requireValidString(event->event_symbol, std::string{name} + ".event_symbol", false);
+}
+
+bool fillLastEvent(DXFeed &feed, dxfc_event_t *event) {
+    const StringSymbol symbol{std::string_view{event->event_symbol}};
+
+    switch (event->event_type) {
+    case DXFC_ET_QUOTE: {
+        const auto last = feed.getLastEventIfSubscribed<Quote>(symbol);
+
+        if (!last) {
+            return false;
+        }
+
+        dxfc_quote_t quote;
+
+        quoteToCApi(*last, quote);
+        // The header of the caller stays: its size, and its symbol pointer rather than the string of the C++ quote.
+        quote.event.struct_size = event->struct_size;
+        quote.event.event_symbol = event->event_symbol;
+        std::memcpy(event, &quote, std::min(event->struct_size, sizeof(quote)));
+
+        return true;
+    }
+    default:
+        throw CApiError(DXFC_EC_INVALID_ARGUMENT,
+                        "not a type of a lasting event: " + std::to_string(event->event_type));
+    }
 }
 
 } // namespace c_api
