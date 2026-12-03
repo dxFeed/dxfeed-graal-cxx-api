@@ -138,7 +138,7 @@ std::vector<SymbolWrapper> toCxxSymbols(const dxfc_symbol_t *const *symbols, std
 
 dxfc_dxfeedsubscription_t createSubscription(const std::vector<EventTypeEnum> &eventTypes,
                                              const std::shared_ptr<DXFeed> &feed) {
-    const auto subscription = DXFeedSubscription::create(eventTypes);
+    const auto subscription = DXFeedSubscription::create(eventTypes.begin(), eventTypes.end());
 
     try {
         auto wrapper = std::make_shared<SubscriptionWrapper>(subscription, std::make_shared<EventListeners>(COMPONENT));
