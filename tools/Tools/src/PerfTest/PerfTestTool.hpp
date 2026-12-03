@@ -14,6 +14,8 @@
 #include <fmt/std.h>
 #include <memory>
 #include <process/process.hpp>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 
@@ -84,11 +86,19 @@ struct PerfTestTool {
             auto currentCpuUsage = getCpuUsage();
             peakCpuUsage_ = currentCpuUsage > peakCpuUsage_ ? currentCpuUsage : peakCpuUsage_;
 
+            const auto isolate = getIsolateStatistics();
+
             if (dumpCsv_) {
-                fmt::println("{},{},{},{},{:.3f},{:.3f},{:.2f},{:.2f},{:%H:%M:%S},{}", formatTimeStampFast(now()),
-                             formatDouble(eventsPerSecond), formatDouble(listenerCallsPerSecond),
+                fmt::println("{},{},{},{},{:.3f},{:.3f},{:.2f},{:.2f},{},{},{},{},{},{:%H:%M:%S},{}",
+                             formatTimeStampFast(now()), formatDouble(eventsPerSecond),
+                             formatDouble(listenerCallsPerSecond),
                              formatDouble(eventsPerSecond / listenerCallsPerSecond), currentMemoryUsage,
-                             peakMemoryUsage_, currentCpuUsage * 100.0, peakCpuUsage_ * 100.0, runningDiff_.elapsed(),
+                             peakMemoryUsage_, currentCpuUsage * 100.0, peakCpuUsage_ * 100.0,
+                             formatHeapMBytes(isolate.heapUsedBytes, "", ""),
+                             formatRuntimeValue(isolate.youngGcCount, "", ""),
+                             formatRuntimeValue(isolate.fullGcCount, "", ""),
+                             formatRuntimeValue(isolate.youngGcTimeMs, "", ""),
+                             formatRuntimeValue(isolate.fullGcTimeMs, "", ""), runningDiff_.elapsed(),
                              ApiContext::getInstance().getManager<MetricsManager>()->getAsI64("Entity.Event").value);
             } else {
                 fmt::print("\n{}\n", Platform::getPlatformInfo());
@@ -101,6 +111,14 @@ struct PerfTestTool {
                 fmt::print("  Peak memory usage              : {:.3f} (MByte)\n", peakMemoryUsage_);
                 fmt::print("  Current CPU usage              : {:.2f} %\n", currentCpuUsage * 100.0);
                 fmt::print("  Peak CPU usage                 : {:.2f} %\n", peakCpuUsage_ * 100.0);
+                fmt::print("  Isolate heap used              : {}\n",
+                           formatHeapMBytes(isolate.heapUsedBytes, "n/a", " (MByte)"));
+                fmt::print("  Isolate GC count (young/full)  : {} / {}\n",
+                           formatRuntimeValue(isolate.youngGcCount, "n/a", ""),
+                           formatRuntimeValue(isolate.fullGcCount, "n/a", ""));
+                fmt::print("  Isolate GC time (young/full)   : {} / {}\n",
+                           formatRuntimeValue(isolate.youngGcTimeMs, "n/a", " ms"),
+                           formatRuntimeValue(isolate.fullGcTimeMs, "n/a", " ms"));
                 fmt::print("  Running time                   : {:%H:%M:%S}\n", runningDiff_.elapsed());
                 std::cout << "----------------------------------------------------\n";
 #if defined(DXFCXX_ENABLE_METRICS)
@@ -129,6 +147,28 @@ struct PerfTestTool {
                    static_cast<double>(std::chrono::duration_cast<std::chrono::seconds>(timerDiff_.elapsed()).count());
         }
 
+        // The heap and the garbage collections of the Graal isolate since it started; all the values are `-1` (not
+        // given) when the statistics cannot be read.
+        static RuntimeStatistics getIsolateStatistics() noexcept {
+            try {
+                return System::getRuntimeStatistics();
+            } catch (...) {
+                return {};
+            }
+        }
+
+        // A runtime value of the isolate with its unit, or `absent` when the isolate does not give it (`-1`, the GC
+        // values on G1).
+        static std::string formatRuntimeValue(std::int64_t value, std::string_view absent, std::string_view unit) {
+            return value < 0 ? std::string(absent) : fmt::format("{}{}", value, unit);
+        }
+
+        // The heap of the isolate in MByte with 3 decimals, as the memory of the process, or `absent`.
+        static std::string formatHeapMBytes(std::int64_t bytes, std::string_view absent, std::string_view unit) {
+            return bytes < 0 ? std::string(absent)
+                             : fmt::format("{:.3f}{}", static_cast<double>(bytes) / 1024.0 / 1024.0, unit);
+        }
+
         static double getMemoryUsage() noexcept {
             return static_cast<double>(org::ttldtor::process::Process::getWorkingSetSize()) / 1024.0 / 1024.0;
         }
@@ -148,7 +188,8 @@ struct PerfTestTool {
         static std::string getCsvHeader() {
             return "Timestamp,Rate of events (avg) [events/s],Rate of listener calls [calls/s],Number of events in "
                    "call (avg) [events],Current memory usage [MByte],Peak memory usage [MByte],Current CPU usage "
-                   "[%],Peak CPU usage [%],Running time,Entity.Event";
+                   "[%],Peak CPU usage [%],Isolate heap used [MByte],Isolate young GC count,Isolate full GC count,"
+                   "Isolate young GC time [ms],Isolate full GC time [ms],Running time,Entity.Event";
         }
 
         static std::shared_ptr<Diagnostic> create(std::chrono::seconds measurementPeriod, bool showCpuUsageByCore,
