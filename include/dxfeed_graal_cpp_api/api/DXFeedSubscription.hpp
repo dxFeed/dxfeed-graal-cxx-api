@@ -73,6 +73,9 @@ DXFCXX_DISABLE_MSC_WARNINGS_PUSH(4251)
  * The opposite problem, a subscription that receives no events while its endpoint stays connected, is reported by the
  * silence watchdog of the subscription, which is off by default: see DXFeedSubscription::setSilenceWatchdog(). Its
  * function is called on a thread of the library, not of the executor of the endpoint.
+ *
+ * Instead of the listeners, the application can take the events of a subscription on a thread of its own by polling:
+ * see EventQueue.
  */
 
 /**
@@ -146,6 +149,7 @@ class DXFCPP_EXPORT DXFeedSubscription : public RequireMakeShared<DXFeedSubscrip
 
     protected:
     friend struct DXFeed;
+    friend struct EventQueue;
 
     inline static std::atomic<std::size_t> lastChangeListenerId_{};
 

@@ -579,6 +579,7 @@ set(dxFeedGraalCxxApi_Isolated_Sources
         src/isolated/api/IsolatedDXPublisher.cpp
         src/isolated/api/IsolatedDXPublisherObservableSubscription.cpp
         src/isolated/api/IsolatedSubscriptionController.cpp
+        src/isolated/api/IsolatedEventQueue.cpp
         src/isolated/api/osub/IsolatedObservableSubscriptionChangeListener.cpp
         src/isolated/candlewebservice/IsolatedHistoryEndpoint.cpp
         src/isolated/auth/IsolatedAuthToken.cpp
@@ -618,6 +619,7 @@ set(dxFeedGraalCxxApi_Api_Sources
         src/api/DXPublisherObservableSubscription.cpp
         src/api/DXPublisher.cpp
         src/api/SubscriptionController.cpp
+        src/api/EventQueue.cpp
 )
 
 set(dxFeedGraalCxxApi_ApiOsub_Sources

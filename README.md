@@ -836,6 +836,9 @@ sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_samples>
   a set of symbols and event types
   - [ ] dxFeed Graal C API
   - [x] dxFeed Graal C++ API
+- EventQueue delivers the events of a subscription to an application thread that polls them, instead of the listeners
+  - [ ] dxFeed Graal C API
+  - [x] dxFeed Graal C++ API
 - [GetLastEvent](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/api/DXFeed.html#getLastEvent-E-)
   returns the last event for the specified event instance
   - [ ] dxFeed Graal C API
