@@ -95,7 +95,7 @@ std::vector<double> pollSizes(EventQueue &queue, std::size_t expected, std::size
             REQUIRE(result.status != PollStatus::CLOSED);
 
             for (const auto size : sizesOf(result.events)) {
-                if (size != 0) {
+                if (size > 0) {
                     sizes.push_back(size);
                 }
             }

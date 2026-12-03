@@ -1,6 +1,6 @@
 # Exported symbols of the shared library (linux), made by scripts/symbols.py compare --update.
 # Own symbols one per line; the std:: instantiations only as their number.
-std-total: 343
+std-total: 346
 VTT for dxfcpp::v9::AdditionalUnderlyings
 VTT for dxfcpp::v9::AuthOrderSource
 VTT for dxfcpp::v9::CFI
@@ -11,6 +11,7 @@ VTT for dxfcpp::v9::DXEndpoint::Builder
 VTT for dxfcpp::v9::DXFeedSubscription
 VTT for dxfcpp::v9::DXFeedTimeSeriesSubscription
 VTT for dxfcpp::v9::DXPublisherObservableSubscription
+VTT for dxfcpp::v9::EventQueue
 VTT for dxfcpp::v9::HistoryEndpoint
 VTT for dxfcpp::v9::HistoryEndpoint::Builder
 VTT for dxfcpp::v9::InPlaceExecutor
@@ -638,6 +639,14 @@ dxfcpp::v9::EventMapper::toGraalListInArenaUnique<std::shared_ptr<dxfcpp::v9::Ev
 dxfcpp::v9::EventPromiseImpl::EventPromiseImpl(void*, bool, std::shared_ptr<dxfcpp::v9::PromiseContext const>)
 dxfcpp::v9::EventPromiseImpl::getResult() const
 dxfcpp::v9::EventPromiseImpl::~EventPromiseImpl()
+dxfcpp::v9::EventQueue::EventQueue(dxfcpp::v9::RequireMakeShared<dxfcpp::v9::EventQueue>::LockExternalConstructionTag, dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::EventQueue>&&)
+dxfcpp::v9::EventQueue::close()
+dxfcpp::v9::EventQueue::create(std::shared_ptr<dxfcpp::v9::DXFeedSubscription> const&)
+dxfcpp::v9::EventQueue::getDroppedEvents() const
+dxfcpp::v9::EventQueue::poll(std::chrono::duration<long, std::ratio<1l, 1000l> >, unsigned long)
+dxfcpp::v9::EventQueue::toString[abi:cxx11]() const
+dxfcpp::v9::EventQueue::wakeUp() const
+dxfcpp::v9::EventQueue::~EventQueue()
 dxfcpp::v9::EventSourceWrapper::EventSourceWrapper()
 dxfcpp::v9::EventSourceWrapper::EventSourceWrapper(dxfcpp::v9::EventSourceWrapper const&)
 dxfcpp::v9::EventSourceWrapper::EventSourceWrapper(dxfcpp::v9::EventSourceWrapper&&)
@@ -2630,6 +2639,7 @@ typeinfo for dxfcpp::v9::DXFeedTimeSeriesSubscription
 typeinfo for dxfcpp::v9::DXPublisher
 typeinfo for dxfcpp::v9::DXPublisherObservableSubscription
 typeinfo for dxfcpp::v9::Entity
+typeinfo for dxfcpp::v9::EventQueue
 typeinfo for dxfcpp::v9::EventType
 typeinfo for dxfcpp::v9::EventTypeWithSymbol<dxfcpp::v9::CandleSymbol>
 typeinfo for dxfcpp::v9::EventTypeWithSymbol<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >
@@ -2706,6 +2716,7 @@ typeinfo name for dxfcpp::v9::DXFeedTimeSeriesSubscription
 typeinfo name for dxfcpp::v9::DXPublisher
 typeinfo name for dxfcpp::v9::DXPublisherObservableSubscription
 typeinfo name for dxfcpp::v9::Entity
+typeinfo name for dxfcpp::v9::EventQueue
 typeinfo name for dxfcpp::v9::EventType
 typeinfo name for dxfcpp::v9::EventTypeWithSymbol<dxfcpp::v9::CandleSymbol>
 typeinfo name for dxfcpp::v9::EventTypeWithSymbol<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >
@@ -2775,6 +2786,8 @@ virtual thunk to dxfcpp::v9::DXFeedSubscription::~DXFeedSubscription()
 virtual thunk to dxfcpp::v9::DXFeedTimeSeriesSubscription::toString[abi:cxx11]() const
 virtual thunk to dxfcpp::v9::DXFeedTimeSeriesSubscription::~DXFeedTimeSeriesSubscription()
 virtual thunk to dxfcpp::v9::DXPublisherObservableSubscription::~DXPublisherObservableSubscription()
+virtual thunk to dxfcpp::v9::EventQueue::toString[abi:cxx11]() const
+virtual thunk to dxfcpp::v9::EventQueue::~EventQueue()
 virtual thunk to dxfcpp::v9::HistoryEndpoint::Builder::~Builder()
 virtual thunk to dxfcpp::v9::HistoryEndpoint::~HistoryEndpoint()
 virtual thunk to dxfcpp::v9::InPlaceExecutor::~InPlaceExecutor()
@@ -2811,6 +2824,7 @@ vtable for dxfcpp::v9::DXFeedSubscription
 vtable for dxfcpp::v9::DXFeedTimeSeriesSubscription
 vtable for dxfcpp::v9::DXPublisher
 vtable for dxfcpp::v9::DXPublisherObservableSubscription
+vtable for dxfcpp::v9::EventQueue
 vtable for dxfcpp::v9::EventType
 vtable for dxfcpp::v9::EventTypeWithSymbol<dxfcpp::v9::CandleSymbol>
 vtable for dxfcpp::v9::EventTypeWithSymbol<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > >

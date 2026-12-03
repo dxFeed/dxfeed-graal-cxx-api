@@ -9,6 +9,7 @@ __int64 dxfcpp::v9::DXFeedTimeSeriesSubscription::getFromTime(void)
 __int64 dxfcpp::v9::Day::getEndTime(void)const
 __int64 dxfcpp::v9::Day::getResetTime(void)const
 __int64 dxfcpp::v9::Day::getStartTime(void)const
+__int64 dxfcpp::v9::EventQueue::getDroppedEvents(void)const
 __int64 dxfcpp::v9::InstrumentProfileCollector::getLastUpdateTime(void)const
 __int64 dxfcpp::v9::InstrumentProfileConnection::getLastModified(void)const
 __int64 dxfcpp::v9::InstrumentProfileConnection::getUpdatePeriod(void)const
@@ -711,6 +712,8 @@ const dxfcpp::v9::DXPublisherObservableSubscription::`vbtable'
 const dxfcpp::v9::DXPublisherObservableSubscription::`vftable'{for `dxfcpp::v9::ObservableSubscription'}
 const dxfcpp::v9::DXPublisherObservableSubscription::`vftable'{for `dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>'}
 const dxfcpp::v9::Entity::`vftable'
+const dxfcpp::v9::EventQueue::`vbtable'
+const dxfcpp::v9::EventQueue::`vftable'
 const dxfcpp::v9::EventType::`vftable'
 const dxfcpp::v9::EventTypeWithSymbol<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > >::`vftable'
 const dxfcpp::v9::EventTypeWithSymbol<struct dxfcpp::v9::CandleSymbol>::`vftable'
@@ -782,6 +785,8 @@ const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXEndpoint>::`vbtable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXEndpoint>::`vftable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>::`vbtable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>::`vftable'
+const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue>::`vbtable'
+const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue>::`vftable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>::`vbtable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>::`vftable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::`vbtable'
@@ -1029,6 +1034,7 @@ dxfcpp::v9::EventFlagsMask::EventFlagsMask(class std::initializer_list<class dxf
 dxfcpp::v9::EventFlagsMask::EventFlagsMask(void)
 dxfcpp::v9::EventPromiseImpl::EventPromiseImpl(void *,bool,class std::shared_ptr<struct dxfcpp::v9::PromiseContext const >)
 dxfcpp::v9::EventPromiseImpl::~EventPromiseImpl(void)
+dxfcpp::v9::EventQueue::EventQueue(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue>::LockExternalConstructionTag,struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::EventQueue> &&)
 dxfcpp::v9::EventSourceWrapper::EventSourceWrapper(class dxfcpp::v9::IndexedEventSource const &)
 dxfcpp::v9::EventSourceWrapper::EventSourceWrapper(class dxfcpp::v9::OrderSource const &)
 dxfcpp::v9::EventSourceWrapper::EventSourceWrapper(struct dxfcpp::v9::EventSourceWrapper &&)
@@ -1184,6 +1190,8 @@ dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXEndpoint>::RequireMakeShared<
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXEndpoint>::RequireMakeShared<struct dxfcpp::v9::DXEndpoint>(void)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription> const &)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>(void)
+dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue>::RequireMakeShared<struct dxfcpp::v9::EventQueue>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue> const &)
+dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue>::RequireMakeShared<struct dxfcpp::v9::EventQueue>(void)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint> const &)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>(void)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor> const &)
@@ -1715,6 +1723,7 @@ static class std::shared_ptr<struct dxfcpp::v9::DXPublisher> dxfcpp::v9::DXPubli
 static class std::shared_ptr<struct dxfcpp::v9::DXPublisher> dxfcpp::v9::DXPublisher::getInstance(void)
 static class std::shared_ptr<struct dxfcpp::v9::DXPublisherObservableSubscription> dxfcpp::v9::DXPublisherObservableSubscription::create(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::DXPublisherObservableSubscription> &&)
 static class std::shared_ptr<struct dxfcpp::v9::Day> dxfcpp::v9::Day::create(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::Day> &&)
+static class std::shared_ptr<struct dxfcpp::v9::EventQueue> dxfcpp::v9::EventQueue::create(class std::shared_ptr<class dxfcpp::v9::DXFeedSubscription> const &)
 static class std::shared_ptr<struct dxfcpp::v9::EventType> dxfcpp::v9::EventMapper::fromGraal(void *)
 static class std::shared_ptr<struct dxfcpp::v9::InPlaceExecutor> dxfcpp::v9::InPlaceExecutor::create(void)
 static class std::shared_ptr<struct dxfcpp::v9::IndexedEventTxModelImpl::Listener> dxfcpp::v9::IndexedEventTxModelImpl::withListenerImpl(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::IndexedEventTxModelBuilderTag> const &,class std::function<void (class std::vector<class std::shared_ptr<struct dxfcpp::v9::EventType>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::EventType> > > const &,bool)>)
@@ -2186,6 +2195,7 @@ static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::DXPublisherObservabl
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::Day>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::DayFilter>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::EventPromiseImpl>::deleter(void *)
+static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::EventQueue>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::EventsPromiseImpl>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ExecutorTag>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::HistoryEndpoint>::deleter(void *)
@@ -2305,6 +2315,7 @@ struct dxfcpp::v9::ErrorManager & dxfcpp::v9::ErrorManager::operator=(struct dxf
 struct dxfcpp::v9::ErrorManager & dxfcpp::v9::ErrorManager::operator=(struct dxfcpp::v9::ErrorManager const &)
 struct dxfcpp::v9::EventMapper & dxfcpp::v9::EventMapper::operator=(struct dxfcpp::v9::EventMapper &&)
 struct dxfcpp::v9::EventMapper & dxfcpp::v9::EventMapper::operator=(struct dxfcpp::v9::EventMapper const &)
+struct dxfcpp::v9::EventQueue::PollResult dxfcpp::v9::EventQueue::poll(class std::chrono::duration<__int64,struct std::ratio<1,1000> >,unsigned __int64)
 struct dxfcpp::v9::EventSourceWrapper & dxfcpp::v9::EventSourceWrapper::operator=(struct dxfcpp::v9::EventSourceWrapper &&)
 struct dxfcpp::v9::EventSourceWrapper & dxfcpp::v9::EventSourceWrapper::operator=(struct dxfcpp::v9::EventSourceWrapper const &)
 struct dxfcpp::v9::EventType & dxfcpp::v9::EventType::operator=(struct dxfcpp::v9::EventType const &)
@@ -2392,6 +2403,8 @@ struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXEndpoint> & dxfcpp::v9
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXEndpoint> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXEndpoint>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXEndpoint> const &)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription> &&)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription> const &)
+struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue> &&)
+struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue> const &)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint> &&)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint> const &)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor> &&)
@@ -2648,6 +2661,7 @@ virtual class std::basic_string<char,struct std::char_traits<char>,class std::al
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::DXFeedSubscription::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::DXFeedTimeSeriesSubscription::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::DXPublisher::toString(void)const
+virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::EventQueue::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::EventType::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::Greeks::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::IndexedEventSubscriptionSymbol::toString(void)const
@@ -2702,6 +2716,7 @@ virtual dxfcpp::v9::DXFeedTimeSeriesSubscription::~DXFeedTimeSeriesSubscription(
 virtual dxfcpp::v9::DXPublisher::~DXPublisher(void)
 virtual dxfcpp::v9::DXPublisherObservableSubscription::~DXPublisherObservableSubscription(void)
 virtual dxfcpp::v9::Entity::~Entity(void)
+virtual dxfcpp::v9::EventQueue::~EventQueue(void)
 virtual dxfcpp::v9::EventType::~EventType(void)
 virtual dxfcpp::v9::EventTypeWithSymbol<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > >::~EventTypeWithSymbol<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > >(void)
 virtual dxfcpp::v9::EventTypeWithSymbol<struct dxfcpp::v9::CandleSymbol>::~EventTypeWithSymbol<struct dxfcpp::v9::CandleSymbol>(void)
@@ -2747,6 +2762,7 @@ virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::CFI::Value>::~RequireMa
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::CFI>::~RequireMakeShared<struct dxfcpp::v9::CFI>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXEndpoint>::~RequireMakeShared<struct dxfcpp::v9::DXEndpoint>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>::~RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>(void)
+virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue>::~RequireMakeShared<struct dxfcpp::v9::EventQueue>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>::~RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::~RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::~RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>(void)
@@ -3018,6 +3034,9 @@ void dxfcpp::v9::DXPublisherObservableSubscription::`vbase destructor'(void)
 void dxfcpp::v9::DXPublisherObservableSubscription::releaseChangeListenerAfterClose(unsigned __int64)
 void dxfcpp::v9::EventClassList::set(unsigned __int64,unsigned int)const
 void dxfcpp::v9::EventFlag::__autoclassinit2(unsigned __int64)
+void dxfcpp::v9::EventQueue::`vbase destructor'(void)
+void dxfcpp::v9::EventQueue::close(void)
+void dxfcpp::v9::EventQueue::wakeUp(void)const
 void dxfcpp::v9::Greeks::setDelta(double)
 void dxfcpp::v9::Greeks::setGamma(double)
 void dxfcpp::v9::Greeks::setPrice(double)
@@ -3240,6 +3259,7 @@ void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::CFI::Value>::`vbase destru
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::CFI>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXEndpoint>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>::`vbase destructor'(void)
+void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::`vbase destructor'(void)
