@@ -272,12 +272,12 @@ void reportUntilStopped(const Settings &settings, LiveCounters &live,
         });
 }
 
-RunReport makeReport(std::int64_t startEpochNs, ReportCollector &collector,
+RunReport makeReport(std::int64_t startEpochNs, std::int64_t endEpochNs, ReportCollector &collector,
                      const std::vector<std::shared_ptr<DXEndpoint>> &endpoints) {
     RunReport report;
 
     report.startEpochNs = startEpochNs;
-    report.endEpochNs = systemNanos();
+    report.endEpochNs = endEpochNs;
     report.intervals = std::move(collector.intervals);
 
     for (const auto &interval : report.intervals) {

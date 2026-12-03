@@ -532,7 +532,7 @@ RunResult runConsumer(const Settings &settings, const Symbols &symbols, StopCont
             endpoints.push_back(consumer->endpoint);
         }
 
-        result.report = makeReport(startEpochNs, collector, endpoints);
+        result.report = makeReport(startEpochNs, systemNanos(), collector, endpoints);
     }
 
     // The listeners are not called after their endpoints have closed: the counters are final then.

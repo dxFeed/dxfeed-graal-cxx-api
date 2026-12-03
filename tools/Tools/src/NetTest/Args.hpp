@@ -118,6 +118,13 @@ bool isWritableDirectoryOf(const std::string &file);
 /// Returns true when the address makes an endpoint listen (it starts with `:`).
 bool isServerAddress(const std::string &address);
 
+/// Returns true when the address has a tape connector: `tape:` at its start or after a `(` of a multiple address.
+bool hasTapeAddress(const std::string &address);
+
+/// The warning for a tape address on `p` with the role PUBLISHER, whose tape drops its oldest records when it falls
+/// behind the publisher; empty otherwise.
+std::string tapeWarning(const Settings &settings);
+
 /// The role of the endpoints: --role when given, else the role that -c selects for the mode (PUBLISHER or
 /// STREAM_PUBLISHER on `p`, FEED or STREAM_FEED on `c`).
 Role endpointRole(const Settings &settings);

@@ -554,6 +554,12 @@ Tools NetTest c 127.0.0.1:7001 -S 100000 -c stream --warmup 30s --duration 5m --
 contract and is conflated by the `FEED` role; the consumer measures its lag from its time (the later of the bid and ask
 times, in milliseconds) and its nanosecond part. Of the optional features of the specification, the tool has `isolate` and `quote`.
 
+A tape (a `tape:` address on `p`, alone or in a multiple address) writes the published records to a file; it needs
+`-Ddxfeed.wildcard.enable=true`. Before `p` closes its endpoints it waits until they have processed what was published,
+so the tape gets the records still in its buffer. With the role `PUBLISHER` the tape drops its oldest records when it
+falls behind, and `p` prints a warning at the start; with `STREAM_PUBLISHER` (`-c stream`) the publisher slows down to
+the rate of the tape instead.
+
 The `-Xmx<size>`, `-Xms<size>`, `-Xmn<size>`, `-Xss<size>` and `-XX:<option>` options go to the Graal isolate, in the
 command line order, when it is created (as `System::setIsolateArguments()` does); the `DXFCPP_ISOLATE_ARGUMENTS`
 environment variable adds its arguments after them. Other `-X` arguments are command line errors. An option that the isolate rejects (`-Xmx64q`, an unknown `-XX:` option)

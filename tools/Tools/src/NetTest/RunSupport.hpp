@@ -102,9 +102,9 @@ void reportUntilStopped(const Settings &settings, LiveCounters &live,
                         const std::vector<std::shared_ptr<DXEndpoint>> &endpoints, StopControl &stop,
                         std::ostream &out, ReportCollector &collector);
 
-/// The part of the report that both sides share, for a run that started at `startEpochNs`: the end now, the intervals
-/// and their records, the runtime, and the statistics of the connectors of the endpoints, which must still be open.
-RunReport makeReport(std::int64_t startEpochNs, ReportCollector &collector,
+/// The part of the report that both sides share, for a run from `startEpochNs` to `endEpochNs`: the intervals and
+/// their records, the runtime, and the statistics of the connectors of the endpoints, which must still be open.
+RunReport makeReport(std::int64_t startEpochNs, std::int64_t endEpochNs, ReportCollector &collector,
                      const std::vector<std::shared_ptr<DXEndpoint>> &endpoints);
 
 } // namespace dxfcpp::tools::nettest

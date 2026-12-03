@@ -20,11 +20,14 @@
 #include "nettest/KitJson.hpp"
 #include "nettest/KitSchema.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <csignal>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -1231,6 +1234,97 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the summaries of a Quote run have the 
     REQUIRE_MESSAGE(writeSummary(producerFile, formatSummary(producer.settings, produced.report, SummaryStatus{}), error),
                     error);
     CHECK(readSummary(producerFile)["config"]["event"].asString() == "Quote");
+}
+
+TEST_CASE("NetTest: a tape address is found at the start and in a multiple address") {
+    CHECK(hasTapeAddress("tape:out.qds"));
+    CHECK(hasTapeAddress("tape:out.txt[format=text]"));
+    CHECK(hasTapeAddress("(:7000)(tape:out.qds)"));
+    CHECK(hasTapeAddress("(tape:out.qds)(:7000)"));
+    CHECK_FALSE(hasTapeAddress(":7000"));
+    CHECK_FALSE(hasTapeAddress("localhost:7000"));
+    CHECK_FALSE(hasTapeAddress("file:in.qds"));
+    CHECK_FALSE(hasTapeAddress("(:7000)(localhost:7001)"));
+    CHECK_FALSE(hasTapeAddress(""));
+}
+
+TEST_CASE("NetTest: the tape warning is for p with the role PUBLISHER only") {
+    CHECK_FALSE(tapeWarning(settingsOf({"p", "tape:out.qds", "-S", "10"})).empty());
+    CHECK_FALSE(tapeWarning(settingsOf({"p", "(:7000)(tape:out.qds)", "-S", "10", "-c", "ticker"})).empty());
+    CHECK(tapeWarning(settingsOf({"p", "tape:out.qds", "-S", "10", "--role", "STREAM_PUBLISHER"})).empty());
+    CHECK(tapeWarning(settingsOf({"p", "tape:out.qds", "-S", "10", "-c", "stream"})).empty());
+    CHECK(tapeWarning(settingsOf({"p", ":7000", "-S", "10"})).empty());
+}
+
+namespace {
+
+// The sequence of the last Trade line of a text tape: the fifth field, <milliseconds>:<sequence>; -1 without one.
+std::int64_t lastTradeSequence(const std::string &tape) {
+    std::ifstream file(tape, std::ios::binary);
+    const auto size = static_cast<std::streamoff>(std::filesystem::file_size(tape));
+    const auto offset = std::max<std::streamoff>(0, size - 4096);
+
+    file.seekg(offset);
+
+    const std::string tail{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    const std::regex trade("\nTrade\t[^\t]*\t[^\t]*\t[^\t]*\t[0-9]+:([0-9]+)\t");
+    std::int64_t sequence = -1;
+
+    for (auto match = std::sregex_iterator(tail.begin(), tail.end(), trade); match != std::sregex_iterator();
+         ++match) {
+        sequence = std::stoll((*match)[1].str());
+    }
+
+    return sequence;
+}
+
+} // namespace
+
+// The role STREAM_PUBLISHER, unthrottled, to a text tape: the tool waits until the tape has written its buffer before
+// it closes the endpoint, so the last record in the tape is the last published one. With batches of 10,000 the
+// publisher is faster than the tape, so the buffer is full at the stop (without the wait the tape lacks tens of
+// thousands of records). The records of one generator carry the sequences 0, 1, 2, ..., so the last Trade line has the
+// published records minus 1. The role PUBLISHER with a tape gets the warning.
+TEST_CASE_FIXTURE(ToolsProcess,
+                  "NetTest: the stream publisher writes the whole tape and the publisher gets the warning") {
+    const auto directory = std::filesystem::path(DXFCXX_TEST_TEMP_DIR);
+    const auto tape = (directory / "nettest-tape.txt").generic_string();
+    const auto file = summaryFile("nettest-summary-tape.json");
+
+    std::filesystem::remove(tape);
+
+    {
+        std::ostringstream out;
+        std::ostringstream err;
+        const auto exitCode = NetTestTool::runProcess(
+            {"p", "tape:" + tape + "[format=text]", "--role", "STREAM_PUBLISHER", "-S", "10", "--reuse", "--batch",
+             "10000", "--duration", "1s", "--summary", file, "-Ddxfeed.wildcard.enable=true",
+             "-Dcom.devexperts.qd.impl.matrix.Agent.MaxBufferSize=100000"},
+            out, err);
+
+        REQUIRE_MESSAGE(exitCode == 0, err.str());
+        CHECK(err.str().find("warning: the tape") == std::string::npos);
+
+        const auto records = readSummary(file)["records"].asInteger();
+
+        REQUIRE(records > 0);
+        CHECK_MESSAGE(lastTradeSequence(tape) == records - 1,
+                      "the tape of " << std::filesystem::file_size(tape) << " bytes");
+        // Tens of megabytes.
+        std::filesystem::remove(tape);
+    }
+
+    const auto publisherTape = (directory / "nettest-tape-publisher.txt").generic_string();
+    std::ostringstream out;
+    std::ostringstream err;
+    const auto exitCode = NetTestTool::runProcess({"p", "tape:" + publisherTape + "[format=text]", "-S", "10", "-r",
+                                                   "*/5k", "--duration", "250ms", "-Ddxfeed.wildcard.enable=true"},
+                                                  out, err);
+
+    CHECK_MESSAGE(exitCode == 0, err.str());
+    CHECK(err.str().find("NetTest: warning: the tape of the role PUBLISHER drops the oldest records") !=
+          std::string::npos);
+    std::filesystem::remove(publisherTape);
 }
 
 TEST_CASE_FIXTURE(ToolsProcess, "NetTest: a failure before the run writes the summary with the status error") {
