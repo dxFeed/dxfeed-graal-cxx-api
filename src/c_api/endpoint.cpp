@@ -9,6 +9,7 @@
 #include "../internal/CallbackBarrier.hpp"
 #include "Barrier.hpp"
 #include "Handles.hpp"
+#include "publisher.hpp"
 
 #include <condition_variable>
 #include <cstddef>
@@ -51,6 +52,10 @@ struct EndpointWrapper final {
     // The removals of listeners in progress (see ListenerRemoval). Guarded by mutex.
     std::size_t removals{};
     std::condition_variable removalsEnded{};
+
+    // The publisher handle of this endpoint handle, created by the first dxfc_dxendpoint_get_publisher() and released
+    // by dxfc_dxendpoint_free(). Guarded by mutex.
+    dxfc_dxpublisher_t publisher{};
 
     EndpointWrapper(std::shared_ptr<DXEndpoint> wrappedEndpoint, void *listenerUserData, bool ownsEndpoint) noexcept
         : endpoint{std::move(wrappedEndpoint)}, userData{listenerUserData}, owned{ownsEndpoint} {
@@ -520,18 +525,35 @@ dxfc_error_code_t dxfc_dxendpoint_get_feed(dxfc_dxendpoint_t endpoint, DXFC_OUT 
         requireEndpoint(endpoint);
         requireNotNull(feed, "feed");
 
-        // TODO: implement
+        // TODO: MDAPI-57 implement the feed
         throw CApiError(DXFC_EC_NOT_IMPLEMENTED, "the feed of the C API is not implemented yet");
     });
 }
 
 dxfc_error_code_t dxfc_dxendpoint_get_publisher(dxfc_dxendpoint_t endpoint, DXFC_OUT dxfc_dxpublisher_t *publisher) {
     return runBarrier(__func__, COMPONENT, [&] {
-        requireEndpoint(endpoint);
+        const auto wrapper = requireEndpoint(endpoint);
+
         requireNotNull(publisher, "publisher");
 
-        // TODO: implement
-        throw CApiError(DXFC_EC_NOT_IMPLEMENTED, "the publisher of the C API is not implemented yet");
+        // The publisher of a closed endpoint is returned too, as in Java: publishing through it fails. The Java call is
+        // made outside the mutex of the wrapper, which the callbacks of the endpoint take.
+        auto publisherWrapper =
+            std::make_shared<PublisherWrapper>(wrapper->endpoint, wrapper->endpoint->getPublisher());
+
+        std::lock_guard lock{wrapper->mutex};
+
+        // dxfc_dxendpoint_free() has released the handle meanwhile: a new publisher handle would never be released.
+        if (wrapper->freed) {
+            throw CApiError(DXFC_EC_INVALID_ARGUMENT,
+                            "endpoint is not a valid handle of an endpoint (freed, unknown or of another type)");
+        }
+
+        if (wrapper->publisher == nullptr) {
+            wrapper->publisher = PublisherRegistry::getInstance().add(std::move(publisherWrapper));
+        }
+
+        *publisher = wrapper->publisher;
     });
 }
 
@@ -548,11 +570,19 @@ dxfc_error_code_t dxfc_dxendpoint_free(dxfc_dxendpoint_t endpoint) {
         }
 
         decltype(wrapper->listeners) listeners{};
+        dxfc_dxpublisher_t publisher{};
 
         {
             std::lock_guard lock{wrapper->mutex};
 
             wrapper->freed = true;
+            publisher = wrapper->publisher;
+        }
+
+        // The handles borrowed from the endpoint handle are invalid before the endpoint is closed. A call in progress
+        // with one of them keeps its wrapper alive.
+        if (publisher != nullptr) {
+            PublisherRegistry::getInstance().remove(publisher);
         }
 
         // Inside a callback of the library nothing waits: a removal in progress on another thread may be waiting for

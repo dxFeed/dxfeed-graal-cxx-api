@@ -1092,7 +1092,8 @@ else ()
     set(DXFC_SOVERSION "${DXFC_VERSION_MAJOR}")
 endif ()
 
-set(DXFC_SOURCES src/c_api/LastError.cpp src/c_api/errors.cpp src/c_api/endpoint.cpp src/c_api/system.cpp)
+set(DXFC_SOURCES src/c_api/LastError.cpp src/c_api/errors.cpp src/c_api/endpoint.cpp src/c_api/events.cpp
+        src/c_api/publisher.cpp src/c_api/system.cpp)
 
 add_library(dxFeedGraalCApi SHARED ${DXFC_SOURCES})
 add_library(dxFeedGraalCApi_static STATIC ${DXFC_SOURCES})

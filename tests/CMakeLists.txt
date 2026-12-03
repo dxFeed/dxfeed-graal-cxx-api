@@ -36,6 +36,7 @@ endif ()
 set(DXFC_TEST_SOURCES
         api/AggregationPeriodTest.cpp
         api/AutoCloseTest.cpp
+        api/CApiQuoteHelpersTest.cpp
         api/CandleAttributesTest.cpp
         api/CandleDataTypeTest.cpp
         api/CandleSymbolHintsLimitTest.cpp
@@ -185,7 +186,7 @@ foreach (DXFC_TEST_SOURCE ${DXFC_TEST_SOURCES})
     endif ()
 
     # The tests build or read the structures of the C API of the dxFeed Graal SDK by hand, or call it.
-    if (DXFC_TEST_SOURCE MATCHES "^(event/(UnsupportedEvent|StringFields|EventMapperArena)|exceptions/JavaExceptionState|symbols/SymbolListArena)Test\\.cpp$")
+    if (DXFC_TEST_SOURCE MATCHES "^(api/CApiQuoteHelpers|event/(UnsupportedEvent|StringFields|EventMapperArena)|exceptions/JavaExceptionState|symbols/SymbolListArena)Test\\.cpp$")
         target_include_directories(${DXFC_TEST_BASENAME} SYSTEM PRIVATE
                 $<TARGET_PROPERTY:DxFeedGraalNativeSdk,INTERFACE_INCLUDE_DIRECTORIES>)
     endif ()
@@ -218,6 +219,13 @@ foreach (DXFC_TEST_SOURCE ${DXFC_TEST_SOURCES})
         else ()
             target_link_libraries(${DXFC_TEST_BASENAME} PRIVATE dxfcxx::dxfc_static)
         endif ()
+    endif ()
+
+    # The test also checks the conversion of the events of the C API, an internal part of the library dxfc: only the
+    # static library gives access to it.
+    if (DXFC_TEST_SOURCE STREQUAL "api/CApiQuoteHelpersTest.cpp" AND NOT DXFCXX_DYNAMICALLY_LINK_UNIT_TESTS)
+        target_link_libraries(${DXFC_TEST_BASENAME} PRIVATE dxfcxx::dxfc_static)
+        target_compile_definitions(${DXFC_TEST_BASENAME} PRIVATE DXFCXX_TEST_C_API_INTERNALS=1)
     endif ()
 
     if (DXFCXX_DYNAMICALLY_LINK_UNIT_TESTS)

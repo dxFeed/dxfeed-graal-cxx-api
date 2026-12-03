@@ -31,6 +31,7 @@ dxfc_dxendpoint_password
 dxfc_dxendpoint_reconnect
 dxfc_dxendpoint_remove_state_change_listener
 dxfc_dxendpoint_user
+dxfc_dxpublisher_publish_events
 dxfc_get_last_error
 dxfc_get_last_error_message
 dxfc_set_error_handler

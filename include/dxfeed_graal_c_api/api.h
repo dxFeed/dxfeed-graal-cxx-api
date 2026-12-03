@@ -7,6 +7,7 @@
 #ifdef __cplusplus
 #    include <cstddef>
 #    include <cstdint>
+#    include <limits>
 
 extern "C" {
 #else
@@ -23,7 +24,7 @@ extern "C" {
  */
 #define DXFC_API_VERSION_MAJOR 0
 /// The minor version of the C API.
-#define DXFC_API_VERSION_MINOR 2
+#define DXFC_API_VERSION_MINOR 3
 /// The patch version of the C API.
 #define DXFC_API_VERSION_PATCH 0
 /// The version of the C API as one number: major * 1000000 + minor * 1000 + patch.
@@ -386,6 +387,199 @@ typedef struct dxfc_dxfeed_s *dxfc_dxfeed_t;
 typedef struct dxfc_dxpublisher_s *dxfc_dxpublisher_t;
 
 /**
+ * @brief The type of an event: one of the constants `DXFC_ET_*`.
+ *
+ * A fixed-width integer rather than an enumeration, so that the layout of the event structures does not depend on the
+ * compiler. An unknown value in an argument gives DXFC_EC_INVALID_ARGUMENT.
+ */
+typedef int32_t dxfc_event_type_t;
+
+/// The values of dxfc_event_type_t.
+enum {
+    /// Quote, the structure dxfc_quote_t.
+    DXFC_ET_QUOTE = 1,
+};
+
+/**
+ * @brief The common header of all events: the first member of every event structure.
+ *
+ * A pointer to an event structure converts to a pointer to its header and back, so the arrays of events are arrays of
+ * pointers to the headers (`const dxfc_event_t *const *`). The header never grows: the members that later versions add
+ * to all events go to the end of each event structure.
+ */
+typedef struct dxfc_event_t {
+    /// The size of the whole event structure, for example `sizeof(dxfc_quote_t)` of the version the caller was compiled
+    /// with. The initialization functions, such as dxfc_quote_init(), set it.
+    size_t struct_size;
+
+    /// The type of the event, which tells the structure that the header belongs to.
+    dxfc_event_type_t event_type;
+
+    /// The symbol of the event, a UTF-8 string with the terminating NUL. In an event that the library passes to the
+    /// caller, the string belongs to the library and is valid only as long as the event is.
+    const char *event_symbol;
+
+    /// The time when the event was created, in milliseconds since the UNIX epoch (UTC), or 0 when it is not available.
+    int64_t event_time;
+} dxfc_event_t;
+
+/**
+ * @brief Quote: the best bid and the best offer (ask) of a symbol.
+ *
+ * The members follow the stored fields of `com.dxfeed.event.market.Quote` of Java. The values that Java derives from
+ * them are read with dxfc_quote_get_sequence(), dxfc_quote_get_time() and dxfc_quote_get_time_nanos(). Initialize a
+ * quote with dxfc_quote_init(): a zeroed structure has no size and type, and zero prices instead of "no price".
+ *
+ * The structure only grows at the end: read `event.struct_size` before reading a member added in a later version.
+ */
+typedef struct dxfc_quote_t {
+    /// The common header, dxfc_event_t, with the type DXFC_ET_QUOTE.
+    dxfc_event_t event;
+
+    /// The milliseconds part of the time of the last bid or ask change (bits 22 to 31) and the sequence (bits 0 to 21),
+    /// see dxfc_quote_get_time() and dxfc_quote_get_sequence().
+    int32_t time_millis_sequence;
+
+    /// The microseconds and nanoseconds part of the time of the last bid or ask change, see
+    /// dxfc_quote_get_time_nanos().
+    int32_t time_nano_part;
+
+    /// The time of the last bid change, in milliseconds since the UNIX epoch (UTC).
+    int64_t bid_time;
+
+    /// The exchange code of the bid, a UTF-16 code unit (`char` of Java), 0 when there is none.
+    uint16_t bid_exchange_code;
+
+    /// The bid price, NaN when there is none.
+    double bid_price;
+
+    /// The bid size, NaN when there is none.
+    double bid_size;
+
+    /// The time of the last ask change, in milliseconds since the UNIX epoch (UTC).
+    int64_t ask_time;
+
+    /// The exchange code of the ask, a UTF-16 code unit (`char` of Java), 0 when there is none.
+    uint16_t ask_exchange_code;
+
+    /// The ask price, NaN when there is none.
+    double ask_price;
+
+    /// The ask size, NaN when there is none.
+    double ask_size;
+} dxfc_quote_t;
+
+/**
+ * Initializes a quote: sets the size of the structure, the type DXFC_ET_QUOTE and the default values of Java (NaN in
+ * the prices and the sizes, zero in the other members, no symbol).
+ *
+ * The function is defined in the header, so it takes the size of the structure the caller was compiled with.
+ *
+ * @param[out] quote The quote, not `NULL`.
+ */
+static inline void dxfc_quote_init(DXFC_OUT dxfc_quote_t *quote) {
+#ifdef __cplusplus
+    const double not_a_number = std::numeric_limits<double>::quiet_NaN();
+#else
+    // The quiet NaN of IEEE 754, without <math.h>: older Windows SDKs define NAN by an overflowing constant expression.
+    // Reading the other member of a union is defined in C (C11 6.5.2.3). The bits assume that double is IEEE 754
+    // binary64 with the byte order of uint64_t and the NaN encoding of IEEE 754-2008, as on every platform of the
+    // library; on MIPS with the legacy NaN encoding and on PA-RISC they are a signaling NaN, still a NaN for isnan().
+    const union {
+        uint64_t bits;
+        double value;
+    } not_a_number_bits = {UINT64_C(0x7FF8000000000000)};
+    const double not_a_number = not_a_number_bits.value;
+#endif
+
+    quote->event.struct_size = sizeof(dxfc_quote_t);
+    quote->event.event_type = DXFC_ET_QUOTE;
+    quote->event.event_symbol = NULL;
+    quote->event.event_time = 0;
+    quote->time_millis_sequence = 0;
+    quote->time_nano_part = 0;
+    quote->bid_time = 0;
+    quote->bid_exchange_code = 0;
+    quote->bid_price = not_a_number;
+    quote->bid_size = not_a_number;
+    quote->ask_time = 0;
+    quote->ask_exchange_code = 0;
+    quote->ask_price = not_a_number;
+    quote->ask_size = not_a_number;
+}
+
+/**
+ * Returns the sequence number of a quote: bits 0 to 21 of `time_millis_sequence`, as `Quote.getSequence()` of Java.
+ *
+ * @param quote The quote, not `NULL`.
+ * @return The sequence, from 0 to 4194303.
+ */
+static inline int32_t dxfc_quote_get_sequence(const dxfc_quote_t *quote) {
+    return (int32_t)((uint32_t)quote->time_millis_sequence & UINT32_C(0x3FFFFF));
+}
+
+/**
+ * Returns the time of the last bid or ask change of a quote, in milliseconds since the UNIX epoch (UTC), as
+ * `Quote.getTime()` of Java: the seconds of the later of `bid_time` and `ask_time` plus the milliseconds of
+ * `time_millis_sequence`.
+ *
+ * @param quote The quote, not `NULL`.
+ * @return The time in milliseconds.
+ */
+static inline int64_t dxfc_quote_get_time(const dxfc_quote_t *quote) {
+    const int64_t latest = quote->bid_time > quote->ask_time ? quote->bid_time : quote->ask_time;
+    // The seconds rounded towards negative infinity, as Math.floorDiv of Java.
+    const int64_t seconds = latest / 1000 - (latest % 1000 < 0 ? 1 : 0);
+
+    // The unsigned arithmetic wraps where Java does instead of overflowing.
+    return (int64_t)((uint64_t)seconds * 1000U + ((uint32_t)quote->time_millis_sequence >> 22));
+}
+
+/**
+ * Returns the time of the last bid or ask change of a quote, in nanoseconds since the UNIX epoch (UTC), as
+ * `Quote.getTimeNanos()` of Java: dxfc_quote_get_time() in nanoseconds plus `time_nano_part`.
+ *
+ * @param quote The quote, not `NULL`.
+ * @return The time in nanoseconds.
+ */
+static inline int64_t dxfc_quote_get_time_nanos(const dxfc_quote_t *quote) {
+    return (int64_t)((uint64_t)dxfc_quote_get_time(quote) * 1000000U + (uint64_t)(int64_t)quote->time_nano_part);
+}
+
+/**
+ * @brief The kind of a symbol: one of the constants `DXFC_SK_*`. A fixed-width integer, as dxfc_event_type_t.
+ */
+typedef int32_t dxfc_symbol_kind_t;
+
+/// The values of dxfc_symbol_kind_t.
+enum {
+    /// A symbol given by a string, such as `AAPL`: the member `string` of dxfc_symbol_t.
+    DXFC_SK_STRING = 1,
+
+    /// The wildcard symbol: all symbols of the subscribed event types. The endpoint needs the property
+    /// `dxfeed.wildcard.enable` set to `true`.
+    DXFC_SK_WILDCARD = 2,
+};
+
+/**
+ * @brief A symbol of a subscription: a string or the wildcard. The arrays of symbols are arrays of pointers
+ * (`const dxfc_symbol_t *const *`).
+ *
+ * The structure only grows at the end, with the members of new kinds.
+ */
+typedef struct dxfc_symbol_t {
+    /// The size of this structure, `sizeof(dxfc_symbol_t)` of the version the caller was compiled with.
+    size_t struct_size;
+
+    /// The kind of the symbol.
+    dxfc_symbol_kind_t kind;
+
+    /// The symbol of the kind DXFC_SK_STRING, a UTF-8 string with the terminating NUL, not `NULL`. Not read for the
+    /// other kinds.
+    const char *string;
+} dxfc_symbol_t;
+
+/**
  * Creates a new dxFeed endpoint's builder instance.
  * Use dxfc_dxendpoint_builder_build to build an instance of dxFeed endpoint when all configuration properties were set.
  *
@@ -710,7 +904,8 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_await_processed(dxfc_dxendpoint_t 
  * @ref DXFC_DXENDPOINT_STATE_CLOSED "CLOSED". It is a signal that any files opened with
  * @ref dxfc_dxendpoint_connect() "dxfc_dxendpoint_connect(endpoint, \"file:...\")" function were finished reading, but
  * not necessarily were completely processed by the corresponding subscription listeners. Use
- * dxfc_dxendpoint_and_await_termination() after this function returns to make sure that all processing has completed.
+ * dxfc_dxendpoint_close_and_await_termination() after this function returns to make sure that all processing has
+ * completed.
  *
  * <p><b>This function is blocking.</b>
  *
@@ -773,12 +968,17 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_remove_state_change_listener(
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_feed(dxfc_dxendpoint_t endpoint, DXFC_OUT dxfc_dxfeed_t *feed);
 
 /**
- * Returns the publisher of this endpoint. Not implemented yet: the function returns DXFC_EC_NOT_IMPLEMENTED and does
- * not write `*publisher`.
+ * Returns the publisher of this endpoint.
+ *
+ * <p>The publisher handle is borrowed from the endpoint handle: every call with the same endpoint handle returns the
+ * same publisher handle, and another handle of the same endpoint (dxfc_dxendpoint_get_instance()) gets a publisher
+ * handle of its own. There is no function to free it: dxfc_dxendpoint_free() of the endpoint handle releases it, and it
+ * is invalid afterwards. A closed endpoint returns its publisher too; publishing through it returns
+ * DXFC_EC_ILLEGAL_STATE.
  *
  * @param endpoint The dxFeed endpoint
  * @param[out] publisher The publisher
- * @return DXFC_EC_NOT_IMPLEMENTED, or another error code: the reason is in the last error (dxfc_get_last_error()).
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_publisher(dxfc_dxendpoint_t endpoint,
                                                             DXFC_OUT dxfc_dxpublisher_t *publisher);
@@ -792,12 +992,35 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_publisher(dxfc_dxendpoint_t en
  * thread when the function is called from a callback of the library); the default endpoint of
  * dxfc_dxendpoint_get_instance() stays open. The listeners are removed before the endpoint is closed, so they do not
  * receive the DXFC_DXENDPOINT_STATE_CLOSED notification: close the endpoint first (dxfc_dxendpoint_close()) to see it.
- * The handle is invalid afterwards, even when the function fails.
+ * The handle is invalid afterwards, even when the function fails, and so is the publisher handle borrowed from it
+ * (dxfc_dxendpoint_get_publisher()).
  *
  * @param endpoint The dxFeed endpoint to free
  * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_free(dxfc_dxendpoint_t endpoint);
+
+/**
+ * Publishes events to the feeds of the endpoint of this publisher.
+ *
+ * <p>All the events are checked before any is published: each must not be `NULL`, must have a known type and a
+ * `struct_size` from the first version of its structure to the version of the library (a larger structure, from a
+ * newer version of the header, is rejected), and a non-empty UTF-8 symbol. An invalid event fails the call with
+ * DXFC_EC_INVALID_ARGUMENT, the message names its index, and no event is published. The members of a structure of an
+ * earlier version that it does not have are published with their default values.
+ *
+ * <p>The events are copied before the function returns. Events without subscribers are dropped, as in Java; this is
+ * not an error. A publisher of a closed endpoint returns DXFC_EC_ILLEGAL_STATE, even for an empty array: Java would
+ * drop the events silently. The events are checked first, so an invalid event fails with DXFC_EC_INVALID_ARGUMENT
+ * whatever the state. An empty array (`events` may be `NULL` when `size` is 0) does nothing.
+ *
+ * @param publisher The publisher, see dxfc_dxendpoint_get_publisher()
+ * @param events The array of pointers to the events: the headers of event structures such as dxfc_quote_t
+ * @param size The number of the events
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_dxpublisher_publish_events(dxfc_dxpublisher_t publisher,
+                                                              const dxfc_event_t *const *events, size_t size);
 
 #ifdef __cplusplus
 }

@@ -1,0 +1,145 @@
+// Copyright (c) 2026 Devexperts LLC.
+// SPDX-License-Identifier: MPL-2.0
+
+#include "events.hpp"
+
+#include "../../include/dxfeed_graal_cpp_api/api/osub/WildcardSymbol.hpp"
+#include "../../include/dxfeed_graal_cpp_api/event/market/Quote.hpp"
+#include "../../include/dxfeed_graal_cpp_api/symbols/StringSymbol.hpp"
+#include "../internal/utils/StringUtils.hpp"
+#include "Barrier.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <dxfg_v4_api.h>
+#include <string>
+
+DXFCPP_BEGIN_NAMESPACE
+
+namespace c_api {
+
+namespace {
+
+// The sizes of the first version of each structure (C API 0.3.0), up to the end of its last member: a smaller structure
+// lacks members that every version has. They never change; the sizes of the library are sizeof of the structures.
+constexpr std::size_t QUOTE_FIRST_VERSION_SIZE = offsetof(dxfc_quote_t, ask_size) + sizeof(double);
+constexpr std::size_t SYMBOL_FIRST_VERSION_SIZE = offsetof(dxfc_symbol_t, string) + sizeof(const char *);
+
+// Each structure is still its first version. A member appended to it fails the check: then the check goes, the size of
+// the first version stays.
+static_assert(QUOTE_FIRST_VERSION_SIZE == sizeof(dxfc_quote_t), "dxfc_quote_t has grown: remove this check");
+static_assert(SYMBOL_FIRST_VERSION_SIZE == sizeof(dxfc_symbol_t), "dxfc_symbol_t has grown: remove this check");
+
+void requireStructSize(std::size_t structSize, std::size_t firstVersionSize, std::size_t librarySize,
+                       std::string_view name, std::string_view structName) {
+    if (structSize < firstVersionSize || structSize > librarySize) {
+        const auto message = std::string{name} + ".struct_size is " + std::to_string(structSize) + ", the size of " +
+                             std::string{structName} + " is from " + std::to_string(firstVersionSize) + " to " +
+                             std::to_string(librarySize);
+
+        throw CApiError(DXFC_EC_INVALID_ARGUMENT, message);
+    }
+}
+
+void requireValidString(const char *string, std::string_view name, bool allowEmpty) {
+    requireNotNull(string, name);
+
+    const std::string_view value{string};
+
+    if (!allowEmpty && value.empty()) {
+        throw CApiError(DXFC_EC_INVALID_ARGUMENT, std::string{name} + " is empty");
+    }
+
+    const std::string place{name};
+
+    // InvalidArgumentException with the place and the offset, which the barrier reports as DXFC_EC_INVALID_ARGUMENT.
+    checkUtf8(value, StringLabel{place, false});
+}
+
+std::shared_ptr<EventType> quoteToCxx(const dxfc_event_t *event) {
+    // A structure of an earlier version is shorter: the members it lacks keep the defaults of dxfc_quote_init().
+    dxfc_quote_t quote;
+
+    dxfc_quote_init(&quote);
+    std::memcpy(&quote, event, std::min(event->struct_size, sizeof(quote)));
+
+    // Quote::fromGraal() takes the stored members as they are, the setters of Quote would recompute
+    // time_millis_sequence from the times.
+    dxfg_v4_quote_t graalQuote{};
+
+    graalQuote.market_event.event_type.clazz = DXFG_EVENT_QUOTE;
+    graalQuote.market_event.event_symbol = quote.event.event_symbol;
+    graalQuote.market_event.event_time = quote.event.event_time;
+    graalQuote.time_millis_sequence = quote.time_millis_sequence;
+    graalQuote.time_nano_part = quote.time_nano_part;
+    graalQuote.bid_time = quote.bid_time;
+    graalQuote.bid_exchange_code = static_cast<std::int16_t>(quote.bid_exchange_code);
+    graalQuote.bid_price = quote.bid_price;
+    graalQuote.bid_size = quote.bid_size;
+    graalQuote.ask_time = quote.ask_time;
+    graalQuote.ask_exchange_code = static_cast<std::int16_t>(quote.ask_exchange_code);
+    graalQuote.ask_price = quote.ask_price;
+    graalQuote.ask_size = quote.ask_size;
+
+    return Quote::fromGraal(&graalQuote);
+}
+
+} // namespace
+
+void requireValidEvent(const dxfc_event_t *event, std::string_view name) {
+    requireNotNull(event, name);
+
+    switch (event->event_type) {
+    case DXFC_ET_QUOTE:
+        requireStructSize(event->struct_size, QUOTE_FIRST_VERSION_SIZE, sizeof(dxfc_quote_t), name, "dxfc_quote_t");
+        break;
+    default:
+        throw CApiError(DXFC_EC_INVALID_ARGUMENT, std::string{name} + ".event_type is " +
+                                                      std::to_string(event->event_type) + ", not a type of an event");
+    }
+
+    requireValidString(event->event_symbol, std::string{name} + ".event_symbol", false);
+}
+
+std::shared_ptr<EventType> toCxxEvent(const dxfc_event_t *event) {
+    switch (event->event_type) {
+    case DXFC_ET_QUOTE:
+        return quoteToCxx(event);
+    default:
+        throw CApiError(DXFC_EC_INVALID_ARGUMENT, "not a type of an event: " + std::to_string(event->event_type));
+    }
+}
+
+void requireValidSymbol(const dxfc_symbol_t *symbol, std::string_view name) {
+    requireNotNull(symbol, name);
+    requireStructSize(symbol->struct_size, SYMBOL_FIRST_VERSION_SIZE, sizeof(dxfc_symbol_t), name, "dxfc_symbol_t");
+
+    switch (symbol->kind) {
+    case DXFC_SK_STRING:
+        // An empty symbol is a valid argument: whether it is a valid value is decided by the Java code.
+        requireValidString(symbol->string, std::string{name} + ".string", true);
+        break;
+    case DXFC_SK_WILDCARD:
+        break;
+    default:
+        throw CApiError(DXFC_EC_INVALID_ARGUMENT,
+                        std::string{name} + ".kind is " + std::to_string(symbol->kind) + ", not a kind of a symbol");
+    }
+}
+
+SymbolWrapper toCxxSymbol(const dxfc_symbol_t *symbol) {
+    switch (symbol->kind) {
+    case DXFC_SK_STRING:
+        return StringSymbol{std::string_view{symbol->string}};
+    case DXFC_SK_WILDCARD:
+        return WildcardSymbol::ALL;
+    default:
+        throw CApiError(DXFC_EC_INVALID_ARGUMENT, "not a kind of a symbol: " + std::to_string(symbol->kind));
+    }
+}
+
+} // namespace c_api
+
+DXFCPP_END_NAMESPACE

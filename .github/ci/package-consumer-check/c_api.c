@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Devexperts LLC.
 // SPDX-License-Identifier: MPL-2.0
 
-// A C program on the C API: a system property set and read back, a LOCAL_HUB endpoint created, its role read, closed
-// and freed. It is compiled as C, so the header must be valid C and the library must link into a C program.
+// A C program on the C API: a system property set and read back, a LOCAL_HUB endpoint created, its role read, a quote
+// published through it, the endpoint closed and freed. It is compiled as C, so the header must be valid C and the
+// library must link into a C program.
 
 #include <dxfeed_graal_c_api/api.h>
 
@@ -21,6 +22,9 @@ int main(void) {
     char value[16] = {0};
     dxfc_dxendpoint_t endpoint = NULL;
     dxfc_dxendpoint_role_t role = DXFC_DXENDPOINT_ROLE_FEED;
+    dxfc_dxpublisher_t publisher = NULL;
+    dxfc_quote_t quote;
+    const dxfc_event_t *events[1];
 
     printf("C API %d.%d.%d\n", DXFC_API_VERSION_MAJOR, DXFC_API_VERSION_MINOR, DXFC_API_VERSION_PATCH);
 
@@ -41,6 +45,13 @@ int main(void) {
 
         return 1;
     }
+
+    CHECK(dxfc_dxendpoint_get_publisher(endpoint, &publisher));
+    dxfc_quote_init(&quote);
+    quote.event.event_symbol = "AAPL";
+    quote.bid_price = 10.5;
+    events[0] = &quote.event;
+    CHECK(dxfc_dxpublisher_publish_events(publisher, events, 1));
 
     CHECK(dxfc_dxendpoint_close_and_await_termination(endpoint));
     CHECK(dxfc_dxendpoint_free(endpoint));
