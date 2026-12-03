@@ -20,6 +20,7 @@ DXFCXX_DISABLE_MSC_WARNINGS_PUSH(4251)
 #include "./DXFeedSubscription.hpp"
 #include "./DXPublisher.hpp"
 #include "./DXPublisherObservableSubscription.hpp"
+#include "./EventQueue.hpp"
 #include "./FilteredSubscriptionSymbol.hpp"
 #include "./MessageConnectorInfo.hpp"
 #include "./SubscriptionController.hpp"

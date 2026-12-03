@@ -47,6 +47,7 @@ set(DXFC_TEST_SOURCES
         api/DXEndpointTest.cpp
         api/DXPublisherTest.cpp
         api/EqualityTest.cpp
+        api/EventQueueTest.cpp
         api/EventsTest.cpp
         api/ExportsTest.cpp
         api/LifetimeTest.cpp
