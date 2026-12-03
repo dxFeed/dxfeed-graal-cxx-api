@@ -69,13 +69,15 @@ class DXFeedSubscription;
  *   DXFeedSubscription::setSilenceWatchdog() called after the queue is created on a subscription with symbols throws
  *   JavaException. Add the listeners before the queue, or before the symbols.
  * - One thread polls the queue at a time.
- * - The events of the types that conflate (for example, Trade and Quote) are conflated while nobody polls; the events of
- *   the other types are kept, and the oldest of them are dropped when the queue overflows (getDroppedEvents()).
+ * - The events of the types that conflate (for example, Trade and Quote) are conflated while nobody polls; the events
+ *   of the other types are kept, and the oldest of them are dropped when the queue overflows (getDroppedEvents()).
  *
- * The queue is closed by close(), by closing its subscription and by dxfcpp::shutdown(). A poll in progress returns
- * PollStatus::CLOSED then. To stop the polling thread: close the queue (or set a flag of the application and call
- * wakeUp()), join the thread, release the queue, then close the subscription (and DXEndpoint::closeAndAwaitTermination()
- * when the endpoint is closed). The polling thread holds a shared pointer to the queue.
+ * The queue is closed by close(), by closing its subscription (also by releasing the last shared pointer to it: keep
+ * the subscription while polling) and by dxfcpp::shutdown(). A poll in progress returns the events it has already
+ * retrieved or PollStatus::CLOSED then, the later polls return PollStatus::CLOSED. To stop the polling thread: close
+ * the queue (or set a flag of the application and call wakeUp()), join the thread, release the queue, then close the
+ * subscription (and DXEndpoint::closeAndAwaitTermination() when the endpoint is closed). The polling thread holds
+ * a shared pointer to the queue.
  *
  * The events that cannot be converted to C++ are skipped and reported to ErrorManager, as for the listeners.
  */
@@ -159,8 +161,9 @@ struct DXFCPP_EXPORT EventQueue final : RequireMakeShared<EventQueue> {
     void wakeUp() const;
 
     /**
-     * Closes the queue: the poll in progress and the later polls return PollStatus::CLOSED. It does not wait for the
-     * poll in progress. Closing a closed queue does nothing.
+     * Closes the queue: the poll in progress returns the events it has already retrieved or PollStatus::CLOSED, the
+     * later polls return PollStatus::CLOSED. It does not wait for the poll in progress. Closing a closed queue does
+     * nothing.
      *
      * @throws JavaException if something happened with the dxFeed API backend.
      * @throws GraalException if something happened with the GraalVM.
