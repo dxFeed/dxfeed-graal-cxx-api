@@ -17,6 +17,7 @@
 #include "nettest/KitJson.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -174,8 +175,10 @@ std::string kitValueText(const kit::Json &value) {
     }
 }
 
-// The tool has the isolate arguments but no deprecated publishing call (the C++ API has none): an entry is skipped when
-// it needs a feature that the tool lacks (`legacy`) or the absence of one that it has (`!isolate`).
+// The tool has the isolate arguments and the event Quote but no deprecated publishing call (the C++ API has none) and
+// no `--delivery`: an entry is skipped when it needs a feature that the tool lacks (`legacy`, `delivery`) or the absence
+// of one that it has (`!isolate`, `!quote`). An entry `!delivery` runs: the tool does not know the option and exits
+// with 2.
 bool needsFeature(const kit::Json &entry) {
     if (!entry.has("requires")) {
         return false;
@@ -186,10 +189,49 @@ bool needsFeature(const kit::Json &entry) {
     return std::any_of(features.begin(), features.end(), [](const kit::Json &feature) {
         const auto &name = feature.asString();
         const bool absent = !name.empty() && name[0] == '!';
-        const bool supported = (absent ? name.substr(1) : name) == "isolate";
+        const auto base = absent ? name.substr(1) : name;
+        const bool supported = base == "isolate" || base == "quote";
 
         return absent == supported;
     });
+}
+
+// Whether the kit has the vectors of the Quote event (an SDK before it has none).
+bool kitHasQuote(const kit::Json &vectors) {
+    return std::any_of(vectors["vectors"].array.begin(), vectors["vectors"].array.end(), [](const kit::Json &entry) {
+        if (!entry.has("requires")) {
+            return false;
+        }
+
+        const auto &features = entry["requires"].array;
+
+        return std::any_of(features.begin(), features.end(),
+                           [](const kit::Json &feature) { return feature.asString() == "quote"; });
+    });
+}
+
+// A kit before the Quote event expects an error for `--event Quote` and the old texts of the errors that name the events;
+// the tool has the event, so the entry does not apply to it.
+// TODO: remove with kitHasQuote() after the upgrade to Graal Native SDK 3.20.0, whose kit has the Quote vectors.
+bool supersededByQuote(const kit::Json &entry) {
+    if (entry["exit"].asInteger() != 2) {
+        return false;
+    }
+
+    for (const auto &argument : entry["args"].array) {
+        if (argument.asString() == "Quote") {
+            return true;
+        }
+    }
+
+    if (!entry.has("error")) {
+        return false;
+    }
+
+    const auto &error = entry["error"].asString();
+
+    return error.rfind("--event is Trade or TimeAndSale: ", 0) == 0 ||
+           error.rfind("-c ticker needs --event Trade: ", 0) == 0;
 }
 
 struct ProcessResult {
@@ -558,6 +600,7 @@ TEST_CASE("NetTest kit: the parser gives the settings and the errors of cli-vect
 
     const auto vectors = kit::readJson(*directory + "/cli-vectors.json");
     const std::string prefix = "NetTest: ";
+    const bool quoteInKit = kitHasQuote(vectors);
     std::size_t checked = 0;
     std::vector<std::string> skipped;
 
@@ -570,7 +613,7 @@ TEST_CASE("NetTest kit: the parser gives the settings and the errors of cli-vect
             commandLine += " " + argument.asString();
         }
 
-        if (needsFeature(entry)) {
+        if (needsFeature(entry) || (!quoteInKit && supersededByQuote(entry))) {
             skipped.push_back("NetTest" + commandLine);
 
             continue;
@@ -633,7 +676,7 @@ TEST_CASE("NetTest kit: the parser gives the settings and the errors of cli-vect
     }
 
     MESSAGE("cli-vectors.json: " << checked << " checked, " << skipped.size()
-                                 << " skipped (legacy, !isolate):" << skippedList);
+                                 << " skipped (legacy, delivery, !isolate, !quote):" << skippedList);
     CHECK(checked + skipped.size() == vectors["vectors"].array.size());
     CHECK(checked >= 70);
 }
@@ -883,6 +926,224 @@ TEST_CASE("NetTest kit: the pools of the instances give the table and the first 
             CHECK(trade->getTimeSequence() == packTimeSequence(epochNanos, static_cast<std::uint32_t>(at)));
         }
     }
+}
+
+TEST_CASE("NetTest kit: the first batch of Quote events of pool-vectors.json") {
+    const auto directory = kitDirectory();
+
+    if (!directory) {
+        return;
+    }
+
+    const auto vectors = kit::readJson(*directory + "/pool-vectors.json");
+    std::size_t checkedInstances = 0;
+
+    for (const auto &instance : nonEmpty(vectors["instances"])) {
+        const auto &events = instance["events"];
+
+        // A kit of an SDK before the Quote event has no Quote vectors: the instance is skipped.
+        if (!events.has("first_quotes")) {
+            continue;
+        }
+
+        ++checkedInstances;
+
+        const auto number = static_cast<std::int32_t>(instance["instance"].asInteger());
+        const auto poolSize = static_cast<std::size_t>(events["pool_size"].asInteger());
+        const auto symbols =
+            std::make_shared<const std::vector<std::string>>(generateSymbols(static_cast<std::int64_t>(poolSize)));
+
+        INFO("instance " << number);
+
+        EventPool pool(number, symbols, EventKind::QUOTE, false);
+
+        // The pooled Quote has NaN prices and sizes.
+        const auto pooled = std::dynamic_pointer_cast<Quote>(pool.poolEvent(0));
+
+        REQUIRE(pooled != nullptr);
+        CHECK(std::isnan(pooled->getBidPrice()));
+        CHECK(std::isnan(pooled->getAskPrice()));
+        CHECK(std::isnan(pooled->getBidSize()));
+        CHECK(std::isnan(pooled->getAskSize()));
+
+        // The table takes 2048 draws, then each event of the first batch takes one.
+        auto state = pool.initialState();
+
+        for (std::size_t at = 0; at < 2 * EventPool::TABLE_SIZE; ++at) {
+            EventPool::nextDraw(state);
+        }
+
+        const auto &first = nonEmpty(events["first_quotes"]);
+        constexpr std::int64_t epochNanos = 1'763'380'800'123'456'789LL;
+        EventBatch batch;
+
+        pool.fillAt(batch, first.size(), epochNanos);
+        REQUIRE(batch.size() == first.size());
+
+        for (std::size_t at = 0; at < first.size(); ++at) {
+            const auto &expected = first[at];
+            const auto draw = EventPool::nextDraw(state);
+            const auto quote = std::dynamic_pointer_cast<Quote>(batch[at]);
+            const auto symbolIndex = static_cast<std::size_t>(expected["symbol_index"].asInteger());
+            const auto row = static_cast<std::size_t>(expected["row"].asInteger());
+            const auto askRow = static_cast<std::size_t>(expected["ask_row"].asInteger());
+
+            INFO("event " << at);
+            CHECK(draw == hexValue(expected["draw"]));
+            CHECK((draw >> 32) % poolSize == symbolIndex);
+            CHECK((draw >> 8) % EventPool::TABLE_SIZE == row);
+            CHECK((row + 1) % EventPool::TABLE_SIZE == askRow);
+            REQUIRE(quote != nullptr);
+            CHECK(quote->getEventSymbol() == (*symbols)[symbolIndex]);
+            CHECK(quote->getBidPrice() == expected["bid_price"].asNumber());
+            CHECK(quote->getBidSize() == expected["bid_size"].asNumber());
+            CHECK(quote->getAskPrice() == expected["ask_price"].asNumber());
+            CHECK(quote->getAskSize() == expected["ask_size"].asNumber());
+            CHECK(quote->getBidTime() == 1'763'380'800'123LL);
+            CHECK(quote->getAskTime() == 1'763'380'800'123LL);
+            CHECK(quote->getTimeNanoPart() == 456'789);
+            CHECK(quote->getSequence() == static_cast<std::int32_t>(at));
+            CHECK(quote->getTime() == 1'763'380'800'123LL);
+        }
+    }
+
+    // The tool of the same version of the kit has the Quote vectors in the pool and the time sections together.
+    CHECK(vectors.has("quote_time") == (checkedInstances > 0));
+}
+
+TEST_CASE("NetTest kit: the time of a Quote in quote_time of pool-vectors.json") {
+    const auto directory = kitDirectory();
+
+    if (!directory) {
+        return;
+    }
+
+    const auto vectors = kit::readJson(*directory + "/pool-vectors.json");
+
+    // A kit of an SDK before the Quote event has no quote_time.
+    if (!vectors.has("quote_time")) {
+        MESSAGE("The kit has no Quote time vectors: the test is skipped");
+
+        return;
+    }
+
+    // The columns received_* are the time of a Quote that came through the native structure, with the times cut to
+    // seconds: building such a Quote needs a native dxfg quote struct, which the test does not have. Here the Quote
+    // takes the time from the pool and, with the sequence of the kit, through the setters of the public API.
+    const auto symbols = std::make_shared<const std::vector<std::string>>(generateSymbols(1));
+    EventPool pool(1, symbols, EventKind::QUOTE, false);
+    EventBatch batch;
+
+    for (const auto &entry : nonEmpty(vectors["quote_time"])) {
+        const auto epochNanos = entry["epoch_ns"].asInteger();
+        // The sequence of the kit goes over 22 bits: the pool masks it before the setter, which throws above the mask.
+        const auto sequence = static_cast<std::int32_t>(entry["sequence"].asInteger() & EventPool::SEQUENCE_MASK);
+        const auto timeMillis = entry["time_ms"].asInteger();
+        const auto nanoPart = static_cast<std::int32_t>(entry["nano_part"].asInteger());
+
+        INFO("epoch_ns " << epochNanos << " sequence " << sequence);
+        CHECK(epochNanos / 1'000'000 == timeMillis);
+        CHECK(epochNanos % 1'000'000 == nanoPart);
+        CHECK(entry["bid_time"].asInteger() == timeMillis);
+        CHECK(entry["ask_time"].asInteger() == timeMillis);
+
+        pool.fillAt(batch, 1, epochNanos);
+        REQUIRE(batch.size() == 1);
+
+        const auto stamped = std::dynamic_pointer_cast<Quote>(batch.front());
+
+        REQUIRE(stamped != nullptr);
+        CHECK(stamped->getBidTime() == entry["bid_time"].asInteger());
+        CHECK(stamped->getAskTime() == entry["ask_time"].asInteger());
+        CHECK(stamped->getTimeNanoPart() == nanoPart);
+        CHECK(stamped->getTime() == timeMillis);
+
+        Quote quote;
+
+        quote.setBidTime(entry["bid_time"].asInteger());
+        quote.setAskTime(entry["ask_time"].asInteger());
+        quote.setSequence(sequence);
+        quote.setTimeNanoPart(nanoPart);
+        CHECK(quote.getBidTime() == entry["bid_time"].asInteger());
+        CHECK(quote.getAskTime() == entry["ask_time"].asInteger());
+        CHECK(quote.getSequence() == sequence);
+        CHECK(quote.getTimeNanoPart() == nanoPart);
+        CHECK(quote.getTime() == timeMillis);
+    }
+}
+
+TEST_CASE("NetTest: the pool of Quote events and the reuse of the pool events") {
+    const auto symbols = std::make_shared<const std::vector<std::string>>(generateSymbols(3));
+    constexpr std::int64_t epochNanos = 1'763'380'800'123'456'789LL;
+    EventPool copying(1, symbols, EventKind::QUOTE, false);
+    EventPool reusing(1, symbols, EventKind::QUOTE, true);
+    EventBatch copied;
+    EventBatch reused;
+
+    copying.fillAt(copied, 50, epochNanos);
+    reusing.fillAt(reused, 50, epochNanos);
+    REQUIRE(copied.size() == 50);
+    REQUIRE(reused.size() == 50);
+
+    const auto isPoolEvent = [&symbols](const EventPool &pool, const std::shared_ptr<EventType> &event) {
+        for (std::size_t index = 0; index < symbols->size(); ++index) {
+            if (pool.poolEvent(index) == event) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    for (std::size_t at = 0; at < copied.size(); ++at) {
+        const auto copy = std::dynamic_pointer_cast<Quote>(copied[at]);
+        const auto original = std::dynamic_pointer_cast<Quote>(reused[at]);
+
+        INFO("event " << at);
+        REQUIRE(copy != nullptr);
+        REQUIRE(original != nullptr);
+        // The copies are separate objects; the reused ones are the pool objects.
+        CHECK_FALSE(isPoolEvent(copying, copied[at]));
+        CHECK(isPoolEvent(reusing, reused[at]));
+        // Both pools draw the same: the same symbols and stamps.
+        CHECK(copy->getEventSymbol() == original->getEventSymbol());
+        CHECK(copy->getBidTime() == 1'763'380'800'123LL);
+        CHECK(copy->getSequence() == static_cast<std::int32_t>(at));
+        CHECK_FALSE(std::isnan(copy->getBidPrice()));
+    }
+
+    // The pool events of the copying pool keep the defaults; the reused ones carry a stamp.
+    for (std::size_t index = 0; index < symbols->size(); ++index) {
+        const auto pooled = std::dynamic_pointer_cast<Quote>(copying.poolEvent(index));
+
+        INFO("pool event " << index);
+        REQUIRE(pooled != nullptr);
+        CHECK(pooled->getSequence() == 0);
+        CHECK(pooled->getBidTime() == 0);
+        CHECK(std::isnan(pooled->getBidPrice()));
+        CHECK(std::isnan(pooled->getAskPrice()));
+    }
+
+    const auto lastReused = std::dynamic_pointer_cast<Quote>(reused.back());
+
+    REQUIRE(lastReused != nullptr);
+    CHECK(lastReused->getSequence() == 49);
+    CHECK(lastReused->getBidTime() == 1'763'380'800'123LL);
+
+    // The sequence is the counter of the pool, wrapped by the 22-bit mask: no exception at the wrap.
+    EventPool wrapping(1, symbols, EventKind::QUOTE, true);
+    EventBatch batch;
+    constexpr std::size_t chunk = 100'000;
+    std::size_t filled = 0;
+
+    for (; filled < EventPool::SEQUENCE_MASK + 10; filled += chunk) {
+        CHECK_NOTHROW(wrapping.fillAt(batch, chunk, epochNanos));
+    }
+
+    const auto last = std::dynamic_pointer_cast<Quote>(batch.back());
+
+    REQUIRE(last != nullptr);
+    CHECK(last->getSequence() == static_cast<std::int32_t>((filled - 1) & EventPool::SEQUENCE_MASK));
 }
 
 TEST_CASE("NetTest: the pool of TimeAndSale events and the reuse of the pool events") {

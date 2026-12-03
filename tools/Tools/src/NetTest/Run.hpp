@@ -136,6 +136,10 @@ std::vector<std::string> consumerSlice(const std::vector<std::string> &symbols, 
 /// in Trade::getTimeSequence() or TimeAndSale::getIndex() (packTimeSequence()).
 std::int64_t eventLagNanos(std::int64_t nowNanos, std::int64_t packedTime, std::int32_t nanoPart);
 
+/// The e2e lag in nanoseconds of an event time in milliseconds and its nano part: `nowNanos - (timeMillis * 1000000 +
+/// nanoPart)`; a Quote gives them in Quote::getTime() and Quote::getTimeNanoPart().
+std::int64_t lagNanos(std::int64_t nowNanos, std::int64_t timeMillis, std::int32_t nanoPart);
+
 /// Sets the system properties of the settings (-D) in the command line order. Returns false and fills `error` on a
 /// failure.
 bool applySystemProperties(const Settings &settings, std::string &error);

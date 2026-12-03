@@ -347,8 +347,10 @@ struct Parser {
                 settings.event = EventKind::TRADE;
             } else if (value == "TimeAndSale") {
                 settings.event = EventKind::TIME_AND_SALE;
+            } else if (value == "Quote") {
+                settings.event = EventKind::QUOTE;
             } else {
-                return fail(flag + " is Trade or TimeAndSale: '" + value + "'");
+                return fail(flag + " is Trade, TimeAndSale or Quote: '" + value + "'");
             }
 
             return true;
@@ -432,8 +434,8 @@ struct Parser {
 
         const auto event = eventName(settings.event);
 
-        if (settings.collector == Collector::TICKER && settings.event != EventKind::TRADE) {
-            return fail("-c ticker needs --event Trade: " + event + " has no ticker contract");
+        if (settings.collector == Collector::TICKER && !isLasting(settings.event)) {
+            return fail("-c ticker needs --event Trade or Quote: " + event + " has no ticker contract");
         }
 
         // Without --role, -c selects a role that receives its contract; without -c, either role of the mode is valid.
@@ -448,8 +450,8 @@ struct Parser {
             if (role == Role::STREAM_PUBLISHER || role == Role::STREAM_FEED) {
                 return fail("--role " + roleName(role) + " conflicts with -c ticker for " + event);
             }
-        } else if (role == Role::FEED && settings.event == EventKind::TRADE) {
-            // FEED receives Trade through the ticker contract, not the stream contract of -c stream.
+        } else if (role == Role::FEED && isLasting(settings.event)) {
+            // FEED receives Trade and Quote through the ticker contract, not the stream contract of -c stream.
             return fail("--role " + roleName(role) + " conflicts with -c stream for " + event);
         }
 
@@ -704,12 +706,25 @@ std::string collectorName(Collector collector) {
 }
 
 std::string eventName(EventKind event) {
-    return event == EventKind::TRADE ? "Trade" : "TimeAndSale";
+    switch (event) {
+    case EventKind::TRADE:
+        return "Trade";
+    case EventKind::TIME_AND_SALE:
+        return "TimeAndSale";
+    case EventKind::QUOTE:
+        return "Quote";
+    }
+
+    return "Trade";
+}
+
+bool isLasting(EventKind event) {
+    return event == EventKind::TRADE || event == EventKind::QUOTE;
 }
 
 bool isConflated(const Settings &settings) {
     return settings.mode == Mode::CONSUMER && endpointRole(settings) == Role::FEED &&
-           settings.event == EventKind::TRADE;
+           isLasting(settings.event);
 }
 
 ParsedSettings parseArguments(const std::vector<std::string> &args) {
@@ -744,7 +759,7 @@ std::string usageText() {
                "  -c, --collector <contract>\n"
                "                       stream or ticker: the contract that the consumer receives and the\n"
                "                       default roles (none: PUBLISHER and STREAM_FEED)\n"
-               "  --event <type>       Trade (default) or TimeAndSale\n"
+               "  --event <type>       Trade (default), TimeAndSale or Quote\n"
                "  --role <role>        PUBLISHER or STREAM_PUBLISHER on p, FEED or STREAM_FEED on c\n"
                "  --batch <n>          p: the events per publishing call, default 100\n"
                "  --reuse              p: republish the pre-built events in place instead of copying them\n"

@@ -102,6 +102,7 @@ option(DXFCXX_BUILD_FUZZERS "Build the libFuzzer targets in fuzz/ (Clang only; i
 option(DXFCXX_DYNAMICALLY_LINK_UNIT_TESTS "Dynamically link unit tests" OFF)
 option(DXFCXX_ENABLE_NETWORK_TESTS "Build the unit tests that connect to a local QDS server with a test tape (CTest label: network; on Linux CTest starts the server with the Tools)" OFF)
 set(DXFCXX_NETWORK_TEST_PORT "17300" CACHE STRING "The port of the local server of the network tests")
+set(DXFCXX_NETTEST_KIT_DIR "" CACHE PATH "Overrides the directory of the NetTest kit (cli-vectors.json, pool-vectors.json, nettest-summary.schema.json) of the tests; empty: the kit of the Graal Native SDK archive")
 option(DXFCXX_BUILD_SAMPLES "Build samples" ${DXFCXX_IS_ROOT_PROJECT})
 option(DXFCXX_DYNAMICALLY_LINK_SAMPLES "Dynamically link samples" OFF)
 set(DXFCXX_BUILD_UI_SAMPLES "AUTO" CACHE STRING "Build the UI samples (Dear ImGui, GLFW, OpenGL): AUTO when their dependencies are found, ON (fail without them) or OFF")

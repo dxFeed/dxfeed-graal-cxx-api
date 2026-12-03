@@ -29,6 +29,7 @@ enum class Mode {
 enum class EventKind {
     TRADE,
     TIME_AND_SALE,
+    QUOTE,
 };
 
 /// The contract of -c: what the consumer receives, and through it the default roles of the endpoints.
@@ -127,11 +128,15 @@ std::string roleName(Role role);
 /// The name of a contract (`stream`, `ticker`).
 std::string collectorName(Collector collector);
 
-/// The name of an event type (`Trade`, `TimeAndSale`).
+/// The name of an event type (`Trade`, `TimeAndSale`, `Quote`).
 std::string eventName(EventKind event);
 
-/// Whether the consumer receives conflated events: the role FEED with Trade, which it receives through the ticker
-/// contract. Always false on `p`.
+/// Whether the event type is a lasting one: it has the ticker contract, which keeps the last event per symbol (Trade
+/// and Quote).
+bool isLasting(EventKind event);
+
+/// Whether the consumer receives conflated events: the role FEED with a lasting event (Trade or Quote), which it
+/// receives through the ticker contract. Always false on `p`.
 bool isConflated(const Settings &settings);
 
 /// The usage text with the line `spec_version nettest/1`.

@@ -633,6 +633,28 @@ TEST_CASE("NetTest: SIGINT and SIGTERM request the stop and the previous handler
     }
 }
 
+TEST_CASE("NetTest: the e2e lag of a Quote comes from its time in milliseconds and the nano part") {
+    const std::int64_t eventNanos = 1'700'000'000'123'456'789;
+    const auto timeMillis = eventNanos / 1'000'000;
+    const auto nanoPart = static_cast<std::int32_t>(eventNanos % 1'000'000);
+
+    CHECK(lagNanos(eventNanos + 2'500, timeMillis, nanoPart) == 2'500);
+    CHECK(lagNanos(eventNanos, timeMillis, nanoPart) == 0);
+    // Without the nano part the event seems older by it.
+    CHECK(lagNanos(eventNanos, timeMillis, 0) == nanoPart);
+    CHECK(lagNanos(eventNanos - 1'000, timeMillis, nanoPart) == -1'000);
+
+    // The lag of a Quote with the bid and the ask time of the pool is the lag of its time as Quote::getTime() gives it;
+    // the sequence, which shares a field with the milliseconds, does not change it.
+    Quote quote;
+
+    quote.setBidTime(timeMillis);
+    quote.setAskTime(timeMillis);
+    quote.setSequence(7);
+    quote.setTimeNanoPart(nanoPart);
+    CHECK(lagNanos(eventNanos + 500, quote.getTime(), quote.getTimeNanoPart()) == 500);
+}
+
 TEST_CASE("NetTest: the e2e lag comes from the packed time and the nano part of the event") {
     // 2023-11-14T22:13:20.123456789Z: the packed time keeps the milliseconds, the nano part the rest.
     const std::int64_t eventNanos = 1'700'000'000'123'456'789;
@@ -838,6 +860,59 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer of TimeAndSale measures t
     CHECK(meanLagNanos < maxMeanLagNanos);
 }
 
+// The time of a Quote comes from its getTime() and getTimeNanoPart(): the consumer of --event Quote measures a positive
+// small lag and, with the nano part set by the producer, does not stop on nano_missing; the summary names the event.
+TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer of Quote measures the e2e lag") {
+#ifdef DXFCXX_SANITIZERS_ENABLED
+    constexpr std::int64_t maxMeanLagNanos = 5'000'000'000;
+#else
+    constexpr std::int64_t maxMeanLagNanos = 1'000'000'000;
+#endif
+    std::vector<std::string> contract;
+
+    // Without -c the consumer is STREAM_FEED (the stream contract); -c ticker makes it FEED (the ticker contract).
+    SUBCASE("the stream contract") {
+    }
+
+    SUBCASE("the ticker contract") {
+        contract = {"-c", "ticker"};
+    }
+
+    const auto port = test::findFreeLoopbackPort();
+    std::vector<std::string> producerArgs{"p", listenAddress(port), "-S", "10", "--event", "Quote", "-r", "*/1000"};
+
+    producerArgs.insert(producerArgs.end(), contract.begin(), contract.end());
+
+    BackgroundProducer producer(producerArgs);
+
+    REQUIRE(waitListening(port));
+
+    std::vector<std::string> consumerArgs{"c", clientAddress(port), "-S", "10", "--event", "Quote", "--duration", "3s"};
+
+    consumerArgs.insert(consumerArgs.end(), contract.begin(), contract.end());
+
+    const auto settings = settingsOf(consumerArgs);
+
+    CHECK(isConflated(settings) == !contract.empty());
+
+    StopControl stop;
+    std::ostringstream out;
+    const auto result = runConsumer(settings, symbolsOf(settings), stop, out);
+    const auto &produced = producer.finish();
+
+    CHECK_MESSAGE(produced.exitCode == 0, produced.error);
+    // The status of the run is not nano_missing: the exit code is 0.
+    REQUIRE_MESSAGE(result.exitCode == 0, result.error);
+    CHECK(result.symbolsSeen == 10);
+    REQUIRE(result.records > 0);
+    CHECK(result.lags.count == result.records);
+
+    const auto meanLagNanos = result.lags.sum / result.lags.count;
+
+    CHECK(meanLagNanos > 0);
+    CHECK(meanLagNanos < maxMeanLagNanos);
+}
+
 // With open connections and no records the watchdog stops the consumer: the events of the producer are of another type.
 TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the watchdog stops the consumer without records after the connection") {
     const auto port = test::findFreeLoopbackPort();
@@ -994,25 +1069,35 @@ kit::Json readSummary(const std::string &file) {
     CHECK_FALSE(std::filesystem::exists(file + ".tmp"));
 
     const auto text = kit::readText(file);
+    const auto summary = kit::JsonReader(text).read();
     const std::string directory = DXFCXX_NETTEST_KIT_DIR;
 
     if (std::filesystem::is_directory(directory)) {
-        std::vector<std::string> errors;
+        const auto schemaText = kit::readText(directory + "/nettest-summary.schema.json");
 
-        kit::checkSchema(kit::JsonReader(text).read(), kit::readJson(directory + "/nettest-summary.schema.json"), "$",
-                         errors);
+        // The schema of a kit before the Quote event lists no Quote in config.event: a summary of a Quote run is not
+        // checked against it.
+        // TODO: remove the exception after the upgrade to Graal Native SDK 3.20.0, whose schema has Quote.
+        const bool quoteRun = summary.has("config") && summary["config"].has("event") &&
+                              summary["config"]["event"].asString() == "Quote";
 
-        std::string joined;
+        if (!quoteRun || schemaText.find("\"Quote\"") != std::string::npos) {
+            std::vector<std::string> errors;
 
-        for (const auto &error : errors) {
-            joined += error + "; ";
+            kit::checkSchema(summary, kit::JsonReader(schemaText).read(), "$", errors);
+
+            std::string joined;
+
+            for (const auto &error : errors) {
+                joined += error + "; ";
+            }
+
+            INFO(text);
+            CHECK_MESSAGE(errors.empty(), joined);
         }
-
-        INFO(text);
-        CHECK_MESSAGE(errors.empty(), joined);
     }
 
-    return kit::JsonReader(text).read();
+    return summary;
 }
 
 // The records of the intervals of a summary.
@@ -1115,6 +1200,37 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the summaries of the producer and the 
 
     CHECK(producerSummary["side"].asString() == "producer");
     CHECK(intervalRecords(producerSummary) == producerSummary["records"].asInteger());
+}
+
+// The summaries of the Quote run name the event in the configuration.
+TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the summaries of a Quote run have the event Quote") {
+    const auto port = test::findFreeLoopbackPort();
+    BackgroundProducer producer({"p", listenAddress(port), "-S", "10", "--event", "Quote", "-r", "*/1000"});
+
+    REQUIRE(waitListening(port));
+
+    const auto file = summaryFile("nettest-summary-quote.json");
+    std::ostringstream out;
+    std::ostringstream err;
+    const auto exitCode = NetTestTool::runProcess(
+        {"c", clientAddress(port), "-S", "10", "--event", "Quote", "--duration", "3s", "--summary", file}, out, err);
+    const auto &produced = producer.finish();
+
+    REQUIRE_MESSAGE(exitCode == 0, err.str());
+    REQUIRE_MESSAGE(produced.exitCode == 0, produced.error);
+
+    const auto consumer = readSummary(file);
+
+    CHECK(consumer["status"].asString() == "ok");
+    CHECK(consumer["config"]["event"].asString() == "Quote");
+    CHECK(consumer["records"].asInteger() > 0);
+
+    const auto producerFile = summaryFile("nettest-summary-quote-p.json");
+    std::string error;
+
+    REQUIRE_MESSAGE(writeSummary(producerFile, formatSummary(producer.settings, produced.report, SummaryStatus{}), error),
+                    error);
+    CHECK(readSummary(producerFile)["config"]["event"].asString() == "Quote");
 }
 
 TEST_CASE_FIXTURE(ToolsProcess, "NetTest: a failure before the run writes the summary with the status error") {

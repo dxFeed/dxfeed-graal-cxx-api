@@ -38,6 +38,20 @@ void stamp(TimeAndSale &sale, std::int64_t packed, std::int32_t nanoPart, double
     sale.setSize(size);
 }
 
+// A Quote takes the time of the batch in milliseconds as both bid and ask time, and the sequence through its setter:
+// the setters of the times keep the sequence in the packed field and the other way round.
+void stamp(Quote &quote, std::int64_t timeMillis, std::int32_t nanoPart, std::uint32_t sequence, double bidPrice,
+           double bidSize, double askPrice, double askSize) {
+    quote.setBidTime(timeMillis);
+    quote.setAskTime(timeMillis);
+    quote.setSequence(static_cast<std::int32_t>(sequence & EventPool::SEQUENCE_MASK));
+    quote.setTimeNanoPart(nanoPart);
+    quote.setBidPrice(bidPrice);
+    quote.setBidSize(bidSize);
+    quote.setAskPrice(askPrice);
+    quote.setAskSize(askSize);
+}
+
 } // namespace
 
 std::int64_t packTimeSequence(std::int64_t epochNanos, std::uint32_t sequence) {
@@ -84,6 +98,9 @@ EventPool::EventPool(std::int32_t instance, Symbols symbols, EventKind kind, boo
     for (const auto &symbol : *symbols_) {
         if (kind_ == EventKind::TRADE) {
             events_.push_back(std::make_shared<Trade>(symbol));
+        } else if (kind_ == EventKind::QUOTE) {
+            // The prices and the sizes of a new Quote are NaN.
+            events_.push_back(std::make_shared<Quote>(symbol));
         } else {
             events_.push_back(std::make_shared<TimeAndSale>(symbol));
         }
@@ -99,6 +116,7 @@ void EventPool::fillAt(EventBatch &batch, std::size_t count, std::int64_t epochN
 
     batch.reserve(count);
 
+    const auto timeMillis = epochNanos / NANOS_PER_MILLI;
     const auto nanoPart = static_cast<std::int32_t>(epochNanos % NANOS_PER_MILLI);
     const auto poolSize = static_cast<std::uint64_t>(events_.size());
 
@@ -106,19 +124,27 @@ void EventPool::fillAt(EventBatch &batch, std::size_t count, std::int64_t epochN
         const auto draw = nextDraw(random_);
         const auto &source = events_[static_cast<std::size_t>((draw >> 32) % poolSize)];
         const auto row = static_cast<std::size_t>((draw >> 8) % TABLE_SIZE);
-        const auto packed = packTimeSequence(epochNanos, sequence_++);
+        const auto sequence = sequence_++;
 
-        if (kind_ == EventKind::TRADE) {
+        if (kind_ == EventKind::QUOTE) {
+            // The ask comes from the next row of the table: no additional draw.
+            const auto askRow = (row + 1) % TABLE_SIZE;
+            auto event = reuse_ ? std::static_pointer_cast<Quote>(source)
+                                : std::make_shared<Quote>(*std::static_pointer_cast<Quote>(source));
+
+            stamp(*event, timeMillis, nanoPart, sequence, prices_[row], sizes_[row], prices_[askRow], sizes_[askRow]);
+            batch.push_back(std::move(event));
+        } else if (kind_ == EventKind::TRADE) {
             auto event = reuse_ ? std::static_pointer_cast<Trade>(source)
                                 : std::make_shared<Trade>(*std::static_pointer_cast<Trade>(source));
 
-            stamp(*event, packed, nanoPart, prices_[row], sizes_[row]);
+            stamp(*event, packTimeSequence(epochNanos, sequence), nanoPart, prices_[row], sizes_[row]);
             batch.push_back(std::move(event));
         } else {
             auto event = reuse_ ? std::static_pointer_cast<TimeAndSale>(source)
                                 : std::make_shared<TimeAndSale>(*std::static_pointer_cast<TimeAndSale>(source));
 
-            stamp(*event, packed, nanoPart, prices_[row], sizes_[row]);
+            stamp(*event, packTimeSequence(epochNanos, sequence), nanoPart, prices_[row], sizes_[row]);
             batch.push_back(std::move(event));
         }
     }

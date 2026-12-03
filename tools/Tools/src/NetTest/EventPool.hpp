@@ -17,7 +17,7 @@
 
 namespace dxfcpp::tools::nettest {
 
-/// The events of one publishing call (Trade or TimeAndSale, by the kind of the pool).
+/// The events of one publishing call (Trade, TimeAndSale or Quote, by the kind of the pool).
 using EventBatch = std::vector<std::shared_ptr<EventType>>;
 
 /// Packs the time and the sequence as Trade::getTimeSequence() and TimeAndSale::getIndex() do: the seconds in the
