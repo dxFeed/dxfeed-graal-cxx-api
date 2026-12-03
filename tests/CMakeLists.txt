@@ -170,10 +170,14 @@ foreach (DXFC_TEST_SOURCE ${DXFC_TEST_SOURCES})
     endif ()
 
     # The tests of NetTest read the kit of its specification from the archive of the Graal Native SDK (the stub of the
-    # SDK has no kit: the tests skip then).
+    # SDK has no kit: the tests skip then) or from the directory of the cache variable DXFCXX_NETTEST_KIT_DIR.
     if (DXFC_TEST_SOURCE MATCHES "^tools/NetTest")
-        target_compile_definitions(${DXFC_TEST_BASENAME} PRIVATE
-                DXFCXX_NETTEST_KIT_DIR="$<TARGET_PROPERTY:DxFeedGraalNativeSdk,INTERFACE_INCLUDE_DIRECTORIES>/docs/wrapper-guide/nettest")
+        if (DXFCXX_NETTEST_KIT_DIR)
+            target_compile_definitions(${DXFC_TEST_BASENAME} PRIVATE DXFCXX_NETTEST_KIT_DIR="${DXFCXX_NETTEST_KIT_DIR}")
+        else ()
+            target_compile_definitions(${DXFC_TEST_BASENAME} PRIVATE
+                    DXFCXX_NETTEST_KIT_DIR="$<TARGET_PROPERTY:DxFeedGraalNativeSdk,INTERFACE_INCLUDE_DIRECTORIES>/docs/wrapper-guide/nettest")
+        endif ()
 
         if (DXFCXX_USE_DXFG_STUB)
             target_compile_definitions(${DXFC_TEST_BASENAME} PRIVATE DXFCXX_NETTEST_SDK_STUB=1)

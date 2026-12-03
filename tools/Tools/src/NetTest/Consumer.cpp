@@ -151,6 +151,20 @@ class ConsumerState {
     }
 };
 
+// The event type of the subscription of a consumer.
+const EventTypeEnum &eventTypeOf(EventKind kind) {
+    switch (kind) {
+    case EventKind::QUOTE:
+        return Quote::TYPE;
+    case EventKind::TIME_AND_SALE:
+        return TimeAndSale::TYPE;
+    case EventKind::TRADE:
+        break;
+    }
+
+    return Trade::TYPE;
+}
+
 // The listener of one consumer instance: counts the records, sums their e2e lags and marks the symbols of its slice; it
 // runs on the threads of the SDK.
 class ConsumerListener {
@@ -207,9 +221,7 @@ class ConsumerListener {
             seenLock.lock();
         }
 
-        const auto take = [&](std::int64_t packed, std::int32_t nanoPart, const std::string &symbol) {
-            const auto lag = eventLagNanos(now, packed, nanoPart);
-
+        const auto takeLag = [&](std::int64_t lag, std::int32_t nanoPart, const std::string &symbol) {
             lags.add(lag);
             values.push_back(lag);
 
@@ -222,11 +234,21 @@ class ConsumerListener {
             }
         };
 
+        const auto take = [&](std::int64_t packed, std::int32_t nanoPart, const std::string &symbol) {
+            takeLag(eventLagNanos(now, packed, nanoPart), nanoPart, symbol);
+        };
+
         // The events of another class are skipped.
         for (const auto &event : events) {
             if (kind_ == EventKind::TRADE) {
                 if (const auto *trade = dynamic_cast<const Trade *>(event.get()); trade != nullptr) {
                     take(trade->getTimeSequence(), trade->getTimeNanoPart(), trade->getEventSymbol());
+                }
+            } else if (kind_ == EventKind::QUOTE) {
+                if (const auto *quote = dynamic_cast<const Quote *>(event.get()); quote != nullptr) {
+                    const auto nanoPart = quote->getTimeNanoPart();
+
+                    takeLag(lagNanos(now, quote->getTime(), nanoPart), nanoPart, quote->getEventSymbol());
                 }
             } else if (const auto *sale = dynamic_cast<const TimeAndSale *>(event.get()); sale != nullptr) {
                 take(sale->getIndex(), sale->getTimeNanoPart(), sale->getEventSymbol());
@@ -278,8 +300,7 @@ struct Consumer {
     void create(const Settings &settings, const std::shared_ptr<ConsumerState> &state, std::size_t index,
                 const std::vector<std::string> &slice) {
         endpoint = buildEndpoint(settings, name);
-        subscription = endpoint->getFeed()->createSubscription(settings.event == EventKind::TRADE ? Trade::TYPE
-                                                                                                  : TimeAndSale::TYPE);
+        subscription = endpoint->getFeed()->createSubscription(eventTypeOf(settings.event));
 
         auto listener = std::make_shared<ConsumerListener>(state, index, settings.event, slice);
 
@@ -364,6 +385,10 @@ std::vector<std::string> consumerSlice(const std::vector<std::string> &symbols, 
 std::int64_t eventLagNanos(std::int64_t nowNanos, std::int64_t packedTime, std::int32_t nanoPart) {
     const auto timeMillis = (packedTime >> 32) * 1000 + ((packedTime >> 22) & 0x3FF);
 
+    return lagNanos(nowNanos, timeMillis, nanoPart);
+}
+
+std::int64_t lagNanos(std::int64_t nowNanos, std::int64_t timeMillis, std::int32_t nanoPart) {
     return nowNanos - (timeMillis * 1'000'000 + nanoPart);
 }
 
