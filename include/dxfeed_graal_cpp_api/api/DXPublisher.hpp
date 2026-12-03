@@ -173,14 +173,14 @@ struct DXFCPP_EXPORT DXPublisher : SharedEntity {
     void publishEvents(EventsCollection &&events) const
 #if __cpp_concepts
         requires requires {
-            { std::begin(std::forward<EventsCollection>(events)) };
+            { std::begin(events) };
 
-            { std::end(std::forward<EventsCollection>(events)) };
+            { std::end(events) };
         }
 #endif
     {
-        this->template publishEvents<decltype(std::begin(std::forward<EventsCollection>(events)))>(
-            std::begin(std::forward<EventsCollection>(events)), std::end(std::forward<EventsCollection>(events)));
+        // No std::forward: the collection is only iterated, and forwarding it twice in one call is a use after move.
+        this->template publishEvents<decltype(std::begin(events))>(std::begin(events), std::end(events));
     }
 
     /**

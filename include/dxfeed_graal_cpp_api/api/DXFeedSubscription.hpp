@@ -248,14 +248,11 @@ class DXFCPP_EXPORT DXFeedSubscription : public RequireMakeShared<DXFeedSubscrip
     explicit DXFeedSubscription(LockExternalConstructionTag tag, EventTypesCollection &&eventTypes)
 #if __cpp_concepts
         requires requires {
-            {
-                DXFeedSubscription(tag, std::begin(std::forward<EventTypesCollection>(eventTypes)),
-                                   std::end(std::forward<EventTypesCollection>(eventTypes)))
-            };
+            { DXFeedSubscription(tag, std::begin(eventTypes), std::end(eventTypes)) };
         }
 #endif
-        : DXFeedSubscription(tag, std::begin(std::forward<EventTypesCollection>(eventTypes)),
-                             std::end(std::forward<EventTypesCollection>(eventTypes))) {
+        // No std::forward: the collection is only iterated, and forwarding it twice in one call is a use after move.
+        : DXFeedSubscription(tag, std::begin(eventTypes), std::end(eventTypes)) {
     }
 
     ///
@@ -987,15 +984,11 @@ class DXFCPP_EXPORT DXFeedTimeSeriesSubscription : public RequireMakeShared<DXFe
         EventTypesCollection &&eventTypes, JavaObjectHandle<DXFeedSubscription> &&handle)
 #if __cpp_concepts
         requires requires {
-            {
-                DXFeedTimeSeriesSubscription(tag, std::begin(std::forward<EventTypesCollection>(eventTypes)),
-                                             std::end(std::forward<EventTypesCollection>(eventTypes)),
-                                             std::move(handle))
-            };
+            { DXFeedTimeSeriesSubscription(tag, std::begin(eventTypes), std::end(eventTypes), std::move(handle)) };
         }
 #endif
-        : DXFeedTimeSeriesSubscription(tag, std::begin(std::forward<EventTypesCollection>(eventTypes)),
-                                       std::end(std::forward<EventTypesCollection>(eventTypes)), std::move(handle)) {
+        // No std::forward: the collection is only iterated, and forwarding it twice in one call is a use after move.
+        : DXFeedTimeSeriesSubscription(tag, std::begin(eventTypes), std::end(eventTypes), std::move(handle)) {
     }
 
     ///
