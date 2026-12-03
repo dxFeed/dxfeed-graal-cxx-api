@@ -482,6 +482,9 @@ static inline void dxfc_quote_init(DXFC_OUT dxfc_quote_t *quote) {
     const double not_a_number = std::numeric_limits<double>::quiet_NaN();
 #else
     // The quiet NaN of IEEE 754, without <math.h>: older Windows SDKs define NAN by an overflowing constant expression.
+    // Reading the other member of a union is defined in C (C11 6.5.2.3). The bits assume that double is IEEE 754
+    // binary64 with the byte order of uint64_t and the NaN encoding of IEEE 754-2008, as on every platform of the
+    // library; on MIPS with the legacy NaN encoding and on PA-RISC they are a signaling NaN, still a NaN for isnan().
     const union {
         uint64_t bits;
         double value;
