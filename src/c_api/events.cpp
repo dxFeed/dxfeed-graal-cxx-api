@@ -140,6 +140,52 @@ SymbolWrapper toCxxSymbol(const dxfc_symbol_t *symbol) {
     }
 }
 
+std::vector<EventTypeEnum> toCxxEventTypes(const dxfc_event_type_t *eventTypes, std::size_t size) {
+    requireNotNull(eventTypes, "event_types");
+
+    if (size == 0) {
+        throw CApiError(DXFC_EC_INVALID_ARGUMENT, "event_types is empty");
+    }
+
+    std::vector<EventTypeEnum> result{};
+
+    result.reserve(size);
+
+    for (std::size_t i = 0; i < size; i++) {
+        switch (eventTypes[i]) {
+        case DXFC_ET_QUOTE:
+            result.push_back(EventTypeEnum::QUOTE);
+            break;
+        default:
+            throw CApiError(DXFC_EC_INVALID_ARGUMENT, "event_types[" + std::to_string(i) + "] is " +
+                                                          std::to_string(eventTypes[i]) + ", not a type of an event");
+        }
+    }
+
+    return result;
+}
+
+void quoteToCApi(const Quote &quote, dxfc_quote_t &result) {
+    dxfc_quote_init(&result);
+
+    // The stored members as they are: the getters of Quote derive the times and the sequence from them.
+    const std::unique_ptr<void, decltype(&Quote::freeGraal)> graal{quote.toGraal(), &Quote::freeGraal};
+    const auto *graalQuote = static_cast<const dxfg_v4_quote_t *>(graal.get());
+
+    result.event.event_symbol = quote.getEventSymbol().c_str();
+    result.event.event_time = graalQuote->market_event.event_time;
+    result.time_millis_sequence = graalQuote->time_millis_sequence;
+    result.time_nano_part = graalQuote->time_nano_part;
+    result.bid_time = graalQuote->bid_time;
+    result.bid_exchange_code = static_cast<std::uint16_t>(graalQuote->bid_exchange_code);
+    result.bid_price = graalQuote->bid_price;
+    result.bid_size = graalQuote->bid_size;
+    result.ask_time = graalQuote->ask_time;
+    result.ask_exchange_code = static_cast<std::uint16_t>(graalQuote->ask_exchange_code);
+    result.ask_price = graalQuote->ask_price;
+    result.ask_size = graalQuote->ask_size;
+}
+
 } // namespace c_api
 
 DXFCPP_END_NAMESPACE

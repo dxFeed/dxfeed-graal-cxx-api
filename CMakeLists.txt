@@ -1093,7 +1093,7 @@ else ()
 endif ()
 
 set(DXFC_SOURCES src/c_api/LastError.cpp src/c_api/errors.cpp src/c_api/endpoint.cpp src/c_api/events.cpp
-        src/c_api/publisher.cpp src/c_api/system.cpp)
+        src/c_api/feed.cpp src/c_api/publisher.cpp src/c_api/subscription.cpp src/c_api/system.cpp)
 
 add_library(dxFeedGraalCApi SHARED ${DXFC_SOURCES})
 add_library(dxFeedGraalCApi_static STATIC ${DXFC_SOURCES})

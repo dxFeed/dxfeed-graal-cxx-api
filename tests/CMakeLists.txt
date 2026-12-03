@@ -666,7 +666,8 @@ foreach (DXFC_EXIT_VARIANT IN LISTS DXFC_EXIT_VARIANTS)
     endforeach ()
 
     # The shared C API library at exit, with the C++ library of the variant: c-api-endpoint uses only the C API,
-    # two-libraries both, each with its own Graal isolate (C_API.md, "Two instances in one process").
+    # c-api-subscription too, with a live subscription, two-libraries both, each with its own Graal isolate
+    # (C_API.md, "Two instances in one process").
     set(DXFC_C_API_EXIT_TARGET dxFeedGraalCxxApi_CApiExit_${DXFC_EXIT_VARIANT})
     add_executable(${DXFC_C_API_EXIT_TARGET} exit/CApiExitTest.cpp)
     list(APPEND DXFC_TEST_TARGETS ${DXFC_C_API_EXIT_TARGET})
@@ -685,7 +686,7 @@ foreach (DXFC_EXIT_VARIANT IN LISTS DXFC_EXIT_VARIANTS)
     target_link_libraries(${DXFC_C_API_EXIT_TARGET} PRIVATE dxfcxx_mingw_debug_link_options_interface dxfcxx_warnings)
     set_target_properties(${DXFC_C_API_EXIT_TARGET} PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
 
-    foreach (DXFC_EXIT_SCENARIO c-api-endpoint two-libraries after-shutdown)
+    foreach (DXFC_EXIT_SCENARIO c-api-endpoint c-api-subscription two-libraries after-shutdown)
         set(DXFC_EXIT_TEST ${DXFC_C_API_EXIT_TARGET}_${DXFC_EXIT_SCENARIO})
         add_test(NAME ${DXFC_EXIT_TEST} COMMAND ${DXFC_C_API_EXIT_TARGET} ${DXFC_EXIT_SCENARIO})
         set_tests_properties(${DXFC_EXIT_TEST} PROPERTIES TIMEOUT 60)

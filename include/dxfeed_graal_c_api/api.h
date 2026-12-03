@@ -387,6 +387,11 @@ typedef struct dxfc_dxfeed_s *dxfc_dxfeed_t;
 typedef struct dxfc_dxpublisher_s *dxfc_dxpublisher_t;
 
 /**
+ * The handle of a subscription to events, released by dxfc_dxfeedsubscription_free(). See dxfc_dxendpoint_t.
+ */
+typedef struct dxfc_dxfeedsubscription_s *dxfc_dxfeedsubscription_t;
+
+/**
  * @brief The type of an event: one of the constants `DXFC_ET_*`.
  *
  * A fixed-width integer rather than an enumeration, so that the layout of the event structures does not depend on the
@@ -578,6 +583,24 @@ typedef struct dxfc_symbol_t {
     /// other kinds.
     const char *string;
 } dxfc_symbol_t;
+
+/**
+ * @brief The listener of the events of a subscription.
+ *
+ * <p>A call gets the events of one notification: an array of pointers to the headers of the events. The events, their
+ * strings and the array belong to the library and are valid only until the listener returns: copy what is needed
+ * later. The type of an event tells its structure (DXFC_ET_QUOTE: dxfc_quote_t). Its `struct_size` is the size of the
+ * structure of the library, which may be larger than the one the caller was compiled with: the members the caller
+ * knows are there, and newer members are read only after checking `struct_size`.
+ *
+ * @param subscription The subscription of the events
+ * @param events The pointers to the events
+ * @param size The number of the events, at least 1
+ * @param user_data The `user_data` passed with the listener to dxfc_dxfeedsubscription_add_event_listener()
+ * @see dxfc_dxfeedsubscription_add_event_listener()
+ */
+typedef void (*dxfc_dxfeedsubscription_event_listener)(dxfc_dxfeedsubscription_t subscription,
+                                                       const dxfc_event_t *const *events, size_t size, void *user_data);
 
 /**
  * Creates a new dxFeed endpoint's builder instance.
@@ -958,12 +981,16 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_remove_state_change_listener(
     dxfc_dxendpoint_t endpoint, dxfc_dxendpoint_state_change_listener listener);
 
 /**
- * Returns the feed of this endpoint. Not implemented yet: the function returns DXFC_EC_NOT_IMPLEMENTED and does not
- * write `*feed`.
+ * Returns the feed of this endpoint.
+ *
+ * <p>The feed handle is borrowed from the endpoint handle, as the publisher handle (dxfc_dxendpoint_get_publisher()):
+ * every call with the same endpoint handle returns the same feed handle, another handle of the same endpoint gets a
+ * feed handle of its own, and dxfc_dxendpoint_free() of the endpoint handle releases it. A closed endpoint returns its
+ * feed too; creating or attaching a subscription through it returns DXFC_EC_ILLEGAL_STATE.
  *
  * @param endpoint The dxFeed endpoint
  * @param[out] feed The feed
- * @return DXFC_EC_NOT_IMPLEMENTED, or another error code: the reason is in the last error (dxfc_get_last_error()).
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_feed(dxfc_dxendpoint_t endpoint, DXFC_OUT dxfc_dxfeed_t *feed);
 
@@ -992,8 +1019,9 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_get_publisher(dxfc_dxendpoint_t en
  * thread when the function is called from a callback of the library); the default endpoint of
  * dxfc_dxendpoint_get_instance() stays open. The listeners are removed before the endpoint is closed, so they do not
  * receive the DXFC_DXENDPOINT_STATE_CLOSED notification: close the endpoint first (dxfc_dxendpoint_close()) to see it.
- * The handle is invalid afterwards, even when the function fails, and so is the publisher handle borrowed from it
- * (dxfc_dxendpoint_get_publisher()).
+ * The handle is invalid afterwards, even when the function fails, and so are the feed and the publisher handles
+ * borrowed from it (dxfc_dxendpoint_get_feed(), dxfc_dxendpoint_get_publisher()). The subscriptions created through the
+ * feed stay valid until dxfc_dxfeedsubscription_free(); a closed endpoint passes no events to them.
  *
  * @param endpoint The dxFeed endpoint to free
  * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
@@ -1021,6 +1049,158 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_free(dxfc_dxendpoint_t endpoint);
  */
 DXFC_EXPORT dxfc_error_code_t dxfc_dxpublisher_publish_events(dxfc_dxpublisher_t publisher,
                                                               const dxfc_event_t *const *events, size_t size);
+
+/**
+ * Creates a subscription to the events of the given types and attaches it to this feed, as
+ * dxfc_dxfeedsubscription_create() followed by dxfc_dxfeed_attach_subscription().
+ *
+ * <p>The feed of a closed endpoint returns DXFC_EC_ILLEGAL_STATE: Java would create a subscription that never receives
+ * events.
+ *
+ * @param feed The feed, see dxfc_dxendpoint_get_feed()
+ * @param event_types The types of the events (`DXFC_ET_*`), not empty
+ * @param size The number of the types
+ * @param[out] subscription The new subscription, released by dxfc_dxfeedsubscription_free()
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_dxfeed_create_subscription(dxfc_dxfeed_t feed, const dxfc_event_type_t *event_types,
+                                                              size_t size,
+                                                              DXFC_OUT dxfc_dxfeedsubscription_t *subscription);
+
+/**
+ * Attaches a subscription to this feed: the feed receives the events of the symbols of the subscription and passes
+ * them to its listeners. A subscription may be attached to several feeds.
+ *
+ * <p>The feed of a closed endpoint and a closed subscription return DXFC_EC_ILLEGAL_STATE: Java would ignore the
+ * call.
+ *
+ * @param feed The feed, see dxfc_dxendpoint_get_feed()
+ * @param subscription The subscription
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_dxfeed_attach_subscription(dxfc_dxfeed_t feed,
+                                                              dxfc_dxfeedsubscription_t subscription);
+
+/**
+ * Detaches a subscription from this feed. The symbols and the listeners of the subscription stay. Detaching a
+ * subscription that is not attached to the feed, or is closed, or detaching from the feed of a closed endpoint does
+ * nothing.
+ *
+ * @param feed The feed, see dxfc_dxendpoint_get_feed()
+ * @param subscription The subscription
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_dxfeed_detach_subscription(dxfc_dxfeed_t feed,
+                                                              dxfc_dxfeedsubscription_t subscription);
+
+/**
+ * Creates a detached subscription to the events of the given types: it receives events once attached to a feed
+ * (dxfc_dxfeed_attach_subscription()).
+ *
+ * <p>The subscription does not belong to an endpoint: it stays valid after dxfc_dxendpoint_free() of the endpoints it
+ * is attached to, until dxfc_dxfeedsubscription_free(). An empty array of types or an unknown type gives
+ * DXFC_EC_INVALID_ARGUMENT; a type given twice counts once.
+ *
+ * @param event_types The types of the events (`DXFC_ET_*`), not empty
+ * @param size The number of the types
+ * @param[out] subscription The new subscription, released by dxfc_dxfeedsubscription_free()
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_dxfeedsubscription_create(const dxfc_event_type_t *event_types, size_t size,
+                                                             DXFC_OUT dxfc_dxfeedsubscription_t *subscription);
+
+/**
+ * Adds symbols to this subscription.
+ *
+ * <p>All the symbols are checked before any is added: each must not be `NULL`, must have a known kind and a
+ * `struct_size` from the first version of dxfc_symbol_t to the version of the library, and a symbol of the kind
+ * DXFC_SK_STRING a UTF-8 string. An invalid symbol fails the call with DXFC_EC_INVALID_ARGUMENT, the message names its
+ * index, and no symbol is added. The wildcard (DXFC_SK_WILDCARD) needs the property `dxfeed.wildcard.enable` set to
+ * `true` on the endpoint; without it, the endpoint passes no events for the wildcard.
+ *
+ * <p>A closed subscription returns DXFC_EC_ILLEGAL_STATE, even for an empty array: Java would ignore the symbols. The
+ * symbols are checked first. An empty array (`symbols` may be `NULL` when `size` is 0) does nothing.
+ *
+ * @param subscription The subscription
+ * @param symbols The array of pointers to the symbols
+ * @param size The number of the symbols
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_dxfeedsubscription_add_symbols(dxfc_dxfeedsubscription_t subscription,
+                                                                  const dxfc_symbol_t *const *symbols, size_t size);
+
+/**
+ * Removes symbols from this subscription. The symbols are checked as by dxfc_dxfeedsubscription_add_symbols().
+ * Removing a symbol that the subscription does not have, or removing from a closed subscription, does nothing.
+ *
+ * @param subscription The subscription
+ * @param symbols The array of pointers to the symbols
+ * @param size The number of the symbols
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_dxfeedsubscription_remove_symbols(dxfc_dxfeedsubscription_t subscription,
+                                                                     const dxfc_symbol_t *const *symbols, size_t size);
+
+/**
+ * Adds a listener of the events of this subscription.
+ *
+ * <p>A listener is the pair of the function and `user_data`: adding a pair that the subscription already has does
+ * nothing, and the same function with another `user_data` is another listener. A listener may be added at any time,
+ * before or after the symbols and the attachment. A closed subscription returns DXFC_EC_ILLEGAL_STATE.
+ *
+ * <p>The listeners are called on a thread of the library, one after another in the order of addition; the calls for
+ * one subscription do not overlap. A listener delays the events of its endpoint while it runs: the library reports
+ * slow listeners to the error handler (dxfc_set_error_handler()). The function is thread-safe and may be called from
+ * a listener: a listener added there is called from the next notification.
+ *
+ * @param subscription The subscription
+ * @param listener The listener to add
+ * @param user_data The data passed to the listener, may be `NULL`
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_dxfeedsubscription_add_event_listener(
+    dxfc_dxfeedsubscription_t subscription, dxfc_dxfeedsubscription_event_listener listener, void *user_data);
+
+/**
+ * Removes a listener of the events of this subscription: the pair of the function and `user_data` added by
+ * dxfc_dxfeedsubscription_add_event_listener().
+ *
+ * <p>The listener is not called after this function returns: it waits for the calls of the listener in progress on the
+ * other threads. Called from a listener or another callback of the library, it does not wait, so a call in progress on
+ * another thread may still run. Removing a listener that the subscription does not have does nothing; a removed
+ * listener can be added again. The function is thread-safe.
+ *
+ * @param subscription The subscription
+ * @param listener The listener to remove
+ * @param user_data The data the listener was added with
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_dxfeedsubscription_remove_event_listener(
+    dxfc_dxfeedsubscription_t subscription, dxfc_dxfeedsubscription_event_listener listener, void *user_data);
+
+/**
+ * Closes this subscription: it is detached from all feeds, and its listeners are not called after the function
+ * returns (it waits for their calls in progress, except when called from a callback of the library). A closed
+ * subscription cannot be used again: adding symbols or listeners and attaching it return DXFC_EC_ILLEGAL_STATE.
+ * Closing a closed subscription does nothing. The handle stays valid until dxfc_dxfeedsubscription_free().
+ *
+ * @param subscription The subscription
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_dxfeedsubscription_close(dxfc_dxfeedsubscription_t subscription);
+
+/**
+ * Frees the handle of a subscription and closes the subscription, as dxfc_dxfeedsubscription_close().
+ *
+ * <p>The listeners of the subscription are not called after this function returns: it waits for their calls in
+ * progress. Called from a listener or another callback of the library, it does not wait, so a call in progress on
+ * another thread may still run; the listener that called the function runs to its end. The handle is invalid
+ * afterwards, even when the function fails.
+ *
+ * @param subscription The subscription to free
+ * @return DXFC_EC_SUCCESS, or an error code: the reason is in the last error (dxfc_get_last_error()).
+ */
+DXFC_EXPORT dxfc_error_code_t dxfc_dxfeedsubscription_free(dxfc_dxfeedsubscription_t subscription);
 
 #ifdef __cplusplus
 }
