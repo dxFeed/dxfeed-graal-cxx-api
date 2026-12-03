@@ -173,6 +173,10 @@ foreach (DXFC_TEST_SOURCE ${DXFC_TEST_SOURCES})
     # SDK has no kit: the tests skip then) or from the directory of the cache variable DXFCXX_NETTEST_KIT_DIR.
     if (DXFC_TEST_SOURCE MATCHES "^tools/NetTest")
         if (DXFCXX_NETTEST_KIT_DIR)
+            if (NOT IS_DIRECTORY "${DXFCXX_NETTEST_KIT_DIR}")
+                message(FATAL_ERROR "DXFCXX_NETTEST_KIT_DIR is not a directory: ${DXFCXX_NETTEST_KIT_DIR}")
+            endif ()
+
             target_compile_definitions(${DXFC_TEST_BASENAME} PRIVATE DXFCXX_NETTEST_KIT_DIR="${DXFCXX_NETTEST_KIT_DIR}")
         else ()
             target_compile_definitions(${DXFC_TEST_BASENAME} PRIVATE

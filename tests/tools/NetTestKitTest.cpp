@@ -1008,7 +1008,7 @@ TEST_CASE("NetTest kit: the first batch of Quote events of pool-vectors.json") {
     }
 
     // The tool of the same version of the kit has the Quote vectors in the pool and the time sections together.
-    CHECK((checkedInstances == 0 || vectors.has("quote_time")));
+    CHECK(vectors.has("quote_time") == (checkedInstances > 0));
 }
 
 TEST_CASE("NetTest kit: the time of a Quote in quote_time of pool-vectors.json") {

@@ -551,8 +551,8 @@ Tools NetTest c 127.0.0.1:7001 -S 100000 -c stream --warmup 30s --duration 5m --
 ```
 
 `--event` selects the event type: `Trade` (the default), `TimeAndSale` or `Quote`. Quote, like Trade, has the `ticker`
-contract and is conflated by the `FEED` role; the consumer measures its lag from the bid and ask times, the sequence and
-the nanosecond part. Of the optional features of the specification, the tool has `isolate` and `quote`.
+contract and is conflated by the `FEED` role; the consumer measures its lag from its time (the later of the bid and ask
+times, in milliseconds) and its nanosecond part. Of the optional features of the specification, the tool has `isolate` and `quote`.
 
 The `-Xmx<size>`, `-Xms<size>`, `-Xmn<size>`, `-Xss<size>` and `-XX:<option>` options go to the Graal isolate, in the
 command line order, when it is created (as `System::setIsolateArguments()` does); the `DXFCPP_ISOLATE_ARGUMENTS`
