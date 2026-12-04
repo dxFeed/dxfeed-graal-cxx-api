@@ -815,9 +815,11 @@ jobs:
     runs-on: ${{ matrix.config.image }}
     timeout-minutes: 30
     steps:
+      # The job takes only the check script from the checkout: it comes from the commit of the workflow, the tag on a
+      # tag push, so that a release started with use_latest_tag checks the packages of the tag by the current script.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{needs.get_version.outputs.tag_name}}
+          ref: ${{ github.sha }}
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
