@@ -969,9 +969,9 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxendpoint_add_state_change_listener(dxfc_dxe
  * It removes the listener previously installed with the dxfc_dxendpoint_add_state_change_listener () function.
  *
  * <p>The listener is not called after this function returns: it waits for the calls of the listener in progress on the
- * other threads. Called from a listener or another callback of the library, it does not wait, so a call in progress on
- * another thread may still run. Removing a listener that the handle does not have does nothing; a removed listener can
- * be added again. The function is thread-safe.
+ * other threads, also when another thread removes the same listener at the same time. Called from a listener or another
+ * callback of the library, it does not wait, so a call in progress on another thread may still run. Removing a listener
+ * that the handle does not have does nothing; a removed listener can be added again. The function is thread-safe.
  *
  * @param endpoint The dxFeed endpoint
  * @param listener The listener to remove
@@ -1200,9 +1200,10 @@ DXFC_EXPORT dxfc_error_code_t dxfc_dxfeedsubscription_add_event_listener(
  * dxfc_dxfeedsubscription_add_event_listener().
  *
  * <p>The listener is not called after this function returns: it waits for the calls of the listener in progress on the
- * other threads. Called from a listener or another callback of the library, it does not wait, so a call in progress on
- * another thread may still run. Removing a listener that the subscription does not have does nothing; a removed
- * listener can be added again. The function is thread-safe.
+ * other threads, also when another thread removes the same listener at the same time. Called from a listener or another
+ * callback of the library, it does not wait, so a call in progress on another thread may still run. Removing a listener
+ * that the subscription does not have does nothing; a removed listener can be added again. The function is
+ * thread-safe.
  *
  * @param subscription The subscription
  * @param listener The listener to remove

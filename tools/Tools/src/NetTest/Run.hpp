@@ -111,8 +111,9 @@ struct RunHooks {
 struct LiveCounters;
 
 /// Runs the producer until the stop is requested, the duration of the settings passes or a failure: creates the
-/// endpoints (a publisher with its generator thread each), publishes the batches on the schedule of -r, closes the
-/// endpoints and joins the threads on every path. The system properties of the settings must already be set. The
+/// endpoints (a publisher with its generator thread each), publishes the batches on the schedule of -r, waits until the
+/// endpoints have processed what was published (a failed wait fails the run), closes the endpoints and joins the
+/// threads on every path. The system properties of the settings must already be set. The
 /// statistics lines go to `out`. The run counts in `live` (the counters of /metrics) when it has a set per instance,
 /// else in its own.
 RunResult runProducer(const Settings &settings, const Symbols &symbols, StopControl &stop, std::ostream &out,

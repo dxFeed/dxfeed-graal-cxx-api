@@ -560,6 +560,12 @@ creates an `EventQueue` on its subscription before the symbols and polls it from
 the run with the status `error` and exit code 1. Of the optional features of the specification, the tool has
 `isolate`, `quote` and `delivery`.
 
+A tape (a `tape:` address on `p`, alone or in a multiple address) writes the published records to a file; it needs
+`-Ddxfeed.wildcard.enable=true`. Before `p` closes its endpoints it waits until they have processed what was published,
+so the tape gets the records still in its buffer. With the role `PUBLISHER` the tape drops its oldest records when it
+falls behind, and `p` prints a warning at the start; with `STREAM_PUBLISHER` (`-c stream`) the publisher slows down to
+the rate of the tape instead.
+
 The `-Xmx<size>`, `-Xms<size>`, `-Xmn<size>`, `-Xss<size>` and `-XX:<option>` options go to the Graal isolate, in the
 command line order, when it is created (as `System::setIsolateArguments()` does); the `DXFCPP_ISOLATE_ARGUMENTS`
 environment variable adds its arguments after them. Other `-X` arguments are command line errors. An option that the isolate rejects (`-Xmx64q`, an unknown `-XX:` option)
