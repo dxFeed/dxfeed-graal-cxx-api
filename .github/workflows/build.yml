@@ -181,8 +181,10 @@ jobs:
           ls
           mkdir ${{github.workspace}}/build
 
+      # The build with the static runtime (Win MT) only gives the -static-mt package, so it runs only in the rows that
+      # pack it; its tests are not run, and the release checks the package with its own build.
       - name: Prepare build (Win MT)
-        if: ${{ contains(matrix.config.os, 'win') }}
+        if: ${{ contains(matrix.config.os, 'win') && matrix.buildType == 'Release' && matrix.sanitizers == 'NO_SAN' }}
         run: |
           ls
           mkdir ${{github.workspace}}/build-mt   
@@ -303,11 +305,16 @@ jobs:
           -DDXFCXX_ENABLE_${{matrix.sanitizers}}=ON
           -DDXFCXX_EXPORT_INTERNALS=${{ env.EXPORT_INTERNALS }}
 
+      # Ninja builds the targets in parallel, MSBuild one project after another; the environment of MSVC and CC/CXX
+      # make CMake take MSVC (or the clang-cl of Visual Studio) and not the MinGW of the runner.
+      - name: Set up the MSVC environment
+        if: ${{ contains(matrix.config.os, 'win') }}
+        run: ./.github/ci/msvc-dev-env.ps1 -Compiler ${{ matrix.config.cc }}
+
       - name: Configure CMake
         if: ${{ contains(matrix.config.os, 'win') }}
         run: >
-          cmake -B ${{github.workspace}}/build
-          ${{ matrix.config.toolset && format('-T {0}', matrix.config.toolset) || '' }}
+          cmake -B ${{github.workspace}}/build -G Ninja
           -DCMAKE_BUILD_TYPE=${{matrix.buildType}}
           -DDXFCXX_WARNINGS_AS_ERRORS=ON
           -DDXFCXX_PACKAGE_SUFFIX=-${{matrix.buildType}}
@@ -318,10 +325,9 @@ jobs:
           -DDXFCXX_EXPORT_INTERNALS=${{ env.EXPORT_INTERNALS }}
 
       - name: Configure CMake (Win MT)
-        if: ${{ contains(matrix.config.os, 'win') }}
+        if: ${{ contains(matrix.config.os, 'win') && matrix.buildType == 'Release' && matrix.sanitizers == 'NO_SAN' }}
         run: >
-          cmake -B ${{github.workspace}}/build-mt
-          ${{ matrix.config.toolset && format('-T {0}', matrix.config.toolset) || '' }}
+          cmake -B ${{github.workspace}}/build-mt -G Ninja
           -DCMAKE_BUILD_TYPE=${{matrix.buildType}}
           -DDXFCXX_WARNINGS_AS_ERRORS=ON
           -DDXFCXX_PACKAGE_SUFFIX=-${{matrix.buildType}}-static-mt
@@ -340,23 +346,13 @@ jobs:
           src include tests samples tools
 
       - name: Build
-        if: ${{ !contains(matrix.config.os, 'win') }}
         run: >
           cmake --build ${{github.workspace}}/build --config ${{matrix.buildType}} -j ${{matrix.config.cores}}
-
-      - name: Build
-        if: ${{ contains(matrix.config.os, 'win') }}
-        run: >
-          cmake --build ${{github.workspace}}/build --config ${{matrix.buildType}} -j ${{matrix.config.cores}}
-          --
-          /p:CL_MPCount=${{matrix.config.cores}}
 
       - name: Build (Win MT)
-        if: ${{ contains(matrix.config.os, 'win') }}
+        if: ${{ contains(matrix.config.os, 'win') && matrix.buildType == 'Release' && matrix.sanitizers == 'NO_SAN' }}
         run: >
           cmake --build ${{github.workspace}}/build-mt --config ${{matrix.buildType}} -j ${{matrix.config.cores}}
-          --
-          /p:CL_MPCount=${{matrix.config.cores}}          
 
       - name: Pack artifacts
         if: ${{ matrix.buildType == 'Release' && matrix.sanitizers == 'NO_SAN' }}

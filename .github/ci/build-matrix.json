@@ -2,7 +2,7 @@
   "configs": [
     {"name": "win2022-vs2022", "image": "windows-2022", "os": "windows", "cores": 4, "cc": "cl", "cxx": "cl"},
     {"name": "win2025-vs2026", "image": "windows-2025-vs2026", "os": "windows", "cores": 4, "cc": "cl", "cxx": "cl"},
-    {"name": "win2022-vs2022-clang-cl", "image": "windows-2022", "os": "windows", "cores": 4, "cc": "clang-cl", "cxx": "clang-cl", "toolset": "ClangCL"},
+    {"name": "win2022-vs2022-clang-cl", "image": "windows-2022", "os": "windows", "cores": 4, "cc": "clang-cl", "cxx": "clang-cl"},
     {"name": "macos-15-intel-xcode-16-4", "image": "macos-15-intel", "os": "macos", "cores": 4, "xcode": "16.4", "cc": "clang", "cxx": "clang++"},
     {"name": "ubuntu-24.04-clang-22", "image": "ubuntu-24.04", "os": "linux", "cores": 4, "cc": "clang-22", "cxx": "clang++-22", "llvm_version": "22"},
     {"name": "ubuntu-24.04-clang-21", "image": "ubuntu-24.04", "os": "linux", "cores": 4, "cc": "clang-21", "cxx": "clang++-21", "llvm_version": "21"},
