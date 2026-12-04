@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <string_view>
 
 namespace dxfcpp::tools::nettest {
 
@@ -684,6 +685,32 @@ Role endpointRole(const Settings &settings) {
     }
 
     return settings.collector == Collector::TICKER ? Role::FEED : Role::STREAM_FEED;
+}
+
+bool hasTapeAddress(const std::string &address) {
+    constexpr std::string_view TAPE_PREFIX = "tape:";
+
+    if (address.compare(0, TAPE_PREFIX.size(), TAPE_PREFIX) == 0) {
+        return true;
+    }
+
+    for (auto open = address.find('('); open != std::string::npos; open = address.find('(', open + 1)) {
+        if (address.compare(open + 1, TAPE_PREFIX.size(), TAPE_PREFIX) == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+std::string tapeWarning(const Settings &settings) {
+    if (settings.mode != Mode::PRODUCER || endpointRole(settings) != Role::PUBLISHER ||
+        !hasTapeAddress(settings.address)) {
+        return {};
+    }
+
+    return "the tape of the role PUBLISHER drops the oldest records when it falls behind the publisher; "
+           "--role STREAM_PUBLISHER (or -c stream) slows the publisher down instead";
 }
 
 std::string roleName(Role role) {

@@ -297,14 +297,32 @@ RunResult runProducer(const Settings &settings, const Symbols &symbols, StopCont
     }
 
     {
-        // The statistics of the connectors are read before the endpoints close.
+        // The run ends before the wait below, which is outside its time and its rates.
+        const auto endEpochNs = systemNanos();
         std::vector<std::shared_ptr<DXEndpoint>> endpoints;
 
         for (const auto &instance : instances) {
             endpoints.push_back(instance->endpoint);
         }
 
-        result.report = makeReport(startEpochNs, collector, endpoints);
+        // Each endpoint processes what was published before it closes: a tape connector writes the rest of its
+        // buffer, which the close drops; the other connectors return at once.
+        for (const auto &endpoint : endpoints) {
+            if (!endpoint) {
+                continue;
+            }
+
+            try {
+                endpoint->awaitProcessed();
+            } catch (const std::exception &e) {
+                fail(std::string("the endpoint has not processed what was published: ") + e.what());
+
+                break;
+            }
+        }
+
+        // The statistics of the connectors are read before the endpoints close.
+        result.report = makeReport(startEpochNs, endEpochNs, collector, endpoints);
     }
 
     result.report.publish = PublishSummary{result.batches, result.records, live.publish.fillAndPublishNanos()};
@@ -409,6 +427,10 @@ int run(const Settings &settings, std::ostream &out, std::ostream &err) {
     };
 
     std::string error;
+
+    if (const auto warning = tapeWarning(settings); !warning.empty()) {
+        err << "NetTest: warning: " << warning << "\n";
+    }
 
     // The system properties come before the first endpoint.
     if (!applySystemProperties(settings, error)) {

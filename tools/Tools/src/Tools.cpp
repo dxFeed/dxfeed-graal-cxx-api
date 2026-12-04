@@ -107,6 +107,13 @@ const std::string QdsTool::NAME{"Qds"};
 const std::string QdsTool::SHORT_DESCRIPTION{"A collection of tools ported from the Java qds-tools."};
 const std::string QdsTool::DESCRIPTION{R"(
 A collection of tools ported from the Java qds-tools.
+
+The connect tool with a tape (-t <file>) and the stream or history contract (-c stream, -c history): when the tape falls
+behind the incoming data, connect drops the oldest records it has not written yet and goes on. The drops show only in
+the log ("Stream buffer overflow - N records skipped") and as a non-zero "Dropped:" in the statistics of -s; the tool
+does not fail. The default ticker contract keeps the latest value of each record instead. A text tape ([format=text])
+is written several times slower than by the Java qds-tools: to record a fast feed, use a binary tape or the Java
+qds-tools, and check the log for skipped records.
 )"};
 const std::vector<std::string> QdsTool::USAGE{
     NAME + " \"<qds-args>\" [<options>]",
