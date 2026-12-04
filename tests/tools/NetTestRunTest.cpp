@@ -842,7 +842,7 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer of TimeAndSale measures t
     REQUIRE(waitListening(port));
 
     const auto settings =
-        settingsOf({"c", clientAddress(port), "-S", "10", "--event", "TimeAndSale", "--duration", "3s"});
+        settingsOf({"c", clientAddress(port), "-S", "10", "--event", "TimeAndSale", "--duration", "6s"});
     StopControl stop;
     std::ostringstream out;
     const auto result = runConsumer(settings, symbolsOf(settings), stop, out);
@@ -887,7 +887,7 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer of Quote measures the e2e
 
     REQUIRE(waitListening(port));
 
-    std::vector<std::string> consumerArgs{"c", clientAddress(port), "-S", "10", "--event", "Quote", "--duration", "3s"};
+    std::vector<std::string> consumerArgs{"c", clientAddress(port), "-S", "10", "--event", "Quote", "--duration", "6s"};
 
     consumerArgs.insert(consumerArgs.end(), contract.begin(), contract.end());
 
@@ -1048,7 +1048,7 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer stops on events without t
 
     SUBCASE("-Ddxscheme.nanoTime=false on the consumer receives to the end") {
         const auto settings = settingsOf(
-            {"c", clientAddress(port), "-S", "20", "--duration", "3s", "-Ddxscheme.nanoTime=false"});
+            {"c", clientAddress(port), "-S", "20", "--duration", "6s", "-Ddxscheme.nanoTime=false"});
         StopControl stop;
         std::ostringstream out;
         const auto result = runConsumer(settings, symbolsOf(settings), stop, out);
@@ -1205,7 +1205,7 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the summaries of a Quote run have the 
     std::ostringstream out;
     std::ostringstream err;
     const auto exitCode = NetTestTool::runProcess(
-        {"c", clientAddress(port), "-S", "10", "--event", "Quote", "--duration", "3s", "--summary", file}, out, err);
+        {"c", clientAddress(port), "-S", "10", "--event", "Quote", "--duration", "6s", "--summary", file}, out, err);
     const auto &produced = producer.finish();
 
     REQUIRE_MESSAGE(exitCode == 0, err.str());
@@ -1241,7 +1241,7 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer instances with --delivery
         std::ostringstream err;
         const auto exitCode =
             NetTestTool::runProcess({"c", clientAddress(port), "-S", "10", "-C", "2", "--event", event, "--delivery",
-                                     "poll", "--duration", "3s", "--summary", file},
+                                     "poll", "--duration", "6s", "--summary", file},
                                     out, err);
         const auto &produced = producer.finish();
 
