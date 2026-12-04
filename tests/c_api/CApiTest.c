@@ -2134,38 +2134,48 @@ static void test_wildcard(void) {
     EXPECT_SUCCESS(dxfc_dxendpoint_free(endpoint));
 }
 
+/* Each scenario is named on stderr before it runs, so the log of a test that hangs shows where. */
+#define RUN_SCENARIO(call)                                                                                             \
+    do {                                                                                                               \
+        fprintf(stderr, "CApi: %s\n", #call);                                                                          \
+        fflush(stderr);                                                                                                \
+        call;                                                                                                          \
+    } while (0)
+
 static void test_c_api(void) {
-    test_last_error();
-    test_null_arguments();
-    test_handles();
-    test_buffers();
-    test_java_exception();
-    test_states();
-    test_quote_helpers();
-    test_publisher();
-    test_waits_inside_a_callback();
-    test_two_threads();
-    test_listeners();
-    test_free_waits_for_listeners();
-    test_remove_twice_waits_for_listener();
-    test_free_from_listener();
-    test_listener_threads();
-    test_free_default_endpoint();
-    test_subscriptions();
-    test_events();
-    test_event_listeners();
-    test_subscription_feeds();
-    test_last_event();
-    test_last_event_wildcard();
-    test_last_event_roles();
-    test_subscription_waits(WAITING_REMOVE);
-    test_subscription_waits(WAITING_CLOSE);
-    test_subscription_waits(WAITING_FREE);
-    test_subscription_waits(WAITING_REMOVE_TWICE);
-    test_subscription_free_from_listener();
-    test_subscription_remove_from_listener();
-    test_event_listener_threads();
-    test_wildcard();
+    RUN_SCENARIO(test_last_error());
+    RUN_SCENARIO(test_null_arguments());
+    RUN_SCENARIO(test_handles());
+    RUN_SCENARIO(test_buffers());
+    RUN_SCENARIO(test_java_exception());
+    RUN_SCENARIO(test_states());
+    RUN_SCENARIO(test_quote_helpers());
+    RUN_SCENARIO(test_publisher());
+    RUN_SCENARIO(test_waits_inside_a_callback());
+    RUN_SCENARIO(test_two_threads());
+    RUN_SCENARIO(test_listeners());
+    RUN_SCENARIO(test_free_waits_for_listeners());
+    RUN_SCENARIO(test_remove_twice_waits_for_listener());
+    RUN_SCENARIO(test_free_from_listener());
+    RUN_SCENARIO(test_listener_threads());
+    RUN_SCENARIO(test_free_default_endpoint());
+    RUN_SCENARIO(test_subscriptions());
+    RUN_SCENARIO(test_events());
+    RUN_SCENARIO(test_event_listeners());
+    RUN_SCENARIO(test_subscription_feeds());
+    RUN_SCENARIO(test_last_event());
+    RUN_SCENARIO(test_last_event_wildcard());
+    RUN_SCENARIO(test_last_event_roles());
+    RUN_SCENARIO(test_subscription_waits(WAITING_REMOVE));
+    RUN_SCENARIO(test_subscription_waits(WAITING_CLOSE));
+    RUN_SCENARIO(test_subscription_waits(WAITING_FREE));
+    RUN_SCENARIO(test_subscription_waits(WAITING_REMOVE_TWICE));
+    RUN_SCENARIO(test_subscription_free_from_listener());
+    RUN_SCENARIO(test_subscription_remove_from_listener());
+    RUN_SCENARIO(test_event_listener_threads());
+    RUN_SCENARIO(test_wildcard());
+    fputs("CApi: the scenarios ended\n", stderr);
+    fflush(stderr);
 }
 
 int main(int argc, char **argv) {
