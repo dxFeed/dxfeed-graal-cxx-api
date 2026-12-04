@@ -1033,7 +1033,7 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer stops on events without t
         std::ostringstream err;
         const auto start = std::chrono::steady_clock::now();
         const auto exitCode =
-            NetTestTool::runProcess({"c", clientAddress(port), "-S", "20", "--duration", "30s"}, out, err);
+            NetTestTool::runProcess({"c", clientAddress(port), "-S", "20", "--duration", "120s"}, out, err);
         const auto elapsed = std::chrono::steady_clock::now() - start;
 
         CHECK(exitCode == 1);
@@ -1042,7 +1042,8 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer stops on events without t
                                       "receive without it)\n",
                                       0) == 0,
                       err.str());
-        CHECK(elapsed < 20s);
+        // Stopped before the end of the run: a slow sanitized build takes over 20 s to get there.
+        CHECK(elapsed < 100s);
     }
 
     SUBCASE("-Ddxscheme.nanoTime=false on the consumer receives to the end") {
