@@ -556,7 +556,7 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the statistics lines of a run pass the
 #endif
     test::LoopbackTcpServer server;
     const auto settings =
-        settingsOf({"p", server.getAddress(), "-S", "100", "-C", "2", "-s", "1s", "--duration", "3s"});
+        settingsOf({"p", server.getAddress(), "-S", "100", "-C", "2", "-s", "1s", "--duration", "4s"});
     StopControl stop;
     std::ostringstream out;
     const auto result = runProducer(settings, symbolsOf(settings), stop, out);
@@ -570,11 +570,13 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the statistics lines of a run pass the
         lines.push_back(line);
     }
 
-    // Three seconds at the period of 1 s: the first tick only starts the count, so two blocks of 3 lines (the summary
-    // and 2 instances) with the runtime line, or three blocks when the last one is not shorter than a second.
+    // Blocks of 3 lines (the summary and 2 instances) with the runtime line. The ticks are the whole seconds of the
+    // wall clock after the reporter has taken its first sample, and the first tick only starts the count. The reporter
+    // starts a moment after the duration does, so 4 s hold at least 3 ticks (with 3 s the run gives 1 block when the
+    // first sample ends after the whole second that follows the start), and at most 4, with a last block of a second.
     REQUIRE(lines.size() >= 2 * 4);
     CHECK(lines.size() % 4 == 0);
-    CHECK(lines.size() <= 3 * 4);
+    CHECK(lines.size() <= 4 * 4);
 
     std::optional<std::regex> summary;
     std::optional<std::regex> instance;
