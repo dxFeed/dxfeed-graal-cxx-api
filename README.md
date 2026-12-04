@@ -552,7 +552,13 @@ Tools NetTest c 127.0.0.1:7001 -S 100000 -c stream --warmup 30s --duration 5m --
 
 `--event` selects the event type: `Trade` (the default), `TimeAndSale` or `Quote`. Quote, like Trade, has the `ticker`
 contract and is conflated by the `FEED` role; the consumer measures its lag from its time (the later of the bid and ask
-times, in milliseconds) and its nanosecond part. Of the optional features of the specification, the tool has `isolate` and `quote`.
+times, in milliseconds) and its nanosecond part.
+
+`--delivery` selects how the consumer takes the events: `listener` (the default) or `poll`. With `poll`, each instance
+creates an `EventQueue` on its subscription before the symbols and polls it from a thread of its own, with a timeout of
+100 ms and up to 4096 events per call; a call that returns events counts as a call of the listener. A failed poll ends
+the run with the status `error` and exit code 1. Of the optional features of the specification, the tool has
+`isolate`, `quote` and `delivery`.
 
 A tape (a `tape:` address on `p`, alone or in a multiple address) writes the published records to a file; it needs
 `-Ddxfeed.wildcard.enable=true`. Before `p` closes its endpoints it waits until they have processed what was published,

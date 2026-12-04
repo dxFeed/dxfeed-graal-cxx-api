@@ -845,7 +845,7 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer of TimeAndSale measures t
     REQUIRE(waitListening(port));
 
     const auto settings =
-        settingsOf({"c", clientAddress(port), "-S", "10", "--event", "TimeAndSale", "--duration", "3s"});
+        settingsOf({"c", clientAddress(port), "-S", "10", "--event", "TimeAndSale", "--duration", "6s"});
     StopControl stop;
     std::ostringstream out;
     const auto result = runConsumer(settings, symbolsOf(settings), stop, out);
@@ -890,7 +890,7 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer of Quote measures the e2e
 
     REQUIRE(waitListening(port));
 
-    std::vector<std::string> consumerArgs{"c", clientAddress(port), "-S", "10", "--event", "Quote", "--duration", "3s"};
+    std::vector<std::string> consumerArgs{"c", clientAddress(port), "-S", "10", "--event", "Quote", "--duration", "6s"};
 
     consumerArgs.insert(consumerArgs.end(), contract.begin(), contract.end());
 
@@ -1036,7 +1036,7 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer stops on events without t
         std::ostringstream err;
         const auto start = std::chrono::steady_clock::now();
         const auto exitCode =
-            NetTestTool::runProcess({"c", clientAddress(port), "-S", "20", "--duration", "30s"}, out, err);
+            NetTestTool::runProcess({"c", clientAddress(port), "-S", "20", "--duration", "120s"}, out, err);
         const auto elapsed = std::chrono::steady_clock::now() - start;
 
         CHECK(exitCode == 1);
@@ -1045,12 +1045,13 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer stops on events without t
                                       "receive without it)\n",
                                       0) == 0,
                       err.str());
-        CHECK(elapsed < 20s);
+        // Stopped before the end of the run: a slow sanitized build takes over 20 s to get there.
+        CHECK(elapsed < 100s);
     }
 
     SUBCASE("-Ddxscheme.nanoTime=false on the consumer receives to the end") {
         const auto settings = settingsOf(
-            {"c", clientAddress(port), "-S", "20", "--duration", "3s", "-Ddxscheme.nanoTime=false"});
+            {"c", clientAddress(port), "-S", "20", "--duration", "6s", "-Ddxscheme.nanoTime=false"});
         StopControl stop;
         std::ostringstream out;
         const auto result = runConsumer(settings, symbolsOf(settings), stop, out);
@@ -1207,7 +1208,7 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the summaries of a Quote run have the 
     std::ostringstream out;
     std::ostringstream err;
     const auto exitCode = NetTestTool::runProcess(
-        {"c", clientAddress(port), "-S", "10", "--event", "Quote", "--duration", "3s", "--summary", file}, out, err);
+        {"c", clientAddress(port), "-S", "10", "--event", "Quote", "--duration", "6s", "--summary", file}, out, err);
     const auto &produced = producer.finish();
 
     REQUIRE_MESSAGE(exitCode == 0, err.str());
@@ -1225,6 +1226,41 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the summaries of a Quote run have the 
     REQUIRE_MESSAGE(writeSummary(producerFile, formatSummary(producer.settings, produced.report, SummaryStatus{}), error),
                     error);
     CHECK(readSummary(producerFile)["config"]["event"].asString() == "Quote");
+}
+
+// Each instance polls the event queue of its subscription from its own thread; the end of the run closes the queues
+// and ends the threads without an error.
+TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the consumer instances with --delivery poll receive Trade and Quote") {
+    for (const std::string event : {"Trade", "Quote"}) {
+        INFO(event);
+
+        const auto port = test::findFreeLoopbackPort();
+        BackgroundProducer producer({"p", listenAddress(port), "-S", "10", "--event", event, "-r", "*/1000"});
+
+        REQUIRE(waitListening(port));
+
+        const auto file = summaryFile("nettest-summary-poll-" + event + ".json");
+        std::ostringstream out;
+        std::ostringstream err;
+        const auto exitCode =
+            NetTestTool::runProcess({"c", clientAddress(port), "-S", "10", "-C", "2", "--event", event, "--delivery",
+                                     "poll", "--duration", "6s", "--summary", file},
+                                    out, err);
+        const auto &produced = producer.finish();
+
+        REQUIRE_MESSAGE(exitCode == 0, err.str());
+        REQUIRE_MESSAGE(produced.exitCode == 0, produced.error);
+
+        const auto consumer = readSummary(file);
+
+        CHECK(consumer["status"].asString() == "ok");
+        CHECK(consumer["config"]["delivery"].asString() == "poll");
+        CHECK(consumer["config"]["event"].asString() == event);
+        CHECK(consumer["records"].asInteger() > 0);
+        // Both instances got their symbols.
+        CHECK(consumer["symbols_seen"].asInteger() == 10);
+        CHECK(intervalRecords(consumer) == consumer["records"].asInteger());
+    }
 }
 
 TEST_CASE("NetTest: a tape address is found at the start and in a multiple address") {

@@ -105,6 +105,10 @@ std::string settingOf(const Settings &settings, const std::string &key) {
         return quoted(eventName(settings.event));
     }
 
+    if (key == "delivery") {
+        return producer ? "null" : quoted(deliveryName(settings.delivery));
+    }
+
     if (key == "collector") {
         return settings.collector.has_value() ? quoted(collectorName(*settings.collector)) : "null";
     }
@@ -175,10 +179,9 @@ std::string kitValueText(const kit::Json &value) {
     }
 }
 
-// The tool has the isolate arguments and the event Quote but no deprecated publishing call (the C++ API has none) and
-// no `--delivery`: an entry is skipped when it needs a feature that the tool lacks (`legacy`, `delivery`) or the absence
-// of one that it has (`!isolate`, `!quote`). An entry `!delivery` runs: the tool does not know the option and exits
-// with 2.
+// The tool has the isolate arguments, the event Quote and `--delivery` but no deprecated publishing call (the C++ API
+// has none): an entry is skipped when it needs a feature that the tool lacks (`legacy`) or the absence of one that it
+// has (`!isolate`, `!quote`, `!delivery`).
 bool needsFeature(const kit::Json &entry) {
     if (!entry.has("requires")) {
         return false;
@@ -190,7 +193,7 @@ bool needsFeature(const kit::Json &entry) {
         const auto &name = feature.asString();
         const bool absent = !name.empty() && name[0] == '!';
         const auto base = absent ? name.substr(1) : name;
-        const bool supported = base == "isolate" || base == "quote";
+        const bool supported = base == "isolate" || base == "quote" || base == "delivery";
 
         return absent == supported;
     });
@@ -642,7 +645,7 @@ TEST_CASE("NetTest kit: the parser gives the settings and the errors of cli-vect
     }
 
     MESSAGE("cli-vectors.json: " << checked << " checked, " << skipped.size()
-                                 << " skipped (legacy, delivery, !isolate, !quote):" << skippedList);
+                                 << " skipped (legacy, !isolate, !quote, !delivery):" << skippedList);
     CHECK(checked + skipped.size() == vectors["vectors"].array.size());
     CHECK(checked >= 70);
 }

@@ -331,12 +331,18 @@ TEST_CASE("SimpleHandler::removeAll() on another thread returns after the calls 
         FAIL("the listener was not called");
     }
 
+    std::promise<void> removing{};
+
     std::thread remover{[&] {
+        removing.set_value();
         handler.removeAll();
         endedBeforeRemoveReturned = callEnded.load();
         removeReturned = true;
     }};
 
+    // The thread may start late on a loaded machine: the listener is released only once removeAll() has had time to
+    // take the listeners out, or the low priority one would be called.
+    CHECK(removing.get_future().wait_for(5s) == std::future_status::ready);
     std::this_thread::sleep_for(100ms);
     CHECK_FALSE(removeReturned.load());
 
