@@ -376,9 +376,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # Without --extra-verbose: CTest then does not copy the output of every test to the log of the runner as it comes.
+      # When the runner takes that log slowly, CTest blocks on its own output, stops reading the pipes of the tests, and
+      # the tests that write to stdout block too, until they time out (win2022 Debug ASAN, run 47316220455). The output
+      # of a failed test (a timeout included) is still printed. Locally, every test's output is in
+      # Testing/Temporary/LastTest.log; CI does not upload it.
       - name: Test
         working-directory: ${{github.workspace}}/build
-        run: ctest -C ${{matrix.buildType}} --extra-verbose --output-on-failure --parallel ${{matrix.config.cores}}
+        run: ctest -C ${{matrix.buildType}} --output-on-failure --parallel ${{matrix.config.cores}}
 
       - name: ccache statistics
         if: ${{ always() && matrix.config.os != 'windows' }}
@@ -802,7 +807,7 @@ jobs:
 
       - name: Test
         working-directory: ${{github.workspace}}/build
-        run: ctest --extra-verbose --output-on-failure --parallel 4
+        run: ctest --output-on-failure --parallel 4
 
       - name: ccache statistics
         if: ${{ always() }}
@@ -1005,7 +1010,7 @@ jobs:
 
       - name: Test
         working-directory: ${{github.workspace}}/build
-        run: ctest -L network --no-tests=error --extra-verbose --output-on-failure
+        run: ctest -L network --no-tests=error --output-on-failure
 
   # Unit tests, samples and Tools linked against the shared library, as applications that use the DLL: a class or
   # function of the public API without DXFCPP_EXPORT is a link error here (the library is built with hidden visibility).
@@ -1091,7 +1096,7 @@ jobs:
 
       - name: Test
         working-directory: ${{github.workspace}}/build
-        run: ctest -C Release --extra-verbose --output-on-failure --parallel 4
+        run: ctest -C Release --output-on-failure --parallel 4
 
       - name: ccache statistics
         if: ${{ always() && matrix.config.os != 'windows' }}
@@ -1198,7 +1203,7 @@ jobs:
 
       - name: Test
         working-directory: ${{github.workspace}}/build
-        run: ctest -C Release --extra-verbose --output-on-failure --parallel 4
+        run: ctest -C Release --output-on-failure --parallel 4
 
       - name: Check the variant of the installed package
         shell: bash
