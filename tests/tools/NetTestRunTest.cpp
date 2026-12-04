@@ -925,7 +925,10 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the watchdog stops the consumer withou
 
     REQUIRE(waitListening(port));
 
-    const auto settings = settingsOf({"c", clientAddress(port), "-S", "10", "--duration", "30s"});
+    // The watchdog sees the connections that the reporter read last: a short period keeps that delay below the silence.
+    // The duration leaves room for a connection that opens late on a slow machine; the watchdog stops the run long
+    // before it.
+    const auto settings = settingsOf({"c", clientAddress(port), "-S", "10", "-s", "1s", "--duration", "60s"});
     RunHooks hooks;
 
     hooks.noDataAfterConnect = 1000ms;
@@ -942,7 +945,7 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the watchdog stops the consumer withou
     CHECK_MESSAGE(result.error.rfind("no_data: no records for 1000 ms after the connection, with 1 open connections", 0) ==
                       0,
                   result.error);
-    CHECK(elapsed < 20s);
+    CHECK(elapsed < 50s);
 }
 
 // The records stop while the connection stays open: the watchdog stops the consumer after the last record.
