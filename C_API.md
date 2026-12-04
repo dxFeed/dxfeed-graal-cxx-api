@@ -377,9 +377,10 @@ typedef void (*dxfc_dxendpoint_state_change_listener)(dxfc_dxendpoint_state_t ol
 - Adding a listener that is already registered does nothing: it is called once per change. Removing a listener that
   is not registered returns `DXFC_EC_SUCCESS`. A listener removed and added again is registered again.
 - Called outside callbacks of the library, `dxfc_dxendpoint_remove_state_change_listener` returns after the running
-  calls of that listener on other threads have finished. Called inside any callback of the library, it does not wait,
-  so two listeners that remove each other on two threads cannot block each other forever: no new call of the listener
-  starts, but a call already in progress on another thread may still run.
+  calls of that listener on other threads have finished, also when another thread removes the same listener at the same
+  time. Called inside any callback of the library, it does not wait, so two listeners that remove each other on two
+  threads cannot block each other forever: no new call of the listener starts, but a call already in progress on
+  another thread may still run.
 - A listener may call `dxfc_*` functions, except the blocking ones: `dxfc_dxendpoint_await_processed`,
   `dxfc_dxendpoint_await_not_connected` and `dxfc_dxendpoint_close_and_await_termination` return
   `DXFC_EC_ILLEGAL_STATE` inside any callback of the library instead of waiting forever.
@@ -425,8 +426,8 @@ typedef void (*dxfc_dxfeedsubscription_event_listener)(dxfc_dxfeedsubscription_t
   listener. Adding a pair that is already registered does nothing; removing a pair that is not registered returns
   `DXFC_EC_SUCCESS`. A listener added during a notification gets the next one.
 - Called outside callbacks of the library, `dxfc_dxfeedsubscription_remove_event_listener` returns after the running
-  calls of that listener have finished. Called inside any callback, it does not wait, as for the state change
-  listeners.
+  calls of that listener have finished, also when another thread removes the same pair at the same time. Called inside
+  any callback, it does not wait, as for the state change listeners.
 - Adding a listener to a closed subscription returns `DXFC_EC_ILLEGAL_STATE`: it would never be called.
 - `dxfc_dxfeedsubscription_free` removes the listeners and closes the subscription. Called outside callbacks, it returns
   when no listener of the subscription runs, and none will be called again; then `user_data` may be freed. Called

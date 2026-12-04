@@ -20,6 +20,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 DXFCPP_BEGIN_NAMESPACE
@@ -50,8 +51,9 @@ struct EndpointWrapper final {
     // dxfc_dxendpoint_free() has released the handle: no listener is added anymore. Guarded by mutex.
     bool freed{};
 
-    // The removals of listeners in progress (see ListenerRemoval). Guarded by mutex.
-    std::size_t removals{};
+    // The listeners being removed (see ListenerRemoval). A listener added again and removed again while its first
+    // removal is in progress is in it twice. Guarded by mutex.
+    std::unordered_multiset<dxfc_dxendpoint_state_change_listener> removing{};
     std::condition_variable removalsEnded{};
 
     // The feed handle of this endpoint handle, created by the first dxfc_dxendpoint_get_feed() and released by
@@ -88,21 +90,24 @@ struct EndpointCloser final {
 };
 
 // A removal of a listener, from taking its entry out of the map of the handle until its registration is removed from
-// the endpoint. It is counted, and dxfc_dxendpoint_free() waits for it: the entry is not in the map in the meantime,
-// so a listener being removed on another thread would otherwise be called after free returns.
+// the endpoint. The listener is in the removing set of the wrapper meanwhile, and dxfc_dxendpoint_free() and another
+// removal of the same listener wait for it: the entry is not in the map in the meantime, so a listener being removed
+// on another thread would otherwise be called after they return.
 struct ListenerRemoval final {
     EndpointWrapper &wrapper;
+    const dxfc_dxendpoint_state_change_listener listener;
 
-    // Called under the mutex of the wrapper.
-    explicit ListenerRemoval(EndpointWrapper &removalWrapper) noexcept : wrapper{removalWrapper} {
-        ++wrapper.removals;
+    // Called under the mutex of the wrapper, with the listener already in the removing set.
+    ListenerRemoval(EndpointWrapper &removalWrapper, dxfc_dxendpoint_state_change_listener removedListener) noexcept
+        : wrapper{removalWrapper}, listener{removedListener} {
     }
 
     ~ListenerRemoval() noexcept {
         {
             std::lock_guard lock{wrapper.mutex};
 
-            --wrapper.removals;
+            // One entry: another removal of the same listener may still be in progress.
+            wrapper.removing.erase(wrapper.removing.find(listener));
         }
 
         wrapper.removalsEnded.notify_all();
@@ -499,15 +504,24 @@ dxfc_error_code_t dxfc_dxendpoint_remove_state_change_listener(dxfc_dxendpoint_t
         std::optional<ListenerRemoval> removal{};
 
         {
-            std::lock_guard lock{wrapper->mutex};
+            std::unique_lock lock{wrapper->mutex};
 
-            removed = wrapper->listeners.extract(listener);
+            // Another thread removing the same listener may still be waiting for its call: this removal waits for it
+            // too, except inside a callback of the library, where the call waited for may be this very one. A removal
+            // that failed puts the listener back, and it is removed here then.
+            while (wrapper->listeners.find(listener) == wrapper->listeners.end()) {
+                if (wrapper->removing.find(listener) == wrapper->removing.end() ||
+                    dxfcpp::ListenerCallScope::isActive()) {
+                    return;
+                }
 
-            if (removed.empty()) {
-                return;
+                wrapper->removalsEnded.wait(lock);
             }
 
-            removal.emplace(*wrapper);
+            // Into the set first: once the listener is out of the map, nothing below can fail.
+            wrapper->removing.insert(listener);
+            removed = wrapper->listeners.extract(listener);
+            removal.emplace(*wrapper, listener);
         }
 
         // Outside the lock: the removal waits for the calls of the listener in progress, and such a call may add or
@@ -626,7 +640,7 @@ dxfc_error_code_t dxfc_dxendpoint_free(dxfc_dxendpoint_t endpoint) {
 
                 if (waits) {
                     wrapper->removalsEnded.wait(lock, [&wrapper] {
-                        return wrapper->removals == 0;
+                        return wrapper->removing.empty();
                     });
                 }
 
