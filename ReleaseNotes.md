@@ -1,3 +1,138 @@
+## v9.1.0
+
+* **\[MDAPI-463]\[C]** **\[BREAKING]** The C API (`include/dxfeed_graal_c_api/api.h`) is a library of its own,
+  `dxFeedGraalCApi`, shared and static, with its own version. The C API stays preliminary
+  (see [C API Design](C_API.md)).
+    * **\[BREAKING]** `dxFeedGraalCxxApi` no longer exports the `dxfc_` functions: link `dxfcxx::dxfc` (the shared
+      library, it exports only the `dxfc_` functions) or `dxfcxx::dxfc_static` (the static library, it links
+      `dxfcxx::static`) of the CMake package, or the files `dxFeedGraalCApi` and `dxFeedGraalCApi_static`.
+    * A program that uses the shared C API library and the C++ library has two independent instances: two Graal
+      isolates with their own system properties and endpoints.
+    * `DXFC_API_VERSION` (and `DXFC_API_VERSION_MAJOR`, `_MINOR`, `_PATCH`) is the version of the C API, `0.2.0`; the
+      shared library is `libdxFeedGraalCApi.so.0.2` on Linux and `libdxFeedGraalCApi.0.2.dylib` on macOS: while the
+      version is `0.y`, its minor version is a part of the name, since a minor release may change the C API.
+    * **\[BREAKING]** Every function reports its failure by a code of `dxfc_error_code_t` and keeps the reason in the
+      last error of the calling thread: `dxfc_get_last_error()`, `dxfc_get_last_error_message()` (the message, the
+      function, the component, the class and the stack trace of a Java exception) and `dxfc_clear_last_error()`. New
+      codes: `DXFC_EC_INVALID_ARGUMENT`, `DXFC_EC_ILLEGAL_STATE`, `DXFC_EC_JAVA_EXCEPTION`, `DXFC_EC_OUT_OF_MEMORY`,
+      `DXFC_EC_BUFFER_TOO_SMALL` and `DXFC_EC_NOT_IMPLEMENTED`. No exception leaves a function of the C API.
+    * **\[BREAKING]** A `NULL` argument, a freed handle, a handle of another type and a value out of the range of its
+      enumeration return `DXFC_EC_INVALID_ARGUMENT` instead of crashing or succeeding. The handles are typed
+      (`dxfc_dxendpoint_t` and others are pointers to distinct incomplete types, not `void *`).
+    * **\[BREAKING]** `dxfc_system_get_property()` takes `required_size`: a value that does not fit is not cut, the
+      function returns `DXFC_EC_BUFFER_TOO_SMALL` and the size it needs; `buffer` `NULL` with `buffer_size` 0 queries
+      the size.
+    * **\[BREAKING]** A closed endpoint returns `DXFC_EC_ILLEGAL_STATE` from `connect`, `reconnect`, `user`,
+      `password` and `add_state_change_listener`; the waits return at once. The waits called inside a callback of the
+      library return `DXFC_EC_ILLEGAL_STATE` instead of a deadlock. After the library has shut down at the exit of
+      the process, every function returns `DXFC_EC_ILLEGAL_STATE`; the functions of the last error keep working.
+    * **\[BREAKING]** `dxfc_dxendpoint_get_feed()` and `dxfc_dxendpoint_get_publisher()` return
+      `DXFC_EC_NOT_IMPLEMENTED` instead of `DXFC_EC_SUCCESS` without a handle.
+    * `dxfc_set_error_handler()` receives the errors that have no caller to return to (a failure in a callback, a
+      failure while an object is released), the warnings and the INFO messages, as `dxfc_error_info_t`; `NULL` turns
+      the delivery off.
+    * The state change listeners are thread-safe, and a listener removed by
+      `dxfc_dxendpoint_remove_state_change_listener()` can be added again (adding it did nothing before).
+    * **\[BREAKING]** `dxfc_dxendpoint_free()` removes the listeners added through the handle, waiting for their calls
+      in progress, so `user_data` may be freed after it returns; an endpoint of `dxfc_dxendpoint_create()`,
+      `dxfc_dxendpoint_create2()` or `dxfc_dxendpoint_builder_build()` is closed (it stayed open before). The listeners
+      are removed before the endpoint is closed, so they do not receive the `CLOSED` notification.
+    * **\[BREAKING]** The functions of the header are marked `DXFC_EXPORT` instead of `DXFCPP_EXPORT`; the header no
+      longer defines `DXFCPP_EXPORT`.
+    * Windows: `dxFeedGraalCApi.dll` is built and installed with the static C runtime too, and is in the `-static-mt`
+      archives.
+* **\[MDAPI-692]\[C++]** `Tools`: NetTest and Qds follow the tape rules of the NetTest specification of Graal Native
+  SDK 3.20.0.
+  * `NetTest p` waits until its endpoints have processed what was published before it closes them, so a tape
+    (`tape:` address) gets the records still in its buffer; a failed wait ends the run with exit code 1.
+  * `NetTest p` with the role `PUBLISHER` and a tape prints a warning: the tape drops its oldest records when it falls
+    behind, while `--role STREAM_PUBLISHER` (or `-c stream`) slows the publisher down instead.
+  * The help of `Qds` describes the records that `connect` drops when its tape falls behind the stream or history
+    contract.
+* **\[MDAPI-688]\[C++]** Added `EventQueue`: the events of a subscription are taken by polling on a thread of the
+  application instead of the listeners.
+  * `EventQueue::create(subscription)` creates the queue on a subscription before its symbols are added.
+  * `poll(timeout, limit)` returns the status (`EVENTS`, `NO_EVENTS` after the timeout or `wakeUp()`, `CLOSED`) and the
+    events. The events that cannot be converted are skipped and reported to `ErrorManager`.
+  * `wakeUp()`, `close()` (also by closing the subscription) and `getDroppedEvents()`.
+* **\[MDAPI-685]\[C++]** The Graal Native SDK 3.20.0 is the default version.
+    * QDS 3.359 and its default trading schedules: US equities trade 23/5 from Sunday 2026-12-06 21:00 ET, which
+      opens the trade date 2026-12-07. The trading day of `NewYorkETH`, `XNAS`, `EquityUS`, `ARCX` and the other US
+      equity venues, and the day of `OPRA` and `OPRA15`, end at 20:15 ET instead of midnight; the pre-market session
+      of `NewYorkETH`, `XNAS`, `EquityUS` and `ARCX` starts at 21:00 ET of the previous day. The default schedules
+      apply to every date, so with this version a trading day before 2026-12-07 ends at 20:15 ET too, and the days
+      and sessions of a replay or a past date differ from those of an older version. New schedules: `XMOD`, `NEON`,
+      `XCNQ`, `Gettex`, `Gettex_CERT`, `OPRA_GTH_EQ`, `OPRA15_GTH_IDX` and `OPRA15_GTH_ETF`; `XTSE` is in the time
+      zone `Canada/Eastern` and has an after-market session from 16:15 to 17:00.
+    * The libraries of the SDK, `oracle` and `oracle-g1` variants included, are built with GraalVM 25.6.
+    * An address with `[login=callback:<password>]` (a basic login of a user named `callback`) now selects a login
+      handler of that name and fails to connect if there is none: give such a user with `user=` and `password=`.
+    * `Tools NetTest` follows the NetTest kit of the SDK 3.20.0, which has the `Quote` vectors.
+* **\[MDAPI-684]\[C++]** Removed the `PerfTest2` and `EventGen` tools from `Tools`: no other dxFeed Graal API has them.
+  Use `PerfTest` instead of `PerfTest2`.
+* **\[MDAPI-683]\[C++]** `Tools PerfTest` reports the heap and the garbage collections of the Graal isolate, as the
+  PerfTest of the other APIs does: the lines `Isolate heap used`, `Isolate GC count (young/full)` and
+  `Isolate GC time (young/full)` after `Peak CPU usage`, and five matching columns in the CSV format. A value the isolate
+  does not give, such as the GC values of a G1 package, is `n/a` (an empty cell in the CSV).
+* **\[MDAPI-680]\[C++]** The collection overloads of `DXFeedSubscription`, `DXFeedTimeSeriesSubscription` and
+  `DXPublisher::publishEvents` no longer `std::forward` the collection twice in one call, which clang-tidy reported
+  as a use after move. No change in behaviour.
+* **\[MDAPI-655]\[C++]** `Tools NetTest` publishes and receives Quote and takes the events by polling, as the NetTest
+  of the other APIs does.
+    * `--event Quote`: Quote has the `ticker` contract like Trade, and the consumer measures its lag from its time (the
+      later of the bid and ask times) and its nanosecond part.
+    * The tests of the kit can take the kit of the specification from another directory: the CMake cache variable
+      `DXFCXX_NETTEST_KIT_DIR`.
+    * `--delivery poll` on `c`: each instance takes the events from the `EventQueue` of its subscription on a thread of
+      its own instead of a listener; the summary has `config.delivery`.
+* **\[MDAPI-650]\[C++]** `DXFeedSubscription::setSymbols`, `addSymbols`, `removeSymbols` and
+  `DXFeed::getLastEventsPromises` convert a list of symbols to the native list in one arena: a few heap allocations per
+  list instead of two per string symbol, and a string is copied straight from the element, without a `SymbolWrapper`.
+  The conversion of a list takes about a third of the time it took; `removeSymbols` of 1,000–100,000 option symbols is
+  about 25 % faster.
+    * Added `SymbolWrapper::SymbolListUtils::toGraalListInArenaUnique` and
+      `SymbolWrapper::SymbolListUtils::freeGraalListInArena`.
+* **\[MDAPI-646]\[C++]** Fewer heap allocations in conversions of lists:
+    * `PriceLevelChecker::validate` converts the orders to the native list in one arena.
+    * Lists of symbols and event sources from the native library reserve their size, and the symbols of
+      `ObservableSubscriptionChangeListener` are moved into a set sized for them.
+* **\[MDAPI-644]\[C++]** Added the CMake option `DXFCXX_GRAAL_NATIVE_SDK_VARIANT` (`ce`, `oracle`, `oracle-g1`) that selects
+  the variant of the Graal Native SDK: the `oracle` variant (Oracle GraalVM, `-O3`) publishes ~20 % more events per
+  second and spends ~20 % less CPU per received event on Windows x64 (see `HOW_TO_BUILD.md`).
+    * The installed package sets `dxFeedGraalCxxApi_GRAAL_NATIVE_SDK_VARIANT`.
+    * The new page `PERFORMANCE.md` shows where the time of an event goes and what changes it, with the measured
+      values: the variant of the SDK, batches, threads, the memory allocator.
+* **\[MDAPI-642]\[C++]** `DXPublisher::publishEvents` converts a batch of events to the native list in one arena:
+  a few heap allocations per batch instead of a few per event. The C++ part of the call takes half to two thirds of
+  the time it took in v9.0.0, and the whole call is 5–12 % faster, more for larger batches.
+    * Added `EventMapper::toGraalListInArenaUnique` and `EventMapper::freeGraalListInArena`.
+* **\[MDAPI-639]\[C++]** Fixed a build with AddressSanitizer by MSVC 19.52: `CandleSymbol::valueOf` gave a broken
+  symbol instead of throwing `InvalidArgumentException` for a price, period, alignment or price level attribute that
+  cannot be parsed.
+* **\[MDAPI-57]\[C]** The C API publishes and receives events: `dxfc_dxendpoint_get_publisher()` returns a publisher
+  handle, and `dxfc_dxpublisher_publish_events()` publishes an array of events; `dxfc_dxendpoint_get_feed()` returns a
+  feed handle that creates subscriptions, and their listeners receive the events. The C API version is 0.3.0.
+    * Events are plain C structures with the common header `dxfc_event_t` and a `struct_size` that lets them grow. The
+      first type is Quote (`dxfc_quote_t`), with the helpers `dxfc_quote_init()`, `dxfc_quote_get_sequence()`,
+      `dxfc_quote_get_time()` and `dxfc_quote_get_time_nanos()`.
+    * `dxfc_symbol_t` describes a string symbol or the wildcard.
+    * The feed and the publisher handles are borrowed from the endpoint handle and released by `dxfc_dxendpoint_free()`.
+    * All events are checked before any is published; an invalid one fails the call and its index is in the message.
+      A closed endpoint returns `DXFC_EC_ILLEGAL_STATE` instead of dropping the events silently.
+    * Subscriptions: `dxfc_dxfeed_create_subscription()`, `dxfc_dxfeedsubscription_create()`,
+      `dxfc_dxfeed_attach_subscription()`, `dxfc_dxfeed_detach_subscription()`, `dxfc_dxfeedsubscription_add_symbols()`,
+      `dxfc_dxfeedsubscription_remove_symbols()`, `dxfc_dxfeedsubscription_close()` and
+      `dxfc_dxfeedsubscription_free()`. A subscription outlives the endpoints it is attached to and is freed by its own
+      call; adding symbols or a listener to a closed subscription returns `DXFC_EC_ILLEGAL_STATE`.
+    * Event listeners (`dxfc_dxfeedsubscription_add_event_listener()`,
+      `dxfc_dxfeedsubscription_remove_event_listener()`) get the events of a notification as an array of pointers
+      valid during the call. A listener is the pair of the function and `user_data`; removing it and freeing the
+      subscription wait for its calls in progress, except inside callbacks of the library.
+    * `dxfc_dxfeed_get_last_event()` and `dxfc_dxfeed_get_last_event_if_subscribed()` fill a Quote with its last value
+      for a subscribed symbol; without a subscription the event is not changed, and the second function says so.
+    * The description of `dxfc_dxendpoint_await_not_connected()` names `dxfc_dxendpoint_close_and_await_termination()`.
+    * The description of the `PUBLISHER` role no longer claims that its feed has no last events.
+
 ## v9.0.0
 
 * **\[MDAPI-518]\[C++]** **\[BREAKING]** `DXEndpoint`, `DXFeed`, `DXPublisher`, `DXFeedSubscription`,
