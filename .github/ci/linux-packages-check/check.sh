@@ -6,7 +6,8 @@
 # users run them, without LD_LIBRARY_PATH:
 # - ldd finds every library and symbol version that the libraries and executables of the packages need (the RUNPATH
 #   of the executables in bin/ reaches lib/ of their package);
-# - the versioned shared library is a chain of symbolic links: lib<name>.so -> lib<name>.so.<major> -> the file;
+# - the versioned shared library is a chain of symbolic links: lib<name>.so -> the SONAME -> the file, where the SONAME
+#   is lib<name>.so.<major>, or lib<name>.so.0.<minor> while the major version is 0;
 # - the samples are directly in bin/, with one dxfeed.system.properties;
 # - WriteTapeFileSample starts the Graal isolate and writes a tape file; ConvertTapeFileSample and ScheduleSample run
 #   on the data files installed next to them.
@@ -66,15 +67,16 @@ done
 echo "ldd: $checked files checked, $failed with missing libraries or symbol versions"
 
 # The versioned shared libraries of the C++ API and of the C API: the name the linker takes is a link to the SONAME,
-# which is a link to the file.
+# which is a link to the file. While the major version is 0, the SONAME has the minor version too (the C API is 0.y).
 for name in dxFeedGraalCxxApi dxFeedGraalCApi; do
     links=0
+    soname_re="^lib$name\.so\.([1-9][0-9]*|0\.[0-9]+)$"
     for so in "$root"/*/lib/lib$name.so; do
         [[ -e "$so" || -L "$so" ]] || continue
         links=1
         soname="$(readlink "$so")"
-        if [[ ! -L "$so" || ! "$soname" =~ ^lib$name\.so\.[0-9]+$ ]]; then
-            fail "${so#"$root"/} is not a link to lib$name.so.<major>"
+        if [[ ! -L "$so" || ! "$soname" =~ $soname_re ]]; then
+            fail "${so#"$root"/} is not a link to lib$name.so.<major> or lib$name.so.0.<minor>"
         elif [[ ! -L "$(dirname "$so")/$soname" || ! -f "$so" ]]; then
             fail "${so#"$root"/}: $soname is not a link to the library file"
         else
