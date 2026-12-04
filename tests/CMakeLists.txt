@@ -695,7 +695,16 @@ foreach (DXFC_EXIT_VARIANT IN LISTS DXFC_EXIT_VARIANTS)
     target_link_libraries(${DXFC_C_API_EXIT_TARGET} PRIVATE dxfcxx_mingw_debug_link_options_interface dxfcxx_warnings)
     set_target_properties(${DXFC_C_API_EXIT_TARGET} PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
 
-    foreach (DXFC_EXIT_SCENARIO c-api-endpoint c-api-subscription two-libraries after-shutdown)
+    # With the static runtime the DLL of the C API has its own C runtime: its exit handler runs at DLL_PROCESS_DETACH,
+    # after the handlers of std::atexit of the executable, so the library is not shut down yet when after-shutdown
+    # calls it.
+    set(DXFC_C_API_EXIT_SCENARIOS c-api-endpoint c-api-subscription two-libraries)
+
+    if (NOT (MSVC AND DXFCXX_LINK_STATIC_RUNTIME))
+        list(APPEND DXFC_C_API_EXIT_SCENARIOS after-shutdown)
+    endif ()
+
+    foreach (DXFC_EXIT_SCENARIO IN LISTS DXFC_C_API_EXIT_SCENARIOS)
         set(DXFC_EXIT_TEST ${DXFC_C_API_EXIT_TARGET}_${DXFC_EXIT_SCENARIO})
         add_test(NAME ${DXFC_EXIT_TEST} COMMAND ${DXFC_C_API_EXIT_TARGET} ${DXFC_EXIT_SCENARIO})
         set_tests_properties(${DXFC_EXIT_TEST} PROPERTIES TIMEOUT 60)
