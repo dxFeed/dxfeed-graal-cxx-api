@@ -411,10 +411,14 @@ jobs:
           ctest --test-dir build-${{matrix.buildType}} -C ${{matrix.buildType}} -LE network
           --output-on-failure --parallel ${{matrix.config.cores}} --no-tests=error
 
+      # The tag v9.1.0 registers the after-shutdown scenario of the C API exit test with the static runtime too, where
+      # it cannot pass (tests/CMakeLists.txt): the release of that tag runs this workflow with use_latest_tag.
+      # TODO: remove the exclusion once v9.1.0 is published.
       - name: Test [Lib][Win with static with MT]
         if: ${{ contains(matrix.config.os, 'win') }}
         run: >
           ctest --test-dir build-${{matrix.buildType}}-mt -C ${{matrix.buildType}} -LE network
+          -E "^dxFeedGraalCxxApi_CApiExit_static_after-shutdown$"
           --output-on-failure --parallel ${{matrix.config.cores}} --no-tests=error
 
       # The ABI of the Linux x86-64 shared library (RelWithDebInfo has the debug info that libabigail needs): an
@@ -704,7 +708,8 @@ jobs:
               "-DDXFCXX_BUILD_TOOLS=OFF", "-DDXFCXX_INSTALL_SAMPLES=OFF", "-DDXFCXX_INSTALL_TOOLS=OFF"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          cmake --build $verifyBuildDir --config Release --target dxFeedGraalCxxApi_static -j 4
+          # The installation has the libraries of the C API too.
+          cmake --build $verifyBuildDir --config Release --target dxFeedGraalCxxApi_static dxFeedGraalCApi dxFeedGraalCApi_static -j 4
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           cmake --install $verifyBuildDir --config Release --prefix "${{github.workspace}}/static-mt-bundle/install-Release-static-mt"
