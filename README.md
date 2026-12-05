@@ -560,6 +560,9 @@ creates an `EventQueue` on its subscription before the symbols and polls it from
 the run with the status `error` and exit code 1. Of the optional features of the specification, the tool has
 `isolate`, `quote` and `delivery`.
 
+The summary file and the messages on stderr hide the logins, passwords and tokens of the address and of the `-D`
+system properties as Diagnose does: `127.0.0.1:7001[user=***,password=***]`, `-Ddxfeed.password=***`.
+
 A tape (a `tape:` address on `p`, alone or in a multiple address) writes the published records to a file; it needs
 `-Ddxfeed.wildcard.enable=true`. Before `p` closes its endpoints it waits until they have processed what was published,
 so the tape gets the records still in its buffer. With the role `PUBLISHER` the tape drops its oldest records when it

@@ -3,10 +3,11 @@
 
 #pragma once
 
-// The text functions of the Diagnose tool that need no network: the hosts and ports of an address, the hiding of
-// logins, passwords and tokens, and the verdict over the summary of a run.
+// The text functions of the Diagnose tool that need no network: the hosts and ports of an address and the verdict over
+// the summary of a run. The hiding of logins, passwords and tokens (redact) is shared by the tools.
 
 #include "../../../../include/dxfeed_graal_cpp_api/api/ConnectionError.hpp"
+#include "../Redact/Redact.hpp"
 
 #include <algorithm>
 #include <array>
@@ -48,16 +49,6 @@ inline std::string trimmed(std::string_view text) {
     }
 
     return std::string(text);
-}
-
-inline std::string lowered(std::string_view text) {
-    std::string result(text);
-
-    std::transform(result.begin(), result.end(), result.begin(), [](char c) {
-        return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    });
-
-    return result;
 }
 
 // Splits the text by the separator outside of (...) and [...].
@@ -223,74 +214,6 @@ inline void addTarget(std::vector<ProbeTarget> &targets, const std::string &part
     targets.push_back(std::move(target));
 }
 
-inline bool endsWith(std::string_view text, std::string_view suffix) {
-    return text.size() >= suffix.size() && text.substr(text.size() - suffix.size()) == suffix;
-}
-
-inline bool isSecretKey(std::string_view key) {
-    static constexpr std::array<std::string_view, 5> SECRET_NAMES{"login", "user", "username", "auth",
-                                                                  "authorization"};
-    // Any key that ends so: "keyStorePassword", "authToken", "apiKey", "clientSecret".
-    static constexpr std::array<std::string_view, 7> SECRET_SUFFIXES{"password", "passwd",     "pwd",       "token",
-                                                                     "secret",   "credentials", "apikey"};
-
-    // The last segment of a dotted key: "dxfeed.password" is a password too.
-    if (const auto dot = key.rfind('.'); dot != std::string_view::npos) {
-        key = key.substr(dot + 1);
-    }
-
-    const auto lowerKey = lowered(key);
-
-    return std::find(SECRET_NAMES.begin(), SECRET_NAMES.end(), lowerKey) != SECRET_NAMES.end() ||
-           std::any_of(SECRET_SUFFIXES.begin(), SECRET_SUFFIXES.end(),
-                       [&lowerKey](std::string_view suffix) { return endsWith(lowerKey, suffix); });
-}
-
-inline bool isKeyChar(char c) {
-    return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '.' || c == '_' || c == '-';
-}
-
-inline bool isQuote(char c) {
-    return c == '"' || c == '\'';
-}
-
-/// The end of a value that is not quoted: the next property, the end of a property block, a space or a quote.
-inline bool isValueEnd(char c) {
-    return c == ',' || c == ']' || isQuote(c) || std::isspace(static_cast<unsigned char>(c)) != 0;
-}
-
-/// The characters that cannot be inside "user:password@": the text around an address.
-inline bool isUserInfoBoundary(char c) {
-    return c == '(' || c == ')' || c == ',' || c == '=' || c == '[' || c == ']' || isQuote(c) ||
-           std::isspace(static_cast<unsigned char>(c)) != 0;
-}
-
-/**
- * Returns the start of "user:password" in the fragment of text before "@", or npos when it has no password. The
- * fragment is the text after a boundary; it may start with a scheme ("wss://") or with codecs ("tls+"). The user name
- * has no ":", "/" and "+"; the password may have any of them.
- */
-inline std::size_t findUserInfoStart(std::string_view fragment) {
-    std::size_t start = 0;
-
-    if (const auto scheme = fragment.rfind("//"); scheme != std::string_view::npos) {
-        start = scheme + 2;
-    }
-
-    const auto colon = fragment.find(':', start);
-
-    if (colon == std::string_view::npos) {
-        return std::string_view::npos;
-    }
-
-    if (const auto codec = fragment.substr(0, colon).find_last_of("+/"); codec != std::string_view::npos &&
-                                                                          codec + 1 > start) {
-        start = codec + 1;
-    }
-
-    return start;
-}
-
 } // namespace detail
 
 /**
@@ -308,76 +231,6 @@ inline std::vector<ProbeTarget> splitAddress(std::string_view address) {
     }
 
     return targets;
-}
-
-/**
- * Hides the logins, passwords and tokens in the text: the value after "=" of a key login, user, username, auth,
- * authorization or of a key that ends with password, passwd, pwd, token, secret, credentials or apikey (with any prefix
- * before a dot, any case; a quoted value up to its closing quote) becomes "***", and "user:password@" before a host
- * becomes "***@" (the password may have ":", "/", "+" and "@").
- */
-inline std::string redact(std::string_view text) {
-    std::string result{};
-    result.reserve(text.size());
-
-    for (std::size_t i = 0; i < text.size(); i++) {
-        const char c = text[i];
-
-        if (c == '=') {
-            std::size_t keyStart = i;
-
-            while (keyStart > 0 && detail::isKeyChar(text[keyStart - 1])) {
-                keyStart--;
-            }
-
-            if (keyStart < i && detail::isSecretKey(text.substr(keyStart, i - keyStart))) {
-                result += "=***";
-
-                if (i + 1 < text.size() && detail::isQuote(text[i + 1])) {
-                    // A quoted value ends with the same quote (or with the text).
-                    const auto closing = text.find(text[i + 1], i + 2);
-
-                    i = closing == std::string_view::npos ? text.size() - 1 : closing;
-                } else {
-                    while (i + 1 < text.size() && !detail::isValueEnd(text[i + 1])) {
-                        i++;
-                    }
-                }
-
-                continue;
-            }
-        } else if (c == '@') {
-            // "user:password@host": the fragment back to a boundary, which the result holds as is, has a password.
-            std::size_t fragmentStart = i;
-
-            while (fragmentStart > 0 && !detail::isUserInfoBoundary(text[fragmentStart - 1])) {
-                fragmentStart--;
-            }
-
-            const auto fragment = text.substr(fragmentStart, i - fragmentStart);
-
-            if (const auto infoStart = detail::findUserInfoStart(fragment); infoStart != std::string_view::npos) {
-                // The password may have "@" too: the user information ends with the last "@" before a boundary.
-                std::size_t lastAt = i;
-
-                for (std::size_t j = i + 1; j < text.size() && !detail::isUserInfoBoundary(text[j]); j++) {
-                    if (text[j] == '@') {
-                        lastAt = j;
-                    }
-                }
-
-                result.erase(result.size() - (fragment.size() - infoStart));
-                result += "***@";
-                i = lastAt;
-
-                continue;
-            }
-        }
-
-        result += c;
-    }
-
-    return result;
 }
 
 /// The verdict of a run, from the best to the worst.

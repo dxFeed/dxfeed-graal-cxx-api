@@ -5,10 +5,13 @@
 
 #include "Histogram.hpp"
 
+#include "../Redact/Redact.hpp"
+
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <system_error>
 
 namespace dxfcpp::tools::nettest {
@@ -37,6 +40,17 @@ std::string stringArray(const std::vector<std::string> &values) {
     return text + "]";
 }
 
+// The values with their logins, passwords and tokens hidden: the command line may carry them.
+std::vector<std::string> redacted(const std::vector<std::string> &values) {
+    std::vector<std::string> result{};
+
+    result.reserve(values.size());
+    std::transform(values.begin(), values.end(), std::back_inserter(result),
+                   [](const std::string &value) { return redact(value); });
+
+    return result;
+}
+
 // `"key": value` pairs joined into an object on one line.
 class Object {
     std::string text_ = "{";
@@ -57,7 +71,7 @@ std::string configOf(const Settings &settings) {
     const bool producer = settings.mode == Mode::PRODUCER;
 
     return Object()
-        .add("address", jsonString(settings.address))
+        .add("address", jsonString(redact(settings.address)))
         .add("symbols", std::to_string(settings.totalSymbols))
         .add("symbols_source", jsonString(settings.symbolsFile.empty() ? "generated" : "file"))
         .add("instances", std::to_string(settings.instances))
@@ -183,7 +197,8 @@ std::string connectorOf(const ConnectorSummary &connector) {
                  .text();
     }
 
-    return Object().add("address", jsonString(connector.address)).add("v1", v1).add("v2", v2).text();
+    // The SDK gives the address of a connector without its [...] properties; the user information may stay in it.
+    return Object().add("address", jsonString(redact(connector.address))).add("v1", v1).add("v2", v2).text();
 }
 
 template <typename Item, typename Format>
@@ -266,13 +281,13 @@ std::string formatSummary(const Settings &settings, const RunReport &report, con
     line("tool", tool);
     line("side", producer ? "\"producer\"" : "\"consumer\"");
     line("name", jsonString(settings.name));
-    line("args", stringArray(settings.arguments));
+    line("args", stringArray(redacted(settings.arguments)));
     line("config", configOf(settings));
     line("start_epoch_ns", std::to_string(report.startEpochNs));
     line("end_epoch_ns", std::to_string(report.endEpochNs));
     line("status", jsonString(status.status));
     line("exit_code", std::to_string(status.exitCode));
-    line("error", stringOrNull(status.error));
+    line("error", stringOrNull(redact(status.error)));
     line("records", std::to_string(report.records));
     line("rate", std::to_string(recordsPerSecond(report.records, length)));
     line("time_source", "\"actual\"");
