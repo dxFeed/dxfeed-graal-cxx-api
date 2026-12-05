@@ -1400,6 +1400,48 @@ TEST_CASE_FIXTURE(ToolsProcess, "NetTest: an endpoint that does not start gives 
     CHECK(summary["publish_call"]["calls"].asInteger() == 0);
 }
 
+TEST_CASE("NetTest: a command line error hides the password of the address") {
+    std::ostringstream out;
+    std::ostringstream err;
+    const auto exitCode =
+        NetTestTool::runProcess({"c", "127.0.0.1:7001[user=u1,password=SECRETPW3]", "extra"}, out, err);
+
+    CHECK(exitCode == 2);
+    CHECK(err.str().rfind("NetTest: unexpected argument 'extra' after the address "
+                          "'127.0.0.1:7001[user=***,password=***]'",
+                          0) == 0);
+    CHECK(err.str().find("SECRETPW3") == std::string::npos);
+}
+
+TEST_CASE_FIXTURE(ToolsProcess, "NetTest: the error of an endpoint that does not start hides the password") {
+    // The server holds the port: the endpoint of the producer cannot bind it.
+    test::LoopbackTcpServer server;
+    const auto address = server.getAddress();
+    const auto port = address.substr(address.rfind(':') + 1);
+    const auto file = summaryFile("nettest-summary-busy-port-password.json");
+    std::ostringstream out;
+    std::ostringstream err;
+    const auto exitCode =
+        NetTestTool::runProcess({"p", ":" + port + "[bindAddr=127.0.0.1,user=u1,password=SECRETPW5]", "-S", "10",
+                                 "-Ddxfeed.password=SECRETPW6", "--duration", "30s", "--summary", file},
+                                out, err);
+
+    CHECK(exitCode == 1);
+    INFO(err.str());
+    CHECK(err.str().find("SECRETPW") == std::string::npos);
+
+    std::ifstream stream(file);
+    const std::string text{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+
+    INFO(text);
+    CHECK(text.find("SECRETPW") == std::string::npos);
+
+    const auto summary = readSummary(file);
+
+    CHECK(summary["status"].asString() == "error");
+    CHECK(summary["config"]["address"].asString() == ":" + port + "[bindAddr=127.0.0.1,user=***,password=***]");
+}
+
 TEST_CASE("NetTest: --summary into a directory that does not exist is a command line error") {
     const auto file = (std::filesystem::path(DXFCXX_TEST_TEMP_DIR) / "nettest-no-such-dir" / "summary.json").string();
     std::ostringstream out;

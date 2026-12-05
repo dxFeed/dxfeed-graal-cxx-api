@@ -89,6 +89,34 @@ TEST_CASE("Diagnose: logins, passwords and tokens are hidden") {
         REQUIRE(redact("dxlink:wss://me:p:ss@host/dxlink-ws") == "dxlink:wss://***@host/dxlink-ws");
         REQUIRE(redact("ssl[trustStore=a.jks]+me:x@host:7300") == "ssl[trustStore=a.jks]+***@host:7300");
         REQUIRE(redact("(me:x@a:1,b:2)") == "(***@a:1,b:2)");
+        REQUIRE(redact("tls+me:pa//ss@host:7300") == "tls+***@host:7300");
+        REQUIRE(redact("me:pa//ss@host:7300") == "***@host:7300");
+        REQUIRE(redact("wss://me:pa//ss@host/ws") == "wss://***@host/ws");
+        REQUIRE(redact("me:dGVzdA==@host:7300") == "***@host:7300");
+        REQUIRE(redact("tls+me:a=b@host:7300") == "tls+***@host:7300");
+        REQUIRE(redact("address=me:x@host:7300") == "address=***@host:7300");
+    }
+
+    SUBCASE("blanks around =") {
+        REQUIRE(redact("password = s3cr3t next") == "password = *** next");
+        REQUIRE(redact("host:7300[user =me, password= s3cr3t]") == "host:7300[user =***, password= ***]");
+        REQUIRE(redact("token =\t\"a b\"") == "token =\t***");
+        REQUIRE(redact("a == b") == "a == b");
+    }
+
+    SUBCASE("system properties of the command line") {
+        REQUIRE(redact("-Ddxfeed.password=s3cr3t") == "-Ddxfeed.password=***");
+        REQUIRE(redact("-Duser=me") == "-Duser=***");
+        REQUIRE(redact("-Dlogin=me") == "-Dlogin=***");
+        REQUIRE(redact("-Ddxfeed.address=host:7300") == "-Ddxfeed.address=host:7300");
+    }
+
+    SUBCASE("an unclosed property block and a multibyte tail") {
+        REQUIRE(redact("host:7300[password=s3cr3t") == "host:7300[password=***");
+        // UTF-8 values: "\xd0\xbf\xd0\xb0\xd1\x80" is a Cyrillic word, "\xc3" a character cut in the middle.
+        REQUIRE(redact("host:7300[password=\xd0\xbf\xd0\xb0\xd1\x80") == "host:7300[password=***");
+        REQUIRE(redact("host:7300[password=s3\xc3") == "host:7300[password=***");
+        REQUIRE(redact("host:7300[login=\xd0\xb8\xd0\xbc\xd1\x8f,tls=true") == "host:7300[login=***,tls=true");
     }
 }
 
