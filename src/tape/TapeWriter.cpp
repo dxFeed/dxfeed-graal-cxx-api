@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <filesystem>
+#include <system_error>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -26,9 +28,9 @@ constexpr std::int32_t MESSAGE_SIZE = 1024;
 // The writer needs no isolate: the check and the scheme functions are plain C calls.
 void requireAvailable() {
     if (!TapeWriter::isAvailable()) {
-        throw RuntimeException(fmt::format("The tape writer (the feature '{}') is not supported by the Graal Native SDK "
-                                           "library",
-                                           DXFG_V4_FEATURE_TAPE_WRITER));
+        throw RuntimeException(fmt::format(
+            "The tape writer (the feature '{}') is not supported by the Graal Native SDK library",
+            DXFG_V4_FEATURE_TAPE_WRITER));
     }
 }
 
@@ -39,6 +41,49 @@ std::string cString(std::string_view value, const char *what) {
     }
 
     return std::string{value};
+}
+
+// The directory of the file of a tape address (`tape:` prefix and `[options]` are dropped) when it does not exist, else
+// an empty string. On any doubt the answer is empty and the SDK decides.
+std::string findMissingDirectory(const std::string &address) {
+    constexpr std::string_view PREFIX = "tape:";
+    std::string_view file = address;
+
+    if (file.starts_with(PREFIX)) {
+        file.remove_prefix(PREFIX.size());
+    }
+
+    file = file.substr(0, file.find('['));
+
+    if (file.empty()) {
+        return {};
+    }
+
+    // The text of the directory is the file name up to its last separator; a file without one is in the current
+    // directory, and the root has no name to check.
+    const auto separator = file.find_last_of("/\\");
+
+    if (separator == std::string_view::npos || separator == 0) {
+        return {};
+    }
+
+    const auto directory = file.substr(0, separator);
+
+    try {
+        std::error_code ec{};
+        const std::filesystem::path path{
+            std::u8string{reinterpret_cast<const char8_t *>(directory.data()), directory.size()}};
+        const auto exists = std::filesystem::is_directory(path, ec);
+
+        // An error other than "there is no such directory" is a doubt: the SDK decides.
+        if (exists || (ec && ec != std::errc::no_such_file_or_directory && ec != std::errc::not_a_directory)) {
+            return {};
+        }
+    } catch (...) {
+        return {};
+    }
+
+    return std::string{directory};
 }
 
 std::int32_t checkedSize(std::string_view value, const char *what) {
@@ -157,6 +202,13 @@ TapeWriter::TapeWriter(StringParam address) {
     requireAvailable();
 
     const auto cAddress = cString(address.view(), "The address of the tape");
+
+    // A guard: the SDK 3.20.0 crashes when the directory of the file does not exist.
+    if (const auto missingDirectory = findMissingDirectory(cAddress); !missingDirectory.empty()) {
+        throw RuntimeException(
+            fmt::format("Cannot open the tape '{}': the directory '{}' does not exist", cAddress, missingDirectory));
+    }
+
     char message[MESSAGE_SIZE]{};
 
     if (dxfg_v4_tape_writer_open(cAddress.c_str(), message, MESSAGE_SIZE, &handle_) != DXFG_EXECUTE_SUCCESSFULLY) {
@@ -284,7 +336,11 @@ void TapeWriter::endBatch() {
 }
 
 TapeWriter::CloseOutcome TapeWriter::close() {
-    const auto result = dxfg_v4_tape_writer_close(handle());
+    if (handle_ == nullptr) {
+        return CloseOutcome::NOT_OPEN;
+    }
+
+    const auto result = dxfg_v4_tape_writer_close(handle_);
 
     if (result == DXFG_V4_TAPE_RECORD_DISCARDED) {
         return CloseOutcome::RECORD_DISCARDED;

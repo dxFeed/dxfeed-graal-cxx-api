@@ -6,3 +6,5 @@
     * The errors of the writer are exceptions that name the record or the field: `InvalidArgumentException` for a wrong
       argument, `RuntimeException` for the rest.
     * `TapeWriter::isAvailable()` tells whether the SDK library has the writer.
+    * The constructor throws `RuntimeException` for an address in a directory that does not exist.
+    * The API now needs the Graal Native SDK 3.20.0 or newer.

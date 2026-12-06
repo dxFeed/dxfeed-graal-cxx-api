@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -107,7 +108,74 @@ TEST_CASE("Two quotes written to a text tape are read back through a STREAM_FEED
     CHECK(quote2->getAskPrice() == doctest::Approx(17.2));
 }
 
-TEST_CASE("The raw WideDecimal, the string setters and the event flags go into the tape") {
+TEST_CASE("The string setters, the int setter, the event flags and the time go into the tape") {
+    const auto path = freshPath("tape-writer-strings.txt");
+    constexpr std::int64_t TIME = 1700000000123;
+
+    {
+        TapeWriter writer{textAddress(path)};
+        const auto profile = TapeWriter::findRecord("Profile");
+        const auto description = writer.findField(profile, "Description");
+        const auto statusReason = writer.findField(profile, "StatusReason");
+        const auto flags = writer.findField(profile, "Flags");
+        const auto timeAndSale = TapeWriter::findRecord("TimeAndSale");
+
+        writer.writeRecord(profile, "STR", EventFlagsMask{}, 0, [&] {
+            writer.setString(description, "Some text");
+            writer.setNullString(statusReason);
+            writer.setInt(flags, 5);
+        });
+        writer.writeRecord(profile, "EMPTY", EventFlagsMask{}, 0, [&] {
+            writer.setString(description, "");
+            writer.setString(statusReason, "Reason");
+        });
+        writer.writeRecord(profile, "NUL", EventFlagsMask{}, 0, [&] {
+            writer.setNullString(description);
+            writer.setString(statusReason, "");
+        });
+        writer.writeRecord(timeAndSale, "FLAGS", EventFlagsMask{EventFlag::TX_PENDING, EventFlag::REMOVE_EVENT}, TIME,
+                           [] {});
+        writer.close();
+    }
+
+    std::map<std::string, test::TapeRecord> bySymbol{};
+
+    for (auto &record : test::parseTextTape(path)) {
+        auto symbol = record.fields["EventSymbol"];
+
+        bySymbol.emplace(std::move(symbol), std::move(record));
+    }
+
+    REQUIRE(bySymbol.size() == 4);
+
+    // The text tape writes a string with a space in double quotes, the empty one as "" and the null one as \NULL.
+    CHECK(bySymbol["STR"].fields["Description"] == "\"Some text\"");
+    CHECK(bySymbol["STR"].fields["StatusReason"] == "\\NULL");
+    CHECK(bySymbol["STR"].fields["Flags"] == "5");
+    CHECK(bySymbol["EMPTY"].fields["Description"] == "\"\"");
+    CHECK(bySymbol["EMPTY"].fields["StatusReason"] == "Reason");
+    CHECK(bySymbol["NUL"].fields["Description"] == "\\NULL");
+    CHECK(bySymbol["NUL"].fields["StatusReason"] == "\"\"");
+    CHECK(bySymbol["FLAGS"].fields["EventFlags"] == "TX_PENDING,REMOVE_EVENT");
+    CHECK(bySymbol["FLAGS"].fields["EventTime"] == std::to_string(TIME));
+    CHECK(bySymbol["STR"].fields.count("EventFlags") == 0);
+
+    // The event of the tape has the same strings.
+    const auto events = test::readTape(path);
+    bool found = false;
+
+    for (const auto &event : events) {
+        if (const auto profileEvent = event->sharedAs<Profile>();
+            profileEvent && profileEvent->getEventSymbol() == "STR") {
+            found = true;
+            CHECK(profileEvent->getDescription() == "Some text");
+        }
+    }
+
+    CHECK(found);
+}
+
+TEST_CASE("The raw WideDecimal goes into the tape") {
     const auto path = freshPath("tape-writer-raw.txt");
 
     {
@@ -284,7 +352,8 @@ TEST_CASE("The writer is moved, the source holds no tape") {
     TapeWriter second{std::move(first)};
 
     CHECK_THROWS_AS(first.endBatch(), RuntimeException);
-    CHECK_THROWS_AS(first.close(), RuntimeException);
+    // Nothing to close: no exception, a distinct outcome.
+    CHECK(first.close() == TapeWriter::CloseOutcome::NOT_OPEN);
 
     second.writeRecord(quote, "MOVED", EventFlagsMask{}, 0, [&] { second.setDouble(bidPrice, 7.5); });
 
@@ -299,15 +368,29 @@ TEST_CASE("The writer is moved, the source holds no tape") {
     REQUIRE(findQuote(test::readTape(path), "MOVED"));
 }
 
-// TODO: MDAPI-748: skipped: with SDK 3.20.0 dxfg_v4_tape_writer_open() crashes (an access violation on Windows, SIGSEGV
-// on Linux, also with a NULL error buffer) for a file in a directory that does not exist. Enable it when the SDK is
-// fixed.
-TEST_CASE("A tape in a missing directory is an exception that names the address" * doctest::skip()) {
-    const auto badDirectory = freshPath("no-such-directory") + "/tape.txt";
-    const auto message = messageOf([&] { TapeWriter writer{"tape:" + badDirectory + "[format=text]"}; });
+// TODO: MDAPI-748: with SDK 3.20.0 dxfg_v4_tape_writer_open() crashes (an access violation on Windows, SIGSEGV on
+// Linux, also with a NULL error buffer) for a file in a directory that does not exist. The constructor of TapeWriter
+// checks the directory itself (a guard) and this test passes only because of it. When the SDK is fixed, check that the
+// SDK reports the missing directory with an error and decide whether the guard is still needed.
+TEST_CASE("A tape in a missing directory is an exception that names the address and the directory") {
+    const auto badDirectory = freshPath("no-such-directory");
+    const auto address = "tape:" + badDirectory + "/tape.txt[format=text]";
+    std::string message{};
 
-    CHECK(!message.empty());
-    CHECK(message.find("tape.txt") != std::string::npos);
+    CHECK_THROWS_AS(
+        [&] {
+            try {
+                TapeWriter writer{address};
+            } catch (const RuntimeException &e) {
+                message = e.what();
+                throw;
+            }
+        }(),
+        RuntimeException);
+
+    CHECK(message.find(address) != std::string::npos);
+    CHECK(message.find(badDirectory) != std::string::npos);
+    CHECK(message.find("does not exist") != std::string::npos);
 }
 
 TEST_CASE("A tape with an unsupported option is an exception") {

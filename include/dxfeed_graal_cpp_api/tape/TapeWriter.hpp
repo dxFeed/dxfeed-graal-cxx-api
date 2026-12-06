@@ -28,21 +28,21 @@ DXFCPP_BEGIN_NAMESPACE
 /**
  * Writes QD tapes (text or binary) from native code: without an endpoint, a publisher, a Graal isolate or any Java
  * code. A record is opened with beginRecord(), its fields are set with the `set*` methods, and endRecord() writes it;
- * endBatch() ends a batch of records, as the end of one `DXPublisher::publishEvents()` call does. The bytes of a tape are
- * those that QD writes for the same records and batches.
+ * endBatch() ends a batch of records, as the end of one `DXPublisher::publishEvents()` call does. The bytes of a tape
+ * are those that QD writes for the same records and batches.
  *
  * The records and the fields are those of QD, not the C++ events: `Quote` has the fields `BidPrice`, `BidSize`,
- * `AskPrice`, `AskSize` and others. A writer numbers the fields of a record itself (with `time=field`, the default of the
- * text format, `EventTime` and `EventSequence` come first), so a field is found with findField() or findFields() of the
- * same writer and a record with findRecord().
+ * `AskPrice`, `AskSize` and others. A writer numbers the fields of a record itself (with `time=field`, the default of
+ * the text format, `EventTime` and `EventSequence` come first), so a field is found with findField() or findFields() of
+ * the same writer and a record with findRecord().
  *
- * The prices and the sizes are decimal fields: setDouble() rounds a number as QD does, setWideDecimal() takes the raw value of
- * the `WideDecimal` class of QD. A field that is not set is 0 (a null string for the strings).
+ * The prices and the sizes are decimal fields: setDouble() rounds a number as QD does, setWideDecimal() takes the raw
+ * value of the `WideDecimal` class of QD. A field that is not set is 0 (a null string for the strings).
  *
  * Errors are exceptions. A failed call of an open record fails that record at endRecord(), which throws the first of
- * those errors, does not write the record and leaves no record open: so call endRecord() after a failed `set*` call too
- * (writeRecord() does it itself). An error of the file (a disk that is full, for example) is sticky: it comes at a later
- * call, and every call after it and close() throws it.
+ * those errors, does not write the record and leaves no record open: so call endRecord() after a failed `set*` call
+ * too (writeRecord() does it itself). An error of the file (a disk that is full, for example) is sticky: it comes at a
+ * later call, and every call after it and close() throws it.
  *
  * The writer is not thread-safe: one thread at a time uses one writer; different writers are independent. It writes the
  * file on a thread of its own, through two buffers, so a call waits only when both are full.
@@ -76,7 +76,10 @@ class DXFCPP_EXPORT TapeWriter final {
         OK,
 
         /// A record was open: it is not written, the rest of the tape is.
-        RECORD_DISCARDED
+        RECORD_DISCARDED,
+
+        /// The writer holds no tape (it is moved from): there is nothing to close.
+        NOT_OPEN
     };
 
     /**
@@ -87,8 +90,8 @@ class DXFCPP_EXPORT TapeWriter final {
     static bool isAvailable() noexcept;
 
     /**
-     * Returns the version of QD whose default dxFeed scheme the writer writes, as QD writes it into the header of a tape,
-     * e.g. `QDS-3.358`.
+     * Returns the version of QD whose default dxFeed scheme the writer writes, as QD writes it into the header of a
+     * tape, e.g. `QDS-3.358`.
      *
      * @return The version.
      * @throws RuntimeException if the library has no tape writer.
@@ -137,11 +140,13 @@ class DXFCPP_EXPORT TapeWriter final {
      *  - `opt`: `hs` (the default: the event flags are written) or empty.
      *
      * Another option or value, a compressed file (`.gz`, `.zip`) and the `~` marker of split tapes are errors, and so
-     * is a file that cannot be created.
+     * is a file that cannot be created. The constructor checks that the directory of the file exists and throws
+     * RuntimeException if it does not (the SDK 3.20.0 crashes on such an address).
      *
      * @param address The address of the tape.
      * @throws InvalidArgumentException if the address is malformed or has an unsupported option.
-     * @throws RuntimeException if the file cannot be created or the library has no tape writer.
+     * @throws RuntimeException if the file cannot be created, its directory does not exist or the library has no tape
+     * writer.
      */
     explicit TapeWriter(StringParam address);
 
@@ -174,8 +179,8 @@ class DXFCPP_EXPORT TapeWriter final {
      * @param record The number of the record (see findRecord()).
      * @param names The names of the fields.
      * @return The numbers of the fields for this writer, in the order of the names.
-     * @throws InvalidArgumentException if a name is not a field of the record; the message has the names of the record and
-     * of the first field that is not found.
+     * @throws InvalidArgumentException if a name is not a field of the record; the message has the names of the record
+     * and of the first field that is not found.
      */
     std::vector<std::int32_t> findFields(std::int32_t record, const std::vector<std::string> &names) const;
 
@@ -184,28 +189,28 @@ class DXFCPP_EXPORT TapeWriter final {
      *
      * @param record The number of the record (see findRecord()).
      * @param symbol The symbol of the event.
-     * @param eventFlags The event flags of QD. As in QD, the flags that the tape does not carry are dropped silently: all
-     * of them with an empty `opt`, all but `TX_PENDING`, `REMOVE_EVENT`, `SNAPSHOT_BEGIN`, `SNAPSHOT_END`,
+     * @param eventFlags The event flags of QD. As in QD, the flags that the tape does not carry are dropped silently:
+     * all of them with an empty `opt`, all but `TX_PENDING`, `REMOVE_EVENT`, `SNAPSHOT_BEGIN`, `SNAPSHOT_END`,
      * `SNAPSHOT_SNIP` and `SNAPSHOT_MODE` with `opt=hs`. A record with `REMOVE_EVENT` keeps only its time in the tape.
      * @param timeMillis The time of the event in milliseconds since the epoch, 0 for none. With `time=message` the
      * heartbeats of the tape carry it (the wall clock until a record has a time); with `time=field` it sets the fields
      * `EventTime` and `EventSequence`.
      * @throws InvalidArgumentException if the record is out of range or the symbol is not valid UTF-8.
-     * @throws RuntimeException if a record is already open (that record fails at its end), the writer is closed, or an error
-     * of the file comes.
+     * @throws RuntimeException if a record is already open (that record fails at its end), the writer is closed, or an
+     * error of the file comes.
      */
     void beginRecord(std::int32_t record, StringParam symbol, const EventFlagsMask &eventFlags = EventFlagsMask{},
                      std::int64_t timeMillis = 0);
 
     /**
-     * Sets a field of the open record from an int: a field of the serial types `COMPACT_INT`, `DECIMAL` (its raw value),
-     * `TIME_SECONDS`, `SEQUENCE`, `DATE` and `SHORT_STRING` (its code), or a `UTF_CHAR` field (a code point). The writer
-     * does not convert between the serial types.
+     * Sets a field of the open record from an int: a field of the serial types `COMPACT_INT`, `DECIMAL` (its raw
+     * value), `TIME_SECONDS`, `SEQUENCE`, `DATE` and `SHORT_STRING` (its code), or a `UTF_CHAR` field (a code point).
+     * The writer does not convert between the serial types.
      *
      * @param field The number of the field for this writer (see findField()).
      * @param value The value.
-     * @throws InvalidArgumentException if the field is out of range, has another serial type or the value is out of range
-     * (the record then fails at its end).
+     * @throws InvalidArgumentException if the field is out of range, has another serial type or the value is out of
+     * range (the record then fails at its end).
      * @throws RuntimeException if no record is open, the writer is closed, or an error of the file comes.
      */
     void setInt(std::int32_t field, std::int32_t value);
@@ -270,9 +275,9 @@ class DXFCPP_EXPORT TapeWriter final {
     void endRecord();
 
     /**
-     * Writes a record: beginRecord(), `set` and endRecord(). The record is ended also when `set` throws (the exception of
-     * `set` is rethrown, not that of the end). A record whose `set` threw an exception that is not the tape's is written
-     * with the fields set so far.
+     * Writes a record: beginRecord(), `set` and endRecord(). The record is ended also when `set` throws (the exception
+     * of `set` is rethrown, not that of the end). A record whose `set` threw an exception that is not the tape's is
+     * written with the fields set so far.
      *
      * @tparam Set A callable without arguments that sets the fields.
      * @param record The number of the record.
@@ -311,11 +316,12 @@ class DXFCPP_EXPORT TapeWriter final {
     void endBatch();
 
     /**
-     * Closes the writer: ends the batch, writes what is not written yet and the end of the tape, waits for the thread of
-     * the writer and closes the file. A record that is open is not written. A closed writer is not used any more; a
-     * second call does nothing and returns the result of the first one.
+     * Closes the writer: ends the batch, writes what is not written yet and the end of the tape, waits for the thread
+     * of the writer and closes the file. A record that is open is not written. A closed writer is not used any more; a
+     * second call does nothing and returns the result of the first one. On a writer that is moved from, it does
+     * nothing and returns NOT_OPEN.
      *
-     * @return RECORD_DISCARDED when a record was open, else OK.
+     * @return RECORD_DISCARDED when a record was open, NOT_OPEN for a writer that is moved from, else OK.
      * @throws RuntimeException if the file thread failed, now or before.
      */
     CloseOutcome close();
