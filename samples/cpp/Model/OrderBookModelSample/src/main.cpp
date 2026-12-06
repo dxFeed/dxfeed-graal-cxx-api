@@ -118,7 +118,7 @@ void printBook(const OrderBookModel &model, std::size_t depth) {
     const auto buy = model.getBuyOrders();
     const auto sell = model.getSellOrders();
 
-    std::cout << "Filter " << model.getFilter() << ": " << buy.size() << " buy, " << sell.size() << " sell\n";
+    std::cout << "Filter " << toString(model.getFilter()) << ": " << buy.size() << " buy, " << sell.size() << " sell\n";
     printSide("Buy", buy, depth);
     printSide("Sell", sell, depth);
     std::cout << std::flush;

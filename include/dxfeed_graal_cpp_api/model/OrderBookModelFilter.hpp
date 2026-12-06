@@ -102,10 +102,6 @@ inline std::string toString(OrderBookModelFilter filter) {
     return "UNKNOWN";
 }
 
-inline std::ostream &operator<<(std::ostream &os, OrderBookModelFilter filter) {
-    return os << toString(filter);
-}
-
 DXFCPP_END_NAMESPACE
 
 /// @}
