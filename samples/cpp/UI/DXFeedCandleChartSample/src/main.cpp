@@ -252,12 +252,12 @@ struct ChartData {
         for (std::size_t i = 1; i < times.size(); ++i) {
             const auto delta = times[i] - times[i - 1];
 
-            if (delta > 0.0 && (gap == 0.0 || delta < gap)) {
+            if (delta > 0.0 && (gap <= 0.0 || delta < gap)) {
                 gap = delta;
             }
         }
 
-        return (gap == 0.0 ? 60.0 : gap) * 0.7;
+        return (gap > 0.0 ? gap : 60.0) * 0.7;
     }
 };
 
