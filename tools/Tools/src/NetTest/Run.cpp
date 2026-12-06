@@ -7,6 +7,8 @@
 #include "RateLimiter.hpp"
 #include "RunSupport.hpp"
 
+#include "../Redact/Redact.hpp"
+
 #include "../../../../src/internal/Isolate.hpp"
 
 #include <algorithm>
@@ -415,9 +417,10 @@ int run(const Settings &settings, std::ostream &out, std::ostream &err) {
     status.version = toolVersion();
     failedReport.startEpochNs = systemNanos();
 
-    // A failure before the run: the message on stderr and the summary of the status `error`.
+    // A failure before the run: the message on stderr and the summary of the status `error`. The messages may hold the
+    // address with its credentials: they are hidden on stderr and in the summary.
     const auto failBeforeRun = [&](const std::string &message) {
-        err << "NetTest: " << message << "\n";
+        err << "NetTest: " << redact(message) << "\n";
         failedReport.endEpochNs = systemNanos();
         status.status = runStatusName(RunStatus::FAILED);
         status.exitCode = 1;
@@ -429,7 +432,7 @@ int run(const Settings &settings, std::ostream &out, std::ostream &err) {
     std::string error;
 
     if (const auto warning = tapeWarning(settings); !warning.empty()) {
-        err << "NetTest: warning: " << warning << "\n";
+        err << "NetTest: warning: " << redact(warning) << "\n";
     }
 
     // The system properties come before the first endpoint.
@@ -490,7 +493,7 @@ int run(const Settings &settings, std::ostream &out, std::ostream &err) {
         const auto pool = buildSymbolPool(settings);
 
         if (!pool.warning.empty()) {
-            err << "NetTest: warning: " << pool.warning << "\n";
+            err << "NetTest: warning: " << redact(pool.warning) << "\n";
         }
 
         if (!pool.ok) {
@@ -510,7 +513,7 @@ int run(const Settings &settings, std::ostream &out, std::ostream &err) {
                                      : runConsumer(settings, pool.symbols, stop, out, {}, live);
 
         if (result.exitCode != 0) {
-            err << "NetTest: " << result.error << "\n";
+            err << "NetTest: " << redact(result.error) << "\n";
         }
 
         status.status = result.status == RunStatus::OK && signalWatcher.received() ? std::string("stopped_by_signal")

@@ -318,6 +318,39 @@ TEST_CASE("NetTest kit: the summary of a producer has every key that nettest-sum
     CHECK(joined(unnamedErrors).find(".name: shorter than the minLength") != std::string::npos);
 }
 
+TEST_CASE("NetTest: the summary hides the logins, passwords and tokens of the address, the arguments and the error") {
+    const auto settings = settingsOf({"c", "127.0.0.1:7001[user=u1,password=SECRETPW1]", "-S", "10",
+                                      "-Ddxfeed.password=SECRETPW2", "-Ddxfeed.user=SECRETUSER"});
+    auto report = consumerReport();
+    ConnectorSummary connector;
+    SummaryStatus status;
+
+    connector.address = "tls+u2:SECRETPW3@127.0.0.1:7001";
+    report.connectors.push_back(connector);
+    status.status = "error";
+    status.exitCode = 1;
+    status.error = "cannot connect to 127.0.0.1:7001[login=SECRETUSER2,token=SECRETTOKEN]";
+
+    const auto text = formatSummary(settings, report, status);
+
+    INFO(text);
+
+    for (const auto *secret : {"SECRETPW", "SECRETUSER", "SECRETTOKEN", "=u1", "u2:"}) {
+        CHECK_MESSAGE(text.find(secret) == std::string::npos, secret);
+    }
+
+    const auto value = kit::JsonReader(text).read();
+
+    CHECK(value["config"]["address"].asString() == "127.0.0.1:7001[user=***,password=***]");
+    REQUIRE(value["args"].array.size() == 6);
+    CHECK(value["args"].array[1].asString() == "127.0.0.1:7001[user=***,password=***]");
+    CHECK(value["args"].array[2].asString() == "-S");
+    CHECK(value["args"].array[4].asString() == "-Ddxfeed.password=***");
+    CHECK(value["args"].array[5].asString() == "-Ddxfeed.user=***");
+    CHECK(value["error"].asString() == "cannot connect to 127.0.0.1:7001[login=***,token=***]");
+    CHECK(value["connectors"].array.at(0)["address"].asString() == "tls+***@127.0.0.1:7001");
+}
+
 TEST_CASE("NetTest kit: the summary of a consumer stopped by a signal is valid against nettest-summary.schema.json") {
     const auto directory = kitDirectory();
 

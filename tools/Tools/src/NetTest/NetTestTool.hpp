@@ -5,6 +5,7 @@
 
 #include "../../../../include/dxfeed_graal_cpp_api/api.hpp"
 #include "../Args/Args.hpp"
+#include "../Redact/Redact.hpp"
 #include "Args.hpp"
 #include "Run.hpp"
 
@@ -80,7 +81,8 @@ struct NetTestTool {
         const auto parsed = nettest::parseArguments(args);
 
         if (!parsed.ok) {
-            err << "NetTest: " << parsed.error << "\n\n" << nettest::usageText();
+            // The error may quote the address or an argument with its credentials: they are hidden.
+            err << "NetTest: " << redact(parsed.error) << "\n\n" << nettest::usageText();
 
             return EXIT_BAD_ARGUMENTS;
         }
