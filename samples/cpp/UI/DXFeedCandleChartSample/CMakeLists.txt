@@ -20,54 +20,28 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # The same C runtime as GLFW and ImGui of ../common.
 dxfcxx_ui_sample_runtime()
 
-add_executable(${PROJECT_NAME} src/main.cpp src/CandleStore.hpp)
-target_link_libraries(${PROJECT_NAME} PRIVATE dxfcxx_ui_common dxfcxx_ui_implot)
-
-if (DXFCXX_DYNAMICALLY_LINK_SAMPLES)
-    target_link_libraries(${PROJECT_NAME} PRIVATE dxfcxx)
-else ()
-    target_link_libraries(${PROJECT_NAME} PRIVATE dxfcxx::static)
+# ImPlot (MIT, like Dear ImGui) for the charts: only this sample needs it, so it is fetched here and not in ../common.
+# Built as its own library, without the warning flags of the samples.
+set(DXFCXX_SAMPLE_IMPLOT_SOURCE_DIR "${CMAKE_SOURCE_DIR}/third_party/implot-${IMPLOT_VERSION}")
+if (NOT EXISTS "${DXFCXX_SAMPLE_IMPLOT_SOURCE_DIR}/implot.cpp")
+    FetchContent_Declare(
+            dxfcxx_sample_implot
+            URL https://github.com/epezent/implot/archive/refs/tags/v${IMPLOT_VERSION}.zip
+            URL_HASH SHA256=${IMPLOT_SHA256}
+            DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(dxfcxx_sample_implot)
+    set(DXFCXX_SAMPLE_IMPLOT_SOURCE_DIR "${dxfcxx_sample_implot_SOURCE_DIR}")
 endif ()
 
-target_link_libraries(${PROJECT_NAME} PRIVATE dxfcxx_mingw_debug_link_options_interface)
+add_library(dxfcxx_ui_implot STATIC
+        ${DXFCXX_SAMPLE_IMPLOT_SOURCE_DIR}/implot.cpp
+        ${DXFCXX_SAMPLE_IMPLOT_SOURCE_DIR}/implot_items.cpp)
+target_include_directories(dxfcxx_ui_implot SYSTEM PUBLIC ${DXFCXX_SAMPLE_IMPLOT_SOURCE_DIR})
+target_link_libraries(dxfcxx_ui_implot PUBLIC dxfcxx_ui_imgui)
 
-if (TARGET dxfcxx_warnings)
-    target_link_libraries(${PROJECT_NAME} PRIVATE dxfcxx_warnings)
-endif ()
-
-if (DXFCXX_FEATURE_STACKTRACE)
-    LinkStacktrace(${PROJECT_NAME})
-endif ()
-
-add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        $<TARGET_FILE:dxfcxx::graal>
-        ${CMAKE_CURRENT_SOURCE_DIR}/dxfeed.system.properties
-        $<TARGET_FILE_DIR:${PROJECT_NAME}>)
-
-if (DXFCXX_DYNAMICALLY_LINK_SAMPLES)
-    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${DXFCXX_SHARED_LIBRARY_RUNTIME_FILE}
-            $<TARGET_FILE_DIR:${PROJECT_NAME}>)
-endif ()
-
-if (DXFCXX_BUILD_UNIT_TESTS)
-    add_executable(DXFeedCandleChartStoreTest tests/CandleStoreTest.cpp)
-    target_include_directories(DXFeedCandleChartStoreTest PRIVATE
-            src
-            ${CMAKE_CURRENT_SOURCE_DIR}/..
-            ${CMAKE_SOURCE_DIR}/third_party/doctest-${DOCTEST_VERSION})
-    target_compile_options(DXFeedCandleChartStoreTest PRIVATE ${DXFCXX_DOCTEST_COMPILE_OPTIONS})
-    add_test(NAME DXFeedCandleChartStoreTest COMMAND DXFeedCandleChartStoreTest)
-endif ()
-
-if (DXFCXX_INSTALL AND DXFCXX_INSTALL_SAMPLES)
-    install(TARGETS ${PROJECT_NAME} DESTINATION ${CMAKE_INSTALL_BINDIR})
-
-    if (WIN32)
-        install(FILES $<TARGET_FILE:dxfcxx::graal> DESTINATION ${CMAKE_INSTALL_BINDIR})
-
-        if (DXFCXX_DYNAMICALLY_LINK_SAMPLES)
-            install(FILES $<TARGET_FILE:dxfcxx> DESTINATION ${CMAKE_INSTALL_BINDIR})
-        endif ()
-    endif ()
-endif ()
+dxfcxx_ui_add_sample(
+        NAME ${PROJECT_NAME}
+        SOURCES src/main.cpp src/CandleStore.hpp
+        LIBRARIES dxfcxx_ui_implot
+        TEST_NAME DXFeedCandleChartStoreTest
+        TEST_SOURCES tests/CandleStoreTest.cpp)
