@@ -78,6 +78,24 @@ if (COMMAND dxfcxx_system_includes)
     dxfcxx_system_includes(glfw)
 endif ()
 
+# ImPlot (MIT, like Dear ImGui) for the charts; built as its own library, without the warning flags of the samples.
+set(DXFCXX_SAMPLE_IMPLOT_SOURCE_DIR "${CMAKE_SOURCE_DIR}/third_party/implot-${IMPLOT_VERSION}")
+if (NOT EXISTS "${DXFCXX_SAMPLE_IMPLOT_SOURCE_DIR}/implot.cpp")
+    FetchContent_Declare(
+            dxfcxx_sample_implot
+            URL https://github.com/epezent/implot/archive/refs/tags/v${IMPLOT_VERSION}.zip
+            URL_HASH SHA256=${IMPLOT_SHA256}
+            DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(dxfcxx_sample_implot)
+    set(DXFCXX_SAMPLE_IMPLOT_SOURCE_DIR "${dxfcxx_sample_implot_SOURCE_DIR}")
+endif ()
+
+add_library(dxfcxx_ui_implot STATIC
+        ${DXFCXX_SAMPLE_IMPLOT_SOURCE_DIR}/implot.cpp
+        ${DXFCXX_SAMPLE_IMPLOT_SOURCE_DIR}/implot_items.cpp)
+target_include_directories(dxfcxx_ui_implot SYSTEM PUBLIC ${DXFCXX_SAMPLE_IMPLOT_SOURCE_DIR})
+target_link_libraries(dxfcxx_ui_implot PUBLIC dxfcxx_ui_imgui)
+
 # The scaffold of the samples: the headers of this directory (as <common/...>), GLFW and ImGui.
 add_library(dxfcxx_ui_common INTERFACE)
 target_include_directories(dxfcxx_ui_common INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/..)

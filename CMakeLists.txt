@@ -43,6 +43,7 @@ set(RANGE_VERSION "0.12")
 set(DOCTEST_VERSION "2.4.11")
 set(GLFW_VERSION "3.4")
 set(IMGUI_VERSION "1.92.9b")
+set(IMPLOT_VERSION "1.1")
 set(CPM_CMAKE_VERSION "v0.40.2")
 set(CONFIG_VERSION "1.0.3")
 
@@ -51,6 +52,7 @@ set(FMTLIB_SHA256 "695fd197fa5aff8fc67b5f2bbc110490a875cdf7a41686ac8512fb480fa8a
 set(BOOST_SHA256 "2e64e5d79a738d0fa6fb546c6e5c2bd28f88d268a2a080546f74e5ff98f29d0e")
 set(GLFW_SHA256 "a133ddc3d3c66143eba9035621db8e0bcf34dba1ee9514a9e23e96afd39fd57a")
 set(IMGUI_SHA256 "e1c46d676c2bcb7ced847ba27f50553e33a19db97b3cadaec7f8be64449139f8")
+set(IMPLOT_SHA256 "4eb45050f0cd47fc04037b5e32cad447b0aef4b10b2ffd4b25f4ec31ef0b6a92")
 # The Graal Native SDK archives of the releases page by platform, for DXFEED_GRAAL_NATIVE_SDK_SHA256_VERSION only.
 set(DXFEED_GRAAL_NATIVE_SDK_SHA256_VERSION "3.20.0")
 set(DXFEED_GRAAL_NATIVE_SDK_SHA256_amd64-linux "e25b24a8255efbbb9d5b46c7dc6fba1d53a177b353301682ad705b46ecae153a")
@@ -1256,6 +1258,7 @@ if (DXFCXX_BUILD_SAMPLES)
     if (DXFCXX_UI_SAMPLES_ENABLED)
         # GLFW, Dear ImGui and the scaffold shared by the UI samples (the target dxfcxx_ui_common).
         add_subdirectory(samples/cpp/UI/common)
+        add_subdirectory(samples/cpp/UI/DXFeedCandleChartSample)
         add_subdirectory(samples/cpp/UI/DXFeedTimeAndSalesSample)
     endif ()
 endif ()
