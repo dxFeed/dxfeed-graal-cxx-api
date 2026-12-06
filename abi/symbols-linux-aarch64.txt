@@ -2173,6 +2173,30 @@ dxfcpp::v9::System::getProperty[abi:cxx11](dxfcpp::v9::StringParam)
 dxfcpp::v9::System::getRuntimeStatistics()
 dxfcpp::v9::System::setIsolateArguments(std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > >)
 dxfcpp::v9::System::setProperty(dxfcpp::v9::StringParam, dxfcpp::v9::StringParam)
+dxfcpp::v9::TapeWriter::TapeWriter(dxfcpp::v9::StringParam)
+dxfcpp::v9::TapeWriter::TapeWriter(dxfcpp::v9::TapeWriter&&)
+dxfcpp::v9::TapeWriter::beginRecord(int, dxfcpp::v9::StringParam, dxfcpp::v9::EventFlagsMask const&, long)
+dxfcpp::v9::TapeWriter::check(int, char const*) const
+dxfcpp::v9::TapeWriter::close()
+dxfcpp::v9::TapeWriter::endBatch()
+dxfcpp::v9::TapeWriter::endRecord()
+dxfcpp::v9::TapeWriter::findField(int, dxfcpp::v9::StringParam) const
+dxfcpp::v9::TapeWriter::findFields(int, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > const&) const
+dxfcpp::v9::TapeWriter::findRecord(dxfcpp::v9::StringParam)
+dxfcpp::v9::TapeWriter::getFieldNames[abi:cxx11](int)
+dxfcpp::v9::TapeWriter::getQdVersion[abi:cxx11]()
+dxfcpp::v9::TapeWriter::getRecordNames[abi:cxx11]()
+dxfcpp::v9::TapeWriter::handle() const
+dxfcpp::v9::TapeWriter::isAvailable()
+dxfcpp::v9::TapeWriter::operator=(dxfcpp::v9::TapeWriter&&)
+dxfcpp::v9::TapeWriter::setDouble(int, double)
+dxfcpp::v9::TapeWriter::setInt(int, int)
+dxfcpp::v9::TapeWriter::setLong(int, long)
+dxfcpp::v9::TapeWriter::setNullString(int)
+dxfcpp::v9::TapeWriter::setString(int, dxfcpp::v9::StringParam)
+dxfcpp::v9::TapeWriter::setWideDecimal(int, long)
+dxfcpp::v9::TapeWriter::throwLastError(char const*) const
+dxfcpp::v9::TapeWriter::~TapeWriter()
 dxfcpp::v9::TextConfiguration::TYPE
 dxfcpp::v9::TextConfiguration::TextConfiguration()
 dxfcpp::v9::TextConfiguration::TextConfiguration(dxfcpp::v9::StringParam)
