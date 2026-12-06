@@ -256,7 +256,8 @@ class PeriodicTask final {
         }
 
         stopped_ = true;
-        timer_.disconnect();
+        // A failed disconnect leaves nothing to undo when the calls stop: the scope still ends the timer.
+        (void)timer_.disconnect();
     }
 };
 
