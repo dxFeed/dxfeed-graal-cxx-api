@@ -50,3 +50,21 @@ For an integration smoke test, run the application against the demo endpoint, su
 description appears and the table stays at 30 rows or fewer, then switch to `AAPL&Q`. Verify that regional trades are
 shown, the composite `AAPL` profile still supplies the description, and rows from the previous subscription are
 cleared.
+
+## Terminal samples: DXFeedTimeAndSalesTuiSample and DXFeedCandleChartTuiSample
+
+The terminal twins of the two UI samples are in `cpp/Console`. They draw with [Portals](https://github.com/ttldtor/portals)
+and take the data from the same stores as their window samples (`TimeAndSalesStore`, `CandleStore`), so a change of the
+data model is made once. They are built on Windows and Linux with a C++23 compiler (Portals does not support macOS yet);
+otherwise the configuration prints one line and skips them together with `MarketDepthModelSample`.
+
+```shell
+DXFeedTimeAndSalesTuiSample [symbol]
+DXFeedCandleChartTuiSample [symbol] [period] [--ascii]
+```
+
+The symbol is `AAPL` by default. The period of the candles is `1m`, `5m`, `15m`, `1h`, `1D` (by default) or `1W`; it can
+be a part of the symbol (`AAPL{=1m}`), and the keys 1-6 change it while the sample runs. `--ascii` draws the candles with
+ASCII characters. The endpoint is set by `dxfeed.system.properties` of the working directory, as for the UI samples.
+Quit with q, Esc or Ctrl+C. Feed callbacks change a synchronized mailbox, and a timer of the Portals scheduler takes the
+newest view ten times a second, so the samples sleep between the changes.

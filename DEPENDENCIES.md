@@ -17,9 +17,9 @@
 - [Console](https://github.com/ttldtor/Console) v1.0.1 (Tools)
 - [CPM.cmake](https://github.com/cpm-cmake/CPM.cmake) v0.40.2
 - [bits](https://github.com/ttldtor/bits) v1.0.0 (header-only, private: not installed)
-- [Portals](https://github.com/ttldtor/portals) v0.2.0 (MarketDepthModelSample; needs CMake 3.24 and C++23, the sample
-  is skipped otherwise)
-  - utf8proc v2.12.0 (bundled with Portals)
+- [Portals](https://github.com/ttldtor/portals) v0.7.0 (the terminal samples: MarketDepthModelSample, DXFeedCandleChartTuiSample and
+  DXFeedTimeAndSalesTuiSample; needs Windows or Linux, CMake 3.24 and C++23, the samples are skipped otherwise)
+  - utf8proc v2.12.0, Boost.PFR 1.92.0, Lyra 1.8.0 and Monocypher 4.0.3 (bundled with Portals)
 - [config](https://github.com/ttldtor/config) v1.0.3
 - [nanobench](https://github.com/martinus/nanobench) v4.3.11 (Tests::Benchmarks)
 

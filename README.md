@@ -683,6 +683,14 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
   draws the candles and the volume of a symbol in a cross-platform Dear ImGui and ImPlot window.
   It reads `Candle` events from `TimeSeriesTxModel`; the endpoint is configured in `dxfeed.system.properties`.
   Enter a symbol and choose a period (1m, 5m, 15m, 1h, 1D, 1W) to change the subscription.
+- [x] [DXFeedTimeAndSalesTuiSample](samples/cpp/Console/DXFeedTimeAndSalesTuiSample/src/main.cpp)
+  the terminal twin of `DXFeedTimeAndSalesSample` on Portals: a table of the latest 30 `TimeAndSale` events, the newest
+  first, from the same store. The optional argument is the symbol (`AAPL` by default); quit with q, Esc or Ctrl+C.
+  Built on Windows and Linux with C++23 (Portals does not support macOS yet).
+- [x] [DXFeedCandleChartTuiSample](samples/cpp/Console/DXFeedCandleChartTuiSample/src/main.cpp)
+  the terminal twin of `DXFeedCandleChartSample` on Portals: the candles and the volume of a symbol from the same
+  store. The optional arguments are the symbol (`AAPL` by default) and the period (`1m`, `5m`, `15m`, `1h`, `1D`, `1W`);
+  the keys 1-6 change the period; quit with q, Esc or Ctrl+C. Built on Windows and Linux with C++23.
 - [ ] MarketDepthModelSample
   demonstrates how to draw a Market Depth.
 - [ ] PriceLevelBookSample
