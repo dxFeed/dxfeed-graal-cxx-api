@@ -5,6 +5,7 @@
 
 #include <dxfeed_graal_cpp_api/api.hpp>
 
+#include <common/UiText.hpp>
 #include <common/UiWindow.hpp>
 
 #include <fmt/chrono.h>
@@ -29,20 +30,6 @@ using dxfeed::time_and_sales_sample::ViewState;
 namespace {
 
 constexpr std::size_t NUMBER_OF_PRESENT_TRADES = 30;
-
-std::string trim(std::string value) {
-    const auto isNotSpace = [](unsigned char c) {
-        return !std::isspace(c);
-    };
-    const auto first = std::ranges::find_if(value, isNotSpace);
-    const auto last = std::ranges::find_if(value | std::views::reverse, isNotSpace).base();
-
-    if (first >= last) {
-        return {};
-    }
-
-    return {first, last};
-}
 
 TimeAndSaleRow toRow(const std::shared_ptr<TimeAndSale> &event) {
     return TimeAndSaleRow{
@@ -111,7 +98,7 @@ class FeedController final {
      * @param symbol Symbol entered by the user; leading and trailing whitespace is removed.
      */
     void subscribe(std::string symbol) {
-        symbol = trim(std::move(symbol));
+        symbol = dxfeed::ui::trim(std::move(symbol));
 
         // Destroying the model closes it: a callback in progress ends before the mailbox is reset.
         timeAndSalesModel_.reset();
