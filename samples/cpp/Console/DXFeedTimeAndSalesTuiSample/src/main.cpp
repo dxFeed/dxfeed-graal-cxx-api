@@ -16,6 +16,7 @@
 #include <portals/ui.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -26,8 +27,9 @@
 #include <memory>
 #include <optional>
 #include <ranges>
-#include <stdexcept>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -41,6 +43,8 @@ namespace {
 constexpr std::size_t NUMBER_OF_PRESENT_TRADES = 30;
 constexpr portals::SchedulerTime REFRESH_PERIOD_MS = 100;
 constexpr std::chrono::hours DEFAULT_HISTORY{1};
+/// The longest period that can be asked for (ten years): the conversion to milliseconds cannot overflow.
+constexpr long long MAX_HISTORY_HOURS = 24LL * 366 * 10;
 
 /// A row of the table: the texts of a trade.
 struct TradeRow {
@@ -81,6 +85,7 @@ TimeAndSaleRow toRow(const std::shared_ptr<TimeAndSale> &event) {
     };
 }
 
+// TODO: MDAPI-749 share FeedController with DXFeedTimeAndSalesSample once that sample uses TimeSeriesTxModel too.
 /**
  * Owns the dxFeed subscriptions and converts their callbacks into updates of the mailbox (see FeedController of
  * DXFeedTimeAndSalesSample, which this one repeats without the window).
@@ -90,6 +95,7 @@ class FeedController final {
     std::shared_ptr<UiMailbox> mailbox_{std::make_shared<UiMailbox>(NUMBER_OF_PRESENT_TRADES)};
     std::shared_ptr<DXFeedSubscription> profileSubscription_{};
     std::shared_ptr<TimeSeriesTxModel<TimeAndSale>> timeAndSalesModel_{};
+    std::string error_{};
 
     public:
     FeedController() : profileSubscription_(feed_->createSubscription(Profile::TYPE)) {
@@ -127,6 +133,7 @@ class FeedController final {
      */
     void subscribe(std::string symbol, std::chrono::hours history) {
         symbol = dxfeed::ui::trim(std::move(symbol));
+        error_.clear();
 
         // Destroying the model closes it: a callback in progress ends before the mailbox is reset.
         timeAndSalesModel_.reset();
@@ -145,32 +152,42 @@ class FeedController final {
 
         // TimeAndSale is a time series: the feed sends it only to a subscription with a start time, so an
         // IndexedTxModel without one never gets an event.
-        const auto fromTime = now() - std::chrono::duration_cast<std::chrono::milliseconds>(history).count();
+        try {
+            const auto fromTime = now() - std::chrono::duration_cast<std::chrono::milliseconds>(history).count();
 
-        timeAndSalesModel_ =
-            TimeSeriesTxModel<TimeAndSale>::newBuilder()
-                ->withBatchProcessing(true)
-                ->withSnapshotProcessing(true)
-                ->withFeed(feed_)
-                ->withFromTime(fromTime)
-                ->withSymbol(symbol)
-                ->withListener([weakMailbox, generation](const auto &events, bool isSnapshot) {
-                    const auto mailbox = weakMailbox.lock();
+            timeAndSalesModel_ =
+                TimeSeriesTxModel<TimeAndSale>::newBuilder()
+                    ->withBatchProcessing(true)
+                    ->withSnapshotProcessing(true)
+                    ->withFeed(feed_)
+                    ->withFromTime(fromTime)
+                    ->withSymbol(symbol)
+                    ->withListener([weakMailbox, generation](const auto &events, bool isSnapshot) {
+                        const auto mailbox = weakMailbox.lock();
 
-                    if (!mailbox) {
-                        return;
-                    }
+                        if (!mailbox) {
+                            return;
+                        }
 
-                    std::vector<TimeAndSaleRow> rows;
-                    rows.reserve(events.size());
-                    std::ranges::transform(events, std::back_inserter(rows), toRow);
-                    mailbox->publishTrades(generation, rows, isSnapshot);
-                })
-                ->build();
+                        std::vector<TimeAndSaleRow> rows;
+                        rows.reserve(events.size());
+                        std::ranges::transform(events, std::back_inserter(rows), toRow);
+                        mailbox->publishTrades(generation, rows, isSnapshot);
+                    })
+                    ->build();
+        } catch (const std::exception &error) {
+            timeAndSalesModel_.reset();
+            error_ = std::string{"Cannot subscribe to '"} + symbol + "': " + error.what();
+        }
     }
 
     [[nodiscard]] std::optional<ViewState> takeViewIfChanged() const {
         return mailbox_->takeIfDirty();
+    }
+
+    /// The reason why the last subscribe() failed, or an empty text. Like subscribe(), it is used by the UI thread only.
+    [[nodiscard]] const std::string &error() const {
+        return error_;
     }
 };
 
@@ -211,7 +228,9 @@ class Presentation final {
 
         std::string line;
 
-        if (view->symbol.empty()) {
+        if (!controller_->error().empty()) {
+            line = controller_->error();
+        } else if (view->symbol.empty()) {
             line = "No symbol";
         } else if (view->rows.empty()) {
             line = std::format("No trades of {} in the last {} h (the second argument sets the period in hours)",
@@ -329,19 +348,18 @@ int main(int argc, char *argv[]) {
     }
 
     if (argc > 2) {
-        try {
-            const auto hours = std::stol(argv[2]);
+        const std::string_view text = argv[2];
+        long long hours{};
+        const auto [end, errorCode] = std::from_chars(text.data(), text.data() + text.size(), hours);
 
-            if (hours <= 0) {
-                throw std::out_of_range("hours");
-            }
-
-            history = std::chrono::hours{hours};
-        } catch (const std::exception &) {
-            std::cerr << "The period must be a positive number of hours, not '" << argv[2] << "'\n";
+        if (errorCode != std::errc{} || end != text.data() + text.size() || hours <= 0 || hours > MAX_HISTORY_HOURS) {
+            std::cerr << "The period must be a whole number of hours from 1 to " << MAX_HISTORY_HOURS << ", not '"
+                      << text << "'\n";
 
             return 2;
         }
+
+        history = std::chrono::hours{hours};
     }
 
     try {

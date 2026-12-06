@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Devexperts LLC.
 // SPDX-License-Identifier: MPL-2.0
 
-#include "CandleStore.hpp"
+#include "CandleFeed.hpp"
 
 #include <dxfeed_graal_cpp_api/api.hpp>
 
@@ -32,58 +32,14 @@
 using namespace dxfcpp;
 using dxfeed::candle_chart_sample::CandleMailbox;
 using dxfeed::candle_chart_sample::CandleRow;
+using dxfeed::candle_chart_sample::DEFAULT_PERIOD;
+using dxfeed::candle_chart_sample::PERIODS;
+using dxfeed::candle_chart_sample::toRow;
 using dxfeed::candle_chart_sample::ViewState;
 
 namespace {
 
 constexpr std::size_t MAX_CANDLES = 1000;
-
-/// A period of the candles and the depth of history that is requested for it.
-struct PeriodChoice {
-    const char *label;
-    CandlePeriod period;
-    std::chrono::hours history;
-};
-
-// 1D and 15m are the periods of the Java DXFeedCandleChart sample; the others are the usual ones in between.
-const std::array<PeriodChoice, 6> PERIODS{{
-    {"1m", CandlePeriod::valueOf(1, CandleType::MINUTE), std::chrono::hours{2 * 24}},
-    {"5m", CandlePeriod::valueOf(5, CandleType::MINUTE), std::chrono::hours{5 * 24}},
-    {"15m", CandlePeriod::valueOf(15, CandleType::MINUTE), std::chrono::hours{15 * 24}},
-    {"1h", CandlePeriod::valueOf(1, CandleType::HOUR), std::chrono::hours{60 * 24}},
-    {"1D", CandlePeriod::DAY, std::chrono::hours{2 * 365 * 24}},
-    {"1W", CandlePeriod::valueOf(1, CandleType::WEEK), std::chrono::hours{5 * 365 * 24}},
-}};
-
-constexpr std::size_t DEFAULT_PERIOD = 4;
-
-CandleRow toRow(const std::shared_ptr<Candle> &event) {
-    return CandleRow{
-        .time = event->getTime(),
-        .index = event->getIndex(),
-        .open = event->getOpen(),
-        .high = event->getHigh(),
-        .low = event->getLow(),
-        .close = event->getClose(),
-        .volume = event->getVolume(),
-        .remove = EventFlag::isRemove(event),
-    };
-}
-
-std::string connectionText(DXEndpoint::State state) {
-    switch (state) {
-    case DXEndpoint::State::NOT_CONNECTED:
-        return "Not connected";
-    case DXEndpoint::State::CONNECTING:
-        return "Connecting...";
-    case DXEndpoint::State::CONNECTED:
-        return "Connected";
-    case DXEndpoint::State::CLOSED:
-        return "Closed";
-    }
-
-    return {};
-}
 
 /**
  * Owns the dxFeed model of the window and converts its callbacks into UI state updates.
@@ -106,12 +62,12 @@ class FeedController final {
 
         stateListenerId_ = endpoint_->addStateChangeListener([weakMailbox](auto, auto newState) {
             if (const auto mailbox = weakMailbox.lock()) {
-                mailbox->publishConnection(connectionText(newState));
+                mailbox->publishConnection(dxfeed::ui::connectionText(newState));
             }
         });
 
         // The current state is read after the listener is installed: a transition between the two calls is not lost.
-        mailbox_->publishConnection(connectionText(endpoint_->getState()));
+        mailbox_->publishConnection(dxfeed::ui::connectionText(endpoint_->getState()));
     }
 
     /// Removes the listener and closes the model (its destructor closes it).

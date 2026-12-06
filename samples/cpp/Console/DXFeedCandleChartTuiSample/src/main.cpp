@@ -3,7 +3,8 @@
 
 // The terminal twin of DXFeedCandleChartSample (cpp/UI): the same store and mailbox of candles, drawn by Portals.
 
-#include <CandleStore.hpp> // The store and the mailbox of DXFeedCandleChartSample.
+#include <CandleFeed.hpp> // The store, the mailbox, the periods and the feed helpers of DXFeedCandleChartSample.
+#include <common/UiText.hpp> // dxfeed::ui::connectionText of the UI samples.
 
 #include <tui/TuiSupport.hpp>
 
@@ -34,6 +35,9 @@
 using namespace dxfcpp;
 using dxfeed::candle_chart_sample::CandleMailbox;
 using dxfeed::candle_chart_sample::CandleRow;
+using dxfeed::candle_chart_sample::DEFAULT_PERIOD;
+using dxfeed::candle_chart_sample::PERIODS;
+using dxfeed::candle_chart_sample::toRow;
 using dxfeed::candle_chart_sample::ViewState;
 
 namespace {
@@ -41,24 +45,6 @@ namespace {
 constexpr std::size_t MAX_CANDLES = 1000;
 constexpr portals::SchedulerTime REFRESH_PERIOD_MS = 100;
 constexpr std::int32_t CANDLE_GAP = 1;
-
-/// A period of the candles and the depth of history that is requested for it (the same as in the window sample).
-struct PeriodChoice {
-    const char *label;
-    CandlePeriod period;
-    std::chrono::hours history;
-};
-
-const std::array<PeriodChoice, 6> PERIODS{{
-    {"1m", CandlePeriod::valueOf(1, CandleType::MINUTE), std::chrono::hours{2 * 24}},
-    {"5m", CandlePeriod::valueOf(5, CandleType::MINUTE), std::chrono::hours{5 * 24}},
-    {"15m", CandlePeriod::valueOf(15, CandleType::MINUTE), std::chrono::hours{15 * 24}},
-    {"1h", CandlePeriod::valueOf(1, CandleType::HOUR), std::chrono::hours{60 * 24}},
-    {"1D", CandlePeriod::DAY, std::chrono::hours{2 * 365 * 24}},
-    {"1W", CandlePeriod::valueOf(1, CandleType::WEEK), std::chrono::hours{5 * 365 * 24}},
-}};
-
-constexpr std::size_t DEFAULT_PERIOD = 4;
 
 std::string lower(std::string value) {
     std::ranges::transform(value, value.begin(), [](unsigned char c) {
@@ -81,34 +67,6 @@ std::optional<std::size_t> findPeriod(const std::string &label) {
     return static_cast<std::size_t>(found - PERIODS.begin());
 }
 
-CandleRow toRow(const std::shared_ptr<Candle> &event) {
-    return CandleRow{
-        .time = event->getTime(),
-        .index = event->getIndex(),
-        .open = event->getOpen(),
-        .high = event->getHigh(),
-        .low = event->getLow(),
-        .close = event->getClose(),
-        .volume = event->getVolume(),
-        .remove = EventFlag::isRemove(event),
-    };
-}
-
-std::string connectionText(DXEndpoint::State state) {
-    switch (state) {
-    case DXEndpoint::State::NOT_CONNECTED:
-        return "Not connected";
-    case DXEndpoint::State::CONNECTING:
-        return "Connecting...";
-    case DXEndpoint::State::CONNECTED:
-        return "Connected";
-    case DXEndpoint::State::CLOSED:
-        return "Closed";
-    }
-
-    return {};
-}
-
 /**
  * Owns the dxFeed model of the scene and converts its callbacks into updates of the mailbox (see FeedController of
  * DXFeedCandleChartSample, which this one repeats without the window).
@@ -124,10 +82,10 @@ class FeedController final {
     FeedController() {
         const std::weak_ptr weakMailbox{mailbox_};
 
-        mailbox_->publishConnection(connectionText(endpoint_->getState()));
+        mailbox_->publishConnection(dxfeed::ui::connectionText(endpoint_->getState()));
         stateListenerId_ = endpoint_->addStateChangeListener([weakMailbox](auto, auto newState) {
             if (const auto mailbox = weakMailbox.lock()) {
-                mailbox->publishConnection(connectionText(newState));
+                mailbox->publishConnection(dxfeed::ui::connectionText(newState));
             }
         });
     }
