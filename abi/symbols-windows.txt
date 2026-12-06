@@ -525,6 +525,7 @@ class std::basic_string<char,struct std::char_traits<char>,class std::allocator<
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::OptionSale::getExchangeCodeString(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::OrderBase::baseFieldsToString(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::OrderBase::getExchangeCodeString(void)const
+class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::OrderBookModel::getSymbol(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::PriceIncrements::getText(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::Quote::getAskExchangeCodeString(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::Quote::getBidExchangeCodeString(void)const
@@ -627,6 +628,7 @@ class std::shared_ptr<struct dxfcpp::v9::HistoryEndpoint> dxfcpp::v9::HistoryEnd
 class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> dxfcpp::v9::IterableInstrumentProfile::next(void)const
 class std::shared_ptr<struct dxfcpp::v9::ObservableSubscription> dxfcpp::v9::DXPublisher::getSubscription(class dxfcpp::v9::EventTypeEnum const &)
 class std::shared_ptr<struct dxfcpp::v9::OnDemandService> dxfcpp::v9::DXEndpoint::getOnDemandService(void)
+class std::shared_ptr<struct dxfcpp::v9::OrderBookModelListener> dxfcpp::v9::OrderBookModel::addListener(class std::function<void (struct dxfcpp::v9::OrderBookModel const &)>)
 class std::shared_ptr<struct dxfcpp::v9::PromiseContext const > dxfcpp::v9::DXFeed::createIndexedEventsPromiseContext(class dxfcpp::v9::EventTypeEnum const &,struct dxfcpp::v9::SymbolWrapper const &,class dxfcpp::v9::IndexedEventSource const &)const
 class std::shared_ptr<struct dxfcpp::v9::PromiseContext const > dxfcpp::v9::DXFeed::createLastEventPromiseContext(class dxfcpp::v9::EventTypeEnum const &,struct dxfcpp::v9::SymbolWrapper const &)const
 class std::shared_ptr<struct dxfcpp::v9::PromiseContext const > dxfcpp::v9::DXFeed::createTimeSeriesPromiseContext(class dxfcpp::v9::EventTypeEnum const &,struct dxfcpp::v9::SymbolWrapper const &,__int64,__int64)const
@@ -653,6 +655,9 @@ class std::unordered_set<class dxfcpp::v9::EventTypeEnum,struct std::hash<class 
 class std::variant<class dxfcpp::v9::IndexedEventSource,class dxfcpp::v9::OrderSource> const & dxfcpp::v9::EventSourceWrapper::getData(void)const
 class std::variant<struct dxfcpp::v9::WildcardSymbol,struct dxfcpp::v9::StringSymbol,class dxfcpp::v9::IndexedEventSubscriptionSymbol,class dxfcpp::v9::TimeSeriesSubscriptionSymbol,struct dxfcpp::v9::CandleSymbol> const & dxfcpp::v9::SymbolWrapper::getData(void)const
 class std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > > dxfcpp::v9::InstrumentProfile::getNonEmptyCustomFieldNames(void)const
+class std::vector<class std::shared_ptr<class dxfcpp::v9::Order>,class std::allocator<class std::shared_ptr<class dxfcpp::v9::Order> > > dxfcpp::v9::OrderBookModel::getBuyOrders(void)const
+class std::vector<class std::shared_ptr<class dxfcpp::v9::Order>,class std::allocator<class std::shared_ptr<class dxfcpp::v9::Order> > > dxfcpp::v9::OrderBookModel::getSellOrders(void)const
+class std::vector<class std::shared_ptr<class dxfcpp::v9::Order>,class std::allocator<class std::shared_ptr<class dxfcpp::v9::Order> > > dxfcpp::v9::OrderBookModel::toOrders(bool)const
 class std::vector<class std::shared_ptr<class dxfcpp::v9::Order>,class std::allocator<class std::shared_ptr<class dxfcpp::v9::Order> > > dxfcpp::v9::PriceLevelService::getOrders(struct dxfcpp::v9::CandleSymbol const &,class dxfcpp::v9::OrderSource const &,__int64,__int64)const
 class std::vector<class std::shared_ptr<class dxfcpp::v9::Order>,class std::allocator<class std::shared_ptr<class dxfcpp::v9::Order> > > dxfcpp::v9::PriceLevelService::getOrders(struct dxfcpp::v9::CandleSymbol const &,class dxfcpp::v9::OrderSource const &,__int64,__int64,struct dxfcpp::v9::StringParam)const
 class std::vector<class std::shared_ptr<class dxfcpp::v9::Quote>,class std::allocator<class std::shared_ptr<class dxfcpp::v9::Quote> > > dxfcpp::v9::PriceLevelService::getQuotes(struct dxfcpp::v9::CandleSymbol const &,__int64,__int64)const
@@ -754,6 +759,10 @@ const dxfcpp::v9::Order::`vftable'{for `dxfcpp::v9::IndexedEvent'}
 const dxfcpp::v9::Order::`vftable'{for `dxfcpp::v9::MarketEvent'}
 const dxfcpp::v9::OrderBase::`vftable'{for `dxfcpp::v9::IndexedEvent'}
 const dxfcpp::v9::OrderBase::`vftable'{for `dxfcpp::v9::MarketEvent'}
+const dxfcpp::v9::OrderBookModel::`vbtable'
+const dxfcpp::v9::OrderBookModel::`vftable'
+const dxfcpp::v9::OrderBookModelListener::`vbtable'
+const dxfcpp::v9::OrderBookModelListener::`vftable'
 const dxfcpp::v9::OrderImbalance::`vftable'
 const dxfcpp::v9::OtcMarketsOrder::`vftable'{for `dxfcpp::v9::IndexedEvent'}
 const dxfcpp::v9::OtcMarketsOrder::`vftable'{for `dxfcpp::v9::MarketEvent'}
@@ -795,6 +804,10 @@ const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::`vbta
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::`vftable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::`vbtable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::`vftable'
+const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::`vbtable'
+const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::`vftable'
+const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>::`vbtable'
+const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>::`vftable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceIncrements>::`vbtable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceIncrements>::`vftable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceLevelService>::`vbtable'
@@ -1140,6 +1153,9 @@ dxfcpp::v9::OrderBase::OrderBase(class dxfcpp::v9::OrderBase &&)
 dxfcpp::v9::OrderBase::OrderBase(class dxfcpp::v9::OrderBase const &)
 dxfcpp::v9::OrderBase::OrderBase(struct dxfcpp::v9::StringParam)
 dxfcpp::v9::OrderBase::OrderBase(void)
+dxfcpp::v9::OrderBookModel::OrderBookModel(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::LockExternalConstructionTag)
+dxfcpp::v9::OrderBookModelListener::OrderBookModelListener(struct dxfcpp::v9::OrderBookModelListener const &)
+dxfcpp::v9::OrderBookModelListener::OrderBookModelListener(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>::LockExternalConstructionTag,class std::function<void (struct dxfcpp::v9::OrderBookModel const &)>)
 dxfcpp::v9::OrderImbalance::OrderImbalance(class dxfcpp::v9::OrderImbalance &&)
 dxfcpp::v9::OrderImbalance::OrderImbalance(class dxfcpp::v9::OrderImbalance const &)
 dxfcpp::v9::OrderImbalance::OrderImbalance(struct dxfcpp::v9::StringParam)
@@ -1200,6 +1216,10 @@ dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::RequireMake
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>(void)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener> const &)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>(void)
+dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel> const &)
+dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>(void)
+dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener> const &)
+dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>(void)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceIncrements>::RequireMakeShared<struct dxfcpp::v9::PriceIncrements>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceIncrements> const &)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceIncrements>::RequireMakeShared<struct dxfcpp::v9::PriceIncrements>(void)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceLevelService>::RequireMakeShared<struct dxfcpp::v9::PriceLevelService>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceLevelService> const &)
@@ -1318,6 +1338,7 @@ enum dxfcpp::v9::DayFilterEnum dxfcpp::v9::DayFilter::getCode(void)const
 enum dxfcpp::v9::InstrumentProfileConnection::State dxfcpp::v9::InstrumentProfileConnection::getState(void)const
 enum dxfcpp::v9::InstrumentProfileFieldEnum dxfcpp::v9::InstrumentProfileField::getFieldEnum(void)const
 enum dxfcpp::v9::InstrumentProfileFieldTypeEnum dxfcpp::v9::InstrumentProfileField::getTypeEnum(void)const
+enum dxfcpp::v9::OrderBookModelFilter dxfcpp::v9::OrderBookModel::getFilter(void)const
 enum dxfcpp::v9::SessionTypeEnum dxfcpp::v9::SessionType::getCode(void)const
 enum dxfcpp::v9::Tristate dxfcpp::v9::DayFilter::isHoliday(void)const
 enum dxfcpp::v9::Tristate dxfcpp::v9::DayFilter::isShortDay(void)const
@@ -1350,6 +1371,7 @@ int dxfcpp::v9::OptionSale::getSequence(void)const
 int dxfcpp::v9::OptionSale::getTimeNanoPart(void)const
 int dxfcpp::v9::OrderBase::getSequence(void)const
 int dxfcpp::v9::OrderBase::getTimeNanoPart(void)const
+int dxfcpp::v9::OrderBookModel::getLotSize(void)const
 int dxfcpp::v9::OrderImbalance::getSequence(void)const
 int dxfcpp::v9::OtcMarketsOrder::getQuoteAccessPayment(void)const
 int dxfcpp::v9::PriceIncrements::getPricePrecision(double)const
@@ -1735,6 +1757,8 @@ static class std::shared_ptr<struct dxfcpp::v9::ObservableSubscriptionChangeList
 static class std::shared_ptr<struct dxfcpp::v9::OnDemandService> dxfcpp::v9::OnDemandService::create(class std::shared_ptr<struct dxfcpp::v9::DXEndpoint> const &)
 static class std::shared_ptr<struct dxfcpp::v9::OnDemandService> dxfcpp::v9::OnDemandService::getInstance(class std::shared_ptr<struct dxfcpp::v9::DXEndpoint>)
 static class std::shared_ptr<struct dxfcpp::v9::OnDemandService> dxfcpp::v9::OnDemandService::getInstance(void)
+static class std::shared_ptr<struct dxfcpp::v9::OrderBookModel> dxfcpp::v9::OrderBookModel::create(void)
+static class std::shared_ptr<struct dxfcpp::v9::OrderBookModelListener> dxfcpp::v9::OrderBookModelListener::create(class std::function<void (struct dxfcpp::v9::OrderBookModel const &)>)
 static class std::shared_ptr<struct dxfcpp::v9::PriceIncrements> const & dxfcpp::v9::PriceIncrements::EMPTY(void)
 static class std::shared_ptr<struct dxfcpp::v9::PriceIncrements> dxfcpp::v9::PriceIncrements::valueOf(class std::initializer_list<double>)
 static class std::shared_ptr<struct dxfcpp::v9::PriceIncrements> dxfcpp::v9::PriceIncrements::valueOf(class std::vector<double,class std::allocator<double> > const &)
@@ -2208,8 +2232,12 @@ static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::InstrumentProfile>::
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::InstrumentProfileUpdateListener>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::IpfPropertyChangeListener>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::Logging::ListenerTag>::deleter(void *)
+static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ObservableListModelListenerTag>::deleter(void *)
+static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ObservableListModelTag>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::OnDemandService>::deleter(void *)
+static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::OrderBookModelListenerTag>::deleter(void *)
+static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::OrderBookModelTag>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::PriceIncrements>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::PriceLevelService>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::PromiseImpl>::deleter(void *)
@@ -2354,6 +2382,7 @@ struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::AuthToken> const & dxfcpp
 struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::CFI> const & dxfcpp::v9::CFI::getHandle(void)const
 struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::DayFilter> const & dxfcpp::v9::DayFilter::getHandle(void)const&
 struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ExecutorTag> const & dxfcpp::v9::InPlaceExecutor::getHandle(void)const
+struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ExecutorTag> dxfcpp::v9::OrderBookModel::getExecutor(void)const
 struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ObservableSubscriptionChangeListener> const & dxfcpp::v9::ObservableSubscriptionChangeListener::getHandle(class dxfcpp::v9::ObservableSubscriptionChangeListener::Key)const
 struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::PriceIncrements> const & dxfcpp::v9::PriceIncrements::getHandle(void)const
 struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::SessionFilter> const & dxfcpp::v9::SessionFilter::getHandle(void)const&
@@ -2374,6 +2403,9 @@ struct dxfcpp::v9::NuamOrderType const & dxfcpp::v9::NuamOrder::getOrderType(voi
 struct dxfcpp::v9::NuamTimeInForceType const & dxfcpp::v9::NuamOrder::getTimeInForce(void)const&
 struct dxfcpp::v9::ObservableSubscription & dxfcpp::v9::ObservableSubscription::operator=(struct dxfcpp::v9::ObservableSubscription const &)
 struct dxfcpp::v9::OrderAction const & dxfcpp::v9::OrderBase::getAction(void)const&
+struct dxfcpp::v9::OrderBookModelListener & dxfcpp::v9::OrderBookModelListener::operator=(struct dxfcpp::v9::OrderBookModelListener const &)
+struct dxfcpp::v9::OrderBookModelTag & dxfcpp::v9::OrderBookModelTag::operator=(struct dxfcpp::v9::OrderBookModelTag &&)
+struct dxfcpp::v9::OrderBookModelTag & dxfcpp::v9::OrderBookModelTag::operator=(struct dxfcpp::v9::OrderBookModelTag const &)
 struct dxfcpp::v9::OtcMarketsPriceType const & dxfcpp::v9::OtcMarketsOrder::getOtcMarketsPriceType(void)const&
 struct dxfcpp::v9::PriceLevelChecker & dxfcpp::v9::PriceLevelChecker::operator=(struct dxfcpp::v9::PriceLevelChecker &&)
 struct dxfcpp::v9::PriceLevelChecker & dxfcpp::v9::PriceLevelChecker::operator=(struct dxfcpp::v9::PriceLevelChecker const &)
@@ -2413,6 +2445,10 @@ struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile> & dxf
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile> const &)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener> &&)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener> const &)
+struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel> &&)
+struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel> const &)
+struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener> &&)
+struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener> const &)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceIncrements> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceIncrements>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceIncrements> &&)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceIncrements> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceIncrements>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceIncrements> const &)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceLevelService> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceLevelService>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceLevelService> &&)
@@ -2673,6 +2709,8 @@ virtual class std::basic_string<char,struct std::char_traits<char>,class std::al
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::NuamTrade::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::OptionSale::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::Order::toString(void)const
+virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::OrderBookModel::toString(void)const
+virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::OrderBookModelListener::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::OrderImbalance::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::OtcMarketsOrder::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::PriceIncrements::toString(void)const
@@ -2745,6 +2783,8 @@ virtual dxfcpp::v9::OnDemandService::~OnDemandService(void)
 virtual dxfcpp::v9::OptionSale::~OptionSale(void)
 virtual dxfcpp::v9::Order::~Order(void)
 virtual dxfcpp::v9::OrderBase::~OrderBase(void)
+virtual dxfcpp::v9::OrderBookModel::~OrderBookModel(void)
+virtual dxfcpp::v9::OrderBookModelListener::~OrderBookModelListener(void)
 virtual dxfcpp::v9::OrderImbalance::~OrderImbalance(void)
 virtual dxfcpp::v9::OtcMarketsOrder::~OtcMarketsOrder(void)
 virtual dxfcpp::v9::PriceIncrements::~PriceIncrements(void)
@@ -2767,6 +2807,8 @@ virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>::~Requ
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::~RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::~RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::~RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>(void)
+virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::~RequireMakeShared<struct dxfcpp::v9::OrderBookModel>(void)
+virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>::~RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceIncrements>::~RequireMakeShared<struct dxfcpp::v9::PriceIncrements>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceLevelService>::~RequireMakeShared<struct dxfcpp::v9::PriceLevelService>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::SubscriptionController>::~RequireMakeShared<struct dxfcpp::v9::SubscriptionController>(void)
@@ -3194,6 +3236,20 @@ void dxfcpp::v9::OrderBase::setTimeSequence(__int64)
 void dxfcpp::v9::OrderBase::setTradeId(__int64)
 void dxfcpp::v9::OrderBase::setTradePrice(double)
 void dxfcpp::v9::OrderBase::setTradeSize(double)
+void dxfcpp::v9::OrderBookModel::`vbase destructor'(void)
+void dxfcpp::v9::OrderBookModel::addListener(class std::shared_ptr<struct dxfcpp::v9::OrderBookModelListener> const &)
+void dxfcpp::v9::OrderBookModel::attach(class std::shared_ptr<struct dxfcpp::v9::DXFeed> const &)const
+void dxfcpp::v9::OrderBookModel::clear(void)
+void dxfcpp::v9::OrderBookModel::close(void)const
+void dxfcpp::v9::OrderBookModel::detach(class std::shared_ptr<struct dxfcpp::v9::DXFeed> const &)const
+void dxfcpp::v9::OrderBookModel::removeListener(class std::shared_ptr<struct dxfcpp::v9::OrderBookModelListener> const &)
+void dxfcpp::v9::OrderBookModel::setExecutor(std::nullptr_t)
+void dxfcpp::v9::OrderBookModel::setExecutorImpl(void *)
+void dxfcpp::v9::OrderBookModel::setFilter(enum dxfcpp::v9::OrderBookModelFilter)
+void dxfcpp::v9::OrderBookModel::setLotSize(int)
+void dxfcpp::v9::OrderBookModel::setSymbol(struct dxfcpp::v9::StringParam)
+void dxfcpp::v9::OrderBookModelListener::`vbase destructor'(void)
+void dxfcpp::v9::OrderBookModelListener::modelChanged(struct dxfcpp::v9::OrderBookModel const &)const
 void dxfcpp::v9::OrderImbalance::setAuctionType(struct dxfcpp::v9::AuctionType const &)
 void dxfcpp::v9::OrderImbalance::setFarPrice(double)
 void dxfcpp::v9::OrderImbalance::setImbalanceSide(struct dxfcpp::v9::ImbalanceSide const &)
@@ -3264,6 +3320,8 @@ void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>::`vbase d
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::`vbase destructor'(void)
+void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::`vbase destructor'(void)
+void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceIncrements>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::PriceLevelService>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::SubscriptionController>::`vbase destructor'(void)

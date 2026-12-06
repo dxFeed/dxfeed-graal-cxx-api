@@ -1,6 +1,6 @@
 # Exported symbols of the shared library (linux), made by scripts/symbols.py compare --update.
 # Own symbols one per line; the std:: instantiations only as their number.
-std-total: 346
+std-total: 355
 VTT for dxfcpp::v9::AdditionalUnderlyings
 VTT for dxfcpp::v9::AuthOrderSource
 VTT for dxfcpp::v9::CFI
@@ -17,6 +17,8 @@ VTT for dxfcpp::v9::HistoryEndpoint::Builder
 VTT for dxfcpp::v9::InPlaceExecutor
 VTT for dxfcpp::v9::InstrumentProfile
 VTT for dxfcpp::v9::ObservableSubscriptionChangeListener
+VTT for dxfcpp::v9::OrderBookModel
+VTT for dxfcpp::v9::OrderBookModelListener
 VTT for dxfcpp::v9::PriceIncrements
 VTT for dxfcpp::v9::PriceLevelService
 VTT for dxfcpp::v9::SubscriptionController
@@ -1559,6 +1561,34 @@ dxfcpp::v9::OrderBase::setTimeSequence(long)
 dxfcpp::v9::OrderBase::setTradeId(long)
 dxfcpp::v9::OrderBase::setTradePrice(double)
 dxfcpp::v9::OrderBase::setTradeSize(double)
+dxfcpp::v9::OrderBookModel::OrderBookModel(dxfcpp::v9::RequireMakeShared<dxfcpp::v9::OrderBookModel>::LockExternalConstructionTag)
+dxfcpp::v9::OrderBookModel::addListener(std::function<void (dxfcpp::v9::OrderBookModel const&)>)
+dxfcpp::v9::OrderBookModel::addListener(std::shared_ptr<dxfcpp::v9::OrderBookModelListener> const&)
+dxfcpp::v9::OrderBookModel::attach(std::shared_ptr<dxfcpp::v9::DXFeed> const&) const
+dxfcpp::v9::OrderBookModel::clear()
+dxfcpp::v9::OrderBookModel::close() const
+dxfcpp::v9::OrderBookModel::create()
+dxfcpp::v9::OrderBookModel::detach(std::shared_ptr<dxfcpp::v9::DXFeed> const&) const
+dxfcpp::v9::OrderBookModel::getBuyOrders() const
+dxfcpp::v9::OrderBookModel::getExecutor() const
+dxfcpp::v9::OrderBookModel::getFilter() const
+dxfcpp::v9::OrderBookModel::getLotSize() const
+dxfcpp::v9::OrderBookModel::getSellOrders() const
+dxfcpp::v9::OrderBookModel::getSymbol[abi:cxx11]() const
+dxfcpp::v9::OrderBookModel::removeListener(std::shared_ptr<dxfcpp::v9::OrderBookModelListener> const&)
+dxfcpp::v9::OrderBookModel::setExecutor(decltype(nullptr))
+dxfcpp::v9::OrderBookModel::setExecutorImpl(void*)
+dxfcpp::v9::OrderBookModel::setFilter(dxfcpp::v9::OrderBookModelFilter)
+dxfcpp::v9::OrderBookModel::setLotSize(int)
+dxfcpp::v9::OrderBookModel::setSymbol(dxfcpp::v9::StringParam)
+dxfcpp::v9::OrderBookModel::toOrders(bool) const
+dxfcpp::v9::OrderBookModel::toString[abi:cxx11]() const
+dxfcpp::v9::OrderBookModel::~OrderBookModel()
+dxfcpp::v9::OrderBookModelListener::OrderBookModelListener(dxfcpp::v9::RequireMakeShared<dxfcpp::v9::OrderBookModelListener>::LockExternalConstructionTag, std::function<void (dxfcpp::v9::OrderBookModel const&)>)
+dxfcpp::v9::OrderBookModelListener::create(std::function<void (dxfcpp::v9::OrderBookModel const&)>)
+dxfcpp::v9::OrderBookModelListener::modelChanged(dxfcpp::v9::OrderBookModel const&) const
+dxfcpp::v9::OrderBookModelListener::toString[abi:cxx11]() const
+dxfcpp::v9::OrderBookModelListener::~OrderBookModelListener()
 dxfcpp::v9::OrderImbalance::OrderImbalance()
 dxfcpp::v9::OrderImbalance::OrderImbalance(dxfcpp::v9::StringParam)
 dxfcpp::v9::OrderImbalance::TYPE
@@ -2669,6 +2699,8 @@ typeinfo for dxfcpp::v9::OnDemandService
 typeinfo for dxfcpp::v9::OptionSale
 typeinfo for dxfcpp::v9::Order
 typeinfo for dxfcpp::v9::OrderBase
+typeinfo for dxfcpp::v9::OrderBookModel
+typeinfo for dxfcpp::v9::OrderBookModelListener
 typeinfo for dxfcpp::v9::OrderImbalance
 typeinfo for dxfcpp::v9::OtcMarketsOrder
 typeinfo for dxfcpp::v9::PriceIncrements
@@ -2746,6 +2778,8 @@ typeinfo name for dxfcpp::v9::OnDemandService
 typeinfo name for dxfcpp::v9::OptionSale
 typeinfo name for dxfcpp::v9::Order
 typeinfo name for dxfcpp::v9::OrderBase
+typeinfo name for dxfcpp::v9::OrderBookModel
+typeinfo name for dxfcpp::v9::OrderBookModelListener
 typeinfo name for dxfcpp::v9::OrderImbalance
 typeinfo name for dxfcpp::v9::OtcMarketsOrder
 typeinfo name for dxfcpp::v9::PriceIncrements
@@ -2794,6 +2828,10 @@ virtual thunk to dxfcpp::v9::InPlaceExecutor::~InPlaceExecutor()
 virtual thunk to dxfcpp::v9::InstrumentProfile::toString[abi:cxx11]() const
 virtual thunk to dxfcpp::v9::InstrumentProfile::~InstrumentProfile()
 virtual thunk to dxfcpp::v9::ObservableSubscriptionChangeListener::~ObservableSubscriptionChangeListener()
+virtual thunk to dxfcpp::v9::OrderBookModel::toString[abi:cxx11]() const
+virtual thunk to dxfcpp::v9::OrderBookModel::~OrderBookModel()
+virtual thunk to dxfcpp::v9::OrderBookModelListener::toString[abi:cxx11]() const
+virtual thunk to dxfcpp::v9::OrderBookModelListener::~OrderBookModelListener()
 virtual thunk to dxfcpp::v9::PriceIncrements::toString[abi:cxx11]() const
 virtual thunk to dxfcpp::v9::PriceIncrements::~PriceIncrements()
 virtual thunk to dxfcpp::v9::PriceLevelService::~PriceLevelService()
@@ -2853,6 +2891,8 @@ vtable for dxfcpp::v9::OnDemandService
 vtable for dxfcpp::v9::OptionSale
 vtable for dxfcpp::v9::Order
 vtable for dxfcpp::v9::OrderBase
+vtable for dxfcpp::v9::OrderBookModel
+vtable for dxfcpp::v9::OrderBookModelListener
 vtable for dxfcpp::v9::OrderImbalance
 vtable for dxfcpp::v9::OtcMarketsOrder
 vtable for dxfcpp::v9::PriceIncrements
