@@ -655,6 +655,8 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
   (market by order)
 - [x] [MarketDepthModelSample](samples/cpp/Model/MarketDepthModelSample/src/main.cpp)
   demonstrates how to use the `MarketDepthModel`
+- [x] [OrderBookModelSample](samples/cpp/Model/OrderBookModelSample/src/main.cpp)
+  demonstrates how to use the `OrderBookModel`: the orders of all scopes, a filter by scope and a lot size
 
 ### Schedule
 

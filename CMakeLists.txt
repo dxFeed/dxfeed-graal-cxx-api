@@ -602,6 +602,8 @@ set(dxFeedGraalCxxApi_Isolated_Sources
         src/isolated/model/IsolatedIndexedTxModel.cpp
         src/isolated/model/IsolatedIndexedEventTxModel.cpp
         src/isolated/model/IsolatedTimeSeriesTxModel.cpp
+        src/isolated/model/IsolatedObservableListModel.cpp
+        src/isolated/model/IsolatedOrderBookModel.cpp
         src/isolated/ondemand/IsolatedOnDemandService.cpp
         src/isolated/orcs/IsolatedPriceLevelService.cpp
         src/isolated/util/IsolatedTimePeriod.cpp
@@ -657,6 +659,7 @@ set(dxFeedGraalCxxApi_Model_Sources
         src/model/IndexedEventTxModel.cpp
         src/model/TimeSeriesTxModel.cpp
         src/model/MarketDepthModel.cpp
+        src/model/OrderBookModel.cpp
 )
 
 set(dxFeedGraalCxxApi_OnDemand_Sources
@@ -1237,6 +1240,7 @@ if (DXFCXX_BUILD_SAMPLES)
     add_subdirectory(samples/cpp/IPF/OptionChainSample)
     add_subdirectory(samples/cpp/Model/IncOrderSnapshotSample)
     add_subdirectory(samples/cpp/Model/MultipleMarketDepthSample)
+    add_subdirectory(samples/cpp/Model/OrderBookModelSample)
     add_subdirectory(samples/cpp/Model/PriceLevelBookSample)
     add_subdirectory(samples/cpp/Model/SimpleOrderBookSample)
     add_subdirectory(samples/cpp/OnDemand/OnDemandSample)
