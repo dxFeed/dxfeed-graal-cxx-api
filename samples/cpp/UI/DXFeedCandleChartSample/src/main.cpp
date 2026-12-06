@@ -5,6 +5,7 @@
 
 #include <dxfeed_graal_cpp_api/api.hpp>
 
+#include <common/UiText.hpp>
 #include <common/UiWindow.hpp>
 
 #include <implot.h>
@@ -56,20 +57,6 @@ const std::array<PeriodChoice, 6> PERIODS{{
 
 constexpr std::size_t DEFAULT_PERIOD = 4;
 
-std::string trim(std::string value) {
-    const auto isNotSpace = [](unsigned char c) {
-        return !std::isspace(c);
-    };
-    const auto first = std::ranges::find_if(value, isNotSpace);
-    const auto last = std::ranges::find_if(value | std::views::reverse, isNotSpace).base();
-
-    if (first >= last) {
-        return {};
-    }
-
-    return {first, last};
-}
-
 CandleRow toRow(const std::shared_ptr<Candle> &event) {
     return CandleRow{
         .time = event->getTime(),
@@ -117,12 +104,14 @@ class FeedController final {
     FeedController() {
         const std::weak_ptr weakMailbox{mailbox_};
 
-        mailbox_->publishConnection(connectionText(endpoint_->getState()));
         stateListenerId_ = endpoint_->addStateChangeListener([weakMailbox](auto, auto newState) {
             if (const auto mailbox = weakMailbox.lock()) {
                 mailbox->publishConnection(connectionText(newState));
             }
         });
+
+        // The current state is read after the listener is installed: a transition between the two calls is not lost.
+        mailbox_->publishConnection(connectionText(endpoint_->getState()));
     }
 
     /// Removes the listener and closes the model (its destructor closes it).
@@ -145,7 +134,7 @@ class FeedController final {
      * @param periodIndex The index of the period in PERIODS.
      */
     void subscribe(std::string symbol, std::size_t periodIndex) {
-        symbol = trim(std::move(symbol));
+        symbol = dxfeed::ui::trim(std::move(symbol));
         model_.reset();
 
         if (symbol.empty()) {
@@ -422,12 +411,12 @@ int runUi() {
     while (!window.shouldClose()) {
         window.beginFrame();
 
-        if (const auto changed = controller.takeViewIfChanged()) {
-            if (changed->symbol != view.symbol) {
+        if (const auto newView = controller.takeViewIfChanged()) {
+            if (newView->symbol != view.symbol) {
                 fitPending = true;
             }
 
-            view = *changed;
+            view = *newView;
         }
 
         dxfeed::ui::UiWindow::beginFullWindow("DXFeed Candle Chart");
@@ -436,8 +425,8 @@ int runUi() {
         ImGui::SameLine();
         ImGui::SetNextItemWidth(180.0F);
 
-        bool changed = ImGui::InputText("##symbol", symbolInput.data(), symbolInput.size(),
-                                        ImGuiInputTextFlags_EnterReturnsTrue);
+        bool resubscribe = ImGui::InputText("##symbol", symbolInput.data(), symbolInput.size(),
+                                            ImGuiInputTextFlags_EnterReturnsTrue);
 
         ImGui::SameLine();
         ImGui::TextUnformatted("Period");
@@ -449,7 +438,7 @@ int runUi() {
                 if (ImGui::Selectable(PERIODS[i].label, i == periodIndex) && i != periodIndex) {
                     periodIndex = i;
                     // A new period is a new candle symbol: it is subscribed at once if there is a symbol.
-                    changed = changed || !view.symbol.empty() || !view.error.empty();
+                    resubscribe = resubscribe || !view.symbol.empty() || !view.error.empty();
                 }
             }
 
@@ -457,9 +446,9 @@ int runUi() {
         }
 
         ImGui::SameLine();
-        changed = ImGui::Button("Subscribe") || changed;
+        resubscribe = ImGui::Button("Subscribe") || resubscribe;
 
-        if (changed) {
+        if (resubscribe) {
             controller.subscribe(symbolInput.data(), periodIndex);
         }
 
