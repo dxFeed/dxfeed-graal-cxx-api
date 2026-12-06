@@ -23,5 +23,6 @@ DXFCXX_DISABLE_MSC_WARNINGS_PUSH(4251)
 #include "./CandleSymbol.hpp"
 #include "./CandleSymbolAttribute.hpp"
 #include "./CandleType.hpp"
+#include "./DailyCandle.hpp"
 
 DXFCXX_DISABLE_MSC_WARNINGS_POP()

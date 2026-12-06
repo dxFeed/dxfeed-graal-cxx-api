@@ -751,6 +751,9 @@ sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_samples>
   close prices and other information for a specific period
   - [ ] dxFeed Graal C API
   - [x] dxFeed Graal C++ API
+- `DailyCandle` - a `Candle` with the same fields under its own event type (deprecated in Java: use `Candle`)
+  - [ ] dxFeed Graal C API
+  - [x] dxFeed Graal C++ API
 - [Quote](https://dxfeed.github.io/dxfeed-graal-cxx-api/df/d00/classQuote.html) is a snapshot of the best bid and
   ask prices and other fields that change with each quote
   - [ ] dxFeed Graal C API

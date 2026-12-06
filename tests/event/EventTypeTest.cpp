@@ -59,6 +59,7 @@ TEST_CASE("EventTypeEnum flags should match the Java event classes") {
         {EventTypeEnum::SUMMARY, true, false, false, false, true},
         {EventTypeEnum::GREEKS, true, true, true, false, true},
         {EventTypeEnum::CANDLE, true, true, true, false, false},
+        {EventTypeEnum::DAILY_CANDLE, true, true, true, false, false},
         {EventTypeEnum::UNDERLYING, true, true, true, false, true},
         {EventTypeEnum::THEO_PRICE, true, true, true, false, true},
         {EventTypeEnum::TRADE, true, false, false, false, true},
