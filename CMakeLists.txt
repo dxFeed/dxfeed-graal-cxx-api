@@ -1245,6 +1245,7 @@ if (DXFCXX_BUILD_SAMPLES)
     add_subdirectory(samples/cpp/Orcs/PriceLevelServiceClientSample)
     add_subdirectory(samples/cpp/Schedule/ScheduleSample)
 
+    include(cmake/UiSamples.cmake)
     include(cmake/Portals.cmake)
     dxfcxx_add_portals(DXFCXX_PORTALS_ENABLED)
 
@@ -1254,7 +1255,6 @@ if (DXFCXX_BUILD_SAMPLES)
         add_subdirectory(samples/cpp/Console/DXFeedTimeAndSalesTuiSample)
     endif ()
 
-    include(cmake/UiSamples.cmake)
     dxfcxx_check_ui_samples(DXFCXX_UI_SAMPLES_ENABLED)
 
     if (DXFCXX_UI_SAMPLES_ENABLED)

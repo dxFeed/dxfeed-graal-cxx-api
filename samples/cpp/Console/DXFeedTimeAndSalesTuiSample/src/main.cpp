@@ -4,6 +4,7 @@
 // The terminal twin of DXFeedTimeAndSalesSample (cpp/UI): the same store of trades and the same mailbox, drawn by
 // Portals instead of Dear ImGui.
 
+#include <common/UiText.hpp>     // dxfeed::ui::trim of the UI samples.
 #include <TimeAndSalesStore.hpp> // The store of DXFeedTimeAndSalesSample.
 #include <UiMailbox.hpp>         // The mailbox of DXFeedTimeAndSalesSample.
 
@@ -15,7 +16,7 @@
 #include <portals/ui.hpp>
 
 #include <algorithm>
-#include <cctype>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -25,6 +26,7 @@
 #include <memory>
 #include <optional>
 #include <ranges>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -38,20 +40,7 @@ namespace {
 
 constexpr std::size_t NUMBER_OF_PRESENT_TRADES = 30;
 constexpr portals::SchedulerTime REFRESH_PERIOD_MS = 100;
-
-std::string trim(std::string value) {
-    const auto isNotSpace = [](unsigned char c) {
-        return !std::isspace(c);
-    };
-    const auto first = std::ranges::find_if(value, isNotSpace);
-    const auto last = std::ranges::find_if(value | std::views::reverse, isNotSpace).base();
-
-    if (first >= last) {
-        return {};
-    }
-
-    return {first, last};
-}
+constexpr std::chrono::hours DEFAULT_HISTORY{1};
 
 /// A row of the table: the texts of a trade.
 struct TradeRow {
@@ -100,7 +89,7 @@ class FeedController final {
     std::shared_ptr<DXFeed> feed_{DXFeed::getInstance()};
     std::shared_ptr<UiMailbox> mailbox_{std::make_shared<UiMailbox>(NUMBER_OF_PRESENT_TRADES)};
     std::shared_ptr<DXFeedSubscription> profileSubscription_{};
-    std::shared_ptr<IndexedTxModel<TimeAndSale>> timeAndSalesModel_{};
+    std::shared_ptr<TimeSeriesTxModel<TimeAndSale>> timeAndSalesModel_{};
 
     public:
     FeedController() : profileSubscription_(feed_->createSubscription(Profile::TYPE)) {
@@ -130,8 +119,14 @@ class FeedController final {
     FeedController(const FeedController &) = delete;
     FeedController &operator=(const FeedController &) = delete;
 
-    void subscribe(std::string symbol) {
-        symbol = trim(std::move(symbol));
+    /**
+     * Subscribes to the trades of a symbol over a period up to now; an empty symbol clears the view.
+     *
+     * @param symbol The symbol; the whitespace around it is removed.
+     * @param history How far back the trades are requested.
+     */
+    void subscribe(std::string symbol, std::chrono::hours history) {
+        symbol = dxfeed::ui::trim(std::move(symbol));
 
         // Destroying the model closes it: a callback in progress ends before the mailbox is reset.
         timeAndSalesModel_.reset();
@@ -148,13 +143,18 @@ class FeedController final {
 
         const std::weak_ptr weakMailbox{mailbox_};
 
+        // TimeAndSale is a time series: the feed sends it only to a subscription with a start time, so an
+        // IndexedTxModel without one never gets an event.
+        const auto fromTime = now() - std::chrono::duration_cast<std::chrono::milliseconds>(history).count();
+
         timeAndSalesModel_ =
-            IndexedTxModel<TimeAndSale>::newBuilder()
+            TimeSeriesTxModel<TimeAndSale>::newBuilder()
                 ->withBatchProcessing(true)
                 ->withSnapshotProcessing(true)
                 ->withFeed(feed_)
+                ->withFromTime(fromTime)
                 ->withSymbol(symbol)
-                ->withListener([weakMailbox, generation](const auto &, const auto &events, bool isSnapshot) {
+                ->withListener([weakMailbox, generation](const auto &events, bool isSnapshot) {
                     const auto mailbox = weakMailbox.lock();
 
                     if (!mailbox) {
@@ -181,6 +181,7 @@ class FeedController final {
  */
 class Presentation final {
     std::string symbol_;
+    std::chrono::hours history_;
     dxfeed::tui::ModelFeeder<TradeRow> feeder_{};
     portals::ManagedModel<TradeRow> model_{};
     portals::ui::Ref<portals::Label> title_{};
@@ -213,7 +214,8 @@ class Presentation final {
         if (view->symbol.empty()) {
             line = "No symbol";
         } else if (view->rows.empty()) {
-            line = std::format("Waiting for the TimeAndSale snapshot of {}...", view->symbol);
+            line = std::format("No trades of {} in the last {} h (the second argument sets the period in hours)",
+                               view->symbol, history_.count());
         } else {
             line = std::format("{}: {} trades", view->symbol, view->rows.size());
 
@@ -226,7 +228,7 @@ class Presentation final {
     }
 
     public:
-    explicit Presentation(std::string symbol) : symbol_(std::move(symbol)) {
+    Presentation(std::string symbol, std::chrono::hours history) : symbol_(std::move(symbol)), history_(history) {
     }
 
     portals::ui::Description<portals::Column> recipe(portals::ManagedScene &owner, portals::Application &app) {
@@ -258,7 +260,7 @@ class Presentation final {
         dxfeed::tui::take(app.router().setFocus(table_.node()), "focus the table");
 
         controller_ = std::make_unique<FeedController>();
-        controller_->subscribe(symbol_);
+        controller_->subscribe(symbol_, history_);
         task_ = std::make_unique<dxfeed::tui::PeriodicTask>(app, REFRESH_PERIOD_MS, [this] {
             refresh();
         });
@@ -278,13 +280,13 @@ class Presentation final {
     }
 };
 
-int run(std::string symbol) {
+int run(std::string symbol, std::chrono::hours history) {
     using namespace portals;
 
     // Disable the QD logging: it would write over the screen.
     Logging::init();
 
-    auto presentation = std::make_shared<Presentation>(std::move(symbol));
+    auto presentation = std::make_shared<Presentation>(std::move(symbol), history);
     auto scene = ui::scene([presentation](ManagedScene &owner, Application &app) {
         return presentation->recipe(owner, app);
     });
@@ -307,14 +309,17 @@ int run(std::string symbol) {
 
 int main(int argc, char *argv[]) {
     std::string symbol = "AAPL";
+    auto history = DEFAULT_HISTORY;
 
     if (argc > 1) {
         const std::string first = argv[1];
 
         if (first == "-h" || first == "--help") {
-            std::cout << "Usage: DXFeedTimeAndSalesTuiSample [symbol]\n"
+            std::cout << "Usage: DXFeedTimeAndSalesTuiSample [symbol [hours]]\n"
                          "Shows the latest TimeAndSale events of the symbol (AAPL by default) in a table, the newest\n"
-                         "first. The endpoint is set by dxfeed.system.properties of the working directory.\n"
+                         "first. They are requested for the last hour; the second argument sets another period in\n"
+                         "hours (a symbol without trades in that time shows an empty table). The endpoint is set by\n"
+                         "dxfeed.system.properties of the working directory.\n"
                          "Quit: q, Esc or Ctrl+C.\n";
 
             return 0;
@@ -323,8 +328,24 @@ int main(int argc, char *argv[]) {
         symbol = first;
     }
 
+    if (argc > 2) {
+        try {
+            const auto hours = std::stol(argv[2]);
+
+            if (hours <= 0) {
+                throw std::out_of_range("hours");
+            }
+
+            history = std::chrono::hours{hours};
+        } catch (const std::exception &) {
+            std::cerr << "The period must be a positive number of hours, not '" << argv[2] << "'\n";
+
+            return 2;
+        }
+    }
+
     try {
-        return run(std::move(symbol));
+        return run(std::move(symbol), history);
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
 

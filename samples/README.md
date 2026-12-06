@@ -59,11 +59,12 @@ data model is made once. They are built on Windows and Linux with a C++23 compil
 otherwise the configuration prints one line and skips them together with `MarketDepthModelSample`.
 
 ```shell
-DXFeedTimeAndSalesTuiSample [symbol]
+DXFeedTimeAndSalesTuiSample [symbol [hours]]
 DXFeedCandleChartTuiSample [symbol] [period] [--ascii]
 ```
 
-The symbol is `AAPL` by default. The period of the candles is `1m`, `5m`, `15m`, `1h`, `1D` (by default) or `1W`; it can
+The symbol is `AAPL` by default. TimeAndSale is a time series, so the trades are requested for the last hour (`hours` sets
+another period); a symbol without trades in that time shows an empty table. The period of the candles is `1m`, `5m`, `15m`, `1h`, `1D` (by default) or `1W`; it can
 be a part of the symbol (`AAPL{=1m}`), and the keys 1-6 change it while the sample runs. `--ascii` draws the candles with
 ASCII characters. The endpoint is set by `dxfeed.system.properties` of the working directory, as for the UI samples.
 Quit with q, Esc or Ctrl+C. Feed callbacks change a synchronized mailbox, and a timer of the Portals scheduler takes the
