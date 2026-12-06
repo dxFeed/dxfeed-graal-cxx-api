@@ -146,8 +146,10 @@ std::vector<std::shared_ptr<EventType>> readTape(const std::string &path,
 
     std::vector<EventTypeEnum> types{};
 
+    // The candles are read by their own subscription below, which names the symbols. DAILY_CANDLE would deliver the same
+    // records (Trade.Day) once more, as DailyCandle events of a wildcard subscription.
     for (const auto &type : EventTypeEnum::ALL) {
-        if (type.get() != Candle::TYPE) {
+        if (type.get() != Candle::TYPE && type.get() != DailyCandle::TYPE) {
             types.push_back(type.get());
         }
     }
