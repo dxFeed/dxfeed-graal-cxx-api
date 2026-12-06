@@ -129,7 +129,7 @@ struct DXFCPP_EXPORT IndexedEventModelImpl {
  * The @ref IndexedEventModelListener "listeners" are called by the executor of the model: by default it is the executor
  * of the endpoint of the feed (see DXEndpoint::Builder::withExecutor()); each model can use its own one with
  * @ref IndexedEventModel::setExecutor() "setExecutor", for example InPlaceExecutor, whose
- * @ref InPlaceExecutor::processAllPendingTasks() "processAllPendingTasks" calls the listeners in the calling thread.
+ * InPlaceExecutor::processAllPendingTasks() calls the listeners in the calling thread.
  * The calls of the listeners of one model are never concurrent, even if the executor has several threads.
  *
  * Sample:
