@@ -110,6 +110,7 @@ set(DXFC_TEST_SOURCES
         symbols/SymbolListArenaTest.cpp
         symbols/SymbolWrapperTest.cpp
         system/SystemTest.cpp
+        tape/TapeWriterTest.cpp
         tools/DiagnoseToolTest.cpp
         tools/NetTestKitTest.cpp
         tools/NetTestMetricsTest.cpp

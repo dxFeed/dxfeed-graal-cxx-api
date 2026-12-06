@@ -684,6 +684,10 @@ set(dxFeedGraalCxxApi_System_Sources
         src/system/System.cpp
 )
 
+set(dxFeedGraalCxxApi_Tape_Sources
+        src/tape/TapeWriter.cpp
+)
+
 set(dxFeedGraalCxxApi_Event_Sources
         src/event/EventTypeEnum.cpp
         src/event/IndexedEventSource.cpp
@@ -795,6 +799,7 @@ set(dxFeedGraalCxxApi_Sources
         ${dxFeedGraalCxxApi_Promise_Sources}
         ${dxFeedGraalCxxApi_Symbols_Sources}
         ${dxFeedGraalCxxApi_System_Sources}
+        ${dxFeedGraalCxxApi_Tape_Sources}
         ${dxFeedGraalCxxApi_Event_Sources}
         ${dxFeedGraalCxxApi_EventCandle_Sources}
         ${dxFeedGraalCxxApi_EventMarket_Sources}
@@ -1231,6 +1236,7 @@ if (DXFCXX_BUILD_SAMPLES)
     add_subdirectory(samples/cpp/Console/LastEventConsoleSample)
     add_subdirectory(samples/cpp/File/ConvertTapeFileSample)
     add_subdirectory(samples/cpp/File/FileParserSample)
+    add_subdirectory(samples/cpp/File/TapeWriterSample)
     add_subdirectory(samples/cpp/File/WriteTapeFileSample)
     add_subdirectory(samples/cpp/IPF/IpfSample)
     add_subdirectory(samples/cpp/IPF/IpfLiveSample)
