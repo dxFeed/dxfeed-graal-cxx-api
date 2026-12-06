@@ -18,6 +18,8 @@
 
 DXFCPP_BEGIN_NAMESPACE
 
+// Deliberately parallel to TimeSeriesEventModel.cpp, like IndexedTxModel and TimeSeriesTxModel:
+// a change here must be mirrored there.
 struct IndexedEventModelImpl::Impl {
     using Listeners = ModelListenerSet<ObservableListModelListenerTag>;
 

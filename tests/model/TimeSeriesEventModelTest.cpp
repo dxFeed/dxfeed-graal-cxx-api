@@ -8,7 +8,9 @@
 
 #include <atomic>
 #include <compare>
+#include <condition_variable>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -632,6 +634,133 @@ TEST_CASE("TimeSeriesEventModel: close from another thread during the delivery")
 
     // A call that was in progress at the close may end after it; none starts later.
     CHECK(calls.load() <= afterClose + 1);
+}
+
+// A listener call that is in progress keeps close() inside: it waits for the call, so the listener does not use the
+// model after close() returns; dropping the last shared_ptr does not wait, the call keeps the model alive. The default
+// executor of an endpoint calls the listener in a thread of the SDK, so the call can be blocked while the test thread
+// goes on.
+TEST_CASE("TimeSeriesEventModel: close waits for a listener call in flight") {
+    const auto endpoint = DXEndpoint::newBuilder()->withRole(DXEndpoint::Role::LOCAL_HUB)->build();
+    auto model = Model::create();
+    std::mutex mutex{};
+    std::condition_variable condition{};
+    bool entered{};
+    bool released{};
+    std::atomic<std::int64_t> calls{};
+
+    const auto release = [&] {
+        {
+            std::lock_guard lock{mutex};
+
+            released = true;
+        }
+
+        condition.notify_all();
+    };
+
+    model->setSymbol(SYMBOL);
+    model->setFromTime(0);
+    model->addListener([&](const Model &) {
+        calls++;
+
+        std::unique_lock lock{mutex};
+
+        entered = true;
+        condition.notify_all();
+
+        // Bounded: a failure of the test does not hang it.
+        condition.wait_for(lock, 30s, [&] {
+            return released;
+        });
+    });
+    model->attach(endpoint->getFeed());
+    endpoint->getPublisher()->publishEvents(makeEvent(SYMBOL, 0, 1, SNAPSHOT_BEGIN | SNAPSHOT_END));
+
+    bool listenerEntered{};
+
+    {
+        std::unique_lock lock{mutex};
+
+        listenerEntered = condition.wait_for(lock, 10s, [&] {
+            return entered;
+        });
+    }
+
+    CHECK(listenerEntered);
+
+    if (!listenerEntered) {
+        release();
+        model->close();
+        endpoint->close();
+
+        return;
+    }
+
+    // No call starts after the model has stopped.
+    const auto checkNoMoreCalls = [&] {
+        const auto before = calls.load();
+
+        CHECK(before == 1);
+
+        endpoint->getPublisher()->publishEvents(makeEvent(SYMBOL, 1000, 2, 0));
+
+        CHECK_FALSE(test::waitUntil(
+            [&] {
+                return calls.load() > before;
+            },
+            300ms));
+    };
+
+    SUBCASE("close") {
+        std::atomic<bool> finished{};
+        std::thread helper{[&] {
+            model->close();
+            finished = true;
+        }};
+
+        // The call is blocked: close() must not return. This wait is bounded and only negative: it cannot fail when
+        // close() waits, as it must.
+        CHECK_FALSE(test::waitUntil(
+            [&] {
+                return finished.load();
+            },
+            300ms));
+
+        release();
+
+        CHECK(test::waitUntil(
+            [&] {
+                return finished.load();
+            },
+            10s));
+
+        helper.join();
+        checkNoMoreCalls();
+    }
+
+    SUBCASE("the last shared_ptr is dropped") {
+        std::weak_ptr<Model> weak = model;
+
+        // The call in progress holds a shared_ptr of the model: the drop does not block, and the model is destroyed
+        // when the call returns.
+        model.reset();
+
+        CHECK_FALSE(weak.expired());
+
+        release();
+
+        CHECK(test::waitUntil(
+            [&] {
+                return weak.expired();
+            },
+            10s));
+
+        checkNoMoreCalls();
+    }
+
+    release();
+    endpoint->close();
 }
 
 TEST_CASE_FIXTURE(TimeSeriesEventModelFixture, "TimeSeriesEventModel: destruction detaches the model") {
