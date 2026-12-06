@@ -146,3 +146,68 @@ macro(dxfcxx_ui_sample_runtime)
         set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     endif ()
 endmacro()
+
+# Creates a UI sample from the sources of the calling directory: the executable, its link to the library, the warnings
+# and the stack trace, the copy of the Graal library and the system properties next to it (and of the shared library
+# with DXFCXX_DYNAMICALLY_LINK_SAMPLES), the test of the data store when DXFCXX_BUILD_UNIT_TESTS is on, and the install
+# rules. Call it after dxfcxx_ui_sample_runtime(), from the directory of the sample.
+#   NAME <target>               the executable
+#   SOURCES <files>...          its sources
+#   LIBRARIES <targets>...      the libraries besides dxfcxx_ui_common and the C++ API
+#   TEST_NAME <target>          the test executable (with TEST_SOURCES), built only with the unit tests
+#   TEST_SOURCES <files>...     its sources; the test sees src/ and the headers of ../common
+function(dxfcxx_ui_add_sample)
+    cmake_parse_arguments(SAMPLE "" "NAME;TEST_NAME" "SOURCES;LIBRARIES;TEST_SOURCES" ${ARGN})
+
+    add_executable(${SAMPLE_NAME} ${SAMPLE_SOURCES})
+    target_link_libraries(${SAMPLE_NAME} PRIVATE dxfcxx_ui_common ${SAMPLE_LIBRARIES})
+
+    if (DXFCXX_DYNAMICALLY_LINK_SAMPLES)
+        target_link_libraries(${SAMPLE_NAME} PRIVATE dxfcxx)
+    else ()
+        target_link_libraries(${SAMPLE_NAME} PRIVATE dxfcxx::static)
+    endif ()
+
+    target_link_libraries(${SAMPLE_NAME} PRIVATE dxfcxx_mingw_debug_link_options_interface)
+
+    if (TARGET dxfcxx_warnings)
+        target_link_libraries(${SAMPLE_NAME} PRIVATE dxfcxx_warnings)
+    endif ()
+
+    if (DXFCXX_FEATURE_STACKTRACE)
+        LinkStacktrace(${SAMPLE_NAME})
+    endif ()
+
+    add_custom_command(TARGET ${SAMPLE_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_FILE:dxfcxx::graal>
+            ${CMAKE_CURRENT_SOURCE_DIR}/dxfeed.system.properties
+            $<TARGET_FILE_DIR:${SAMPLE_NAME}>)
+
+    if (DXFCXX_DYNAMICALLY_LINK_SAMPLES)
+        add_custom_command(TARGET ${SAMPLE_NAME} POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${DXFCXX_SHARED_LIBRARY_RUNTIME_FILE}
+                $<TARGET_FILE_DIR:${SAMPLE_NAME}>)
+    endif ()
+
+    if (DXFCXX_BUILD_UNIT_TESTS AND SAMPLE_TEST_NAME)
+        add_executable(${SAMPLE_TEST_NAME} ${SAMPLE_TEST_SOURCES})
+        target_include_directories(${SAMPLE_TEST_NAME} PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/src
+                ${CMAKE_CURRENT_SOURCE_DIR}/..
+                ${CMAKE_SOURCE_DIR}/third_party/doctest-${DOCTEST_VERSION})
+        target_compile_options(${SAMPLE_TEST_NAME} PRIVATE ${DXFCXX_DOCTEST_COMPILE_OPTIONS})
+        add_test(NAME ${SAMPLE_TEST_NAME} COMMAND ${SAMPLE_TEST_NAME})
+    endif ()
+
+    if (DXFCXX_INSTALL AND DXFCXX_INSTALL_SAMPLES)
+        install(TARGETS ${SAMPLE_NAME} DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+        if (WIN32)
+            install(FILES $<TARGET_FILE:dxfcxx::graal> DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+            if (DXFCXX_DYNAMICALLY_LINK_SAMPLES)
+                install(FILES $<TARGET_FILE:dxfcxx> DESTINATION ${CMAKE_INSTALL_BINDIR})
+            endif ()
+        endif ()
+    endif ()
+endfunction()
