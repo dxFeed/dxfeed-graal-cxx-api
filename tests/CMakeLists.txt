@@ -94,6 +94,7 @@ set(DXFC_TEST_SOURCES
         ipf/InstrumentProfileConnectionTest.cpp
         ipf/InstrumentProfileReaderTest.cpp
         ipf/InstrumentProfileTest.cpp
+        ipf/InstrumentProfileWriterTest.cpp
         ipf/OptionChainsTest.cpp
         ipf/OptionSeriesTest.cpp
         model/IndexedEventTxModelTest.cpp

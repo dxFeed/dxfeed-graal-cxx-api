@@ -873,6 +873,10 @@ sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_samples>
   instrument profiles from the stream using Instrument Profile Format (IPF).
   - [ ] dxFeed Graal C API
   - [x] dxFeed Graal C++ API
+- [InstrumentProfileWriter](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/ipf/InstrumentProfileWriter.html) writes
+  instrument profiles to a file (plain, `.zip` or `.gz` by the name) or to bytes using Instrument Profile Format (IPF).
+  - [ ] dxFeed Graal C API
+  - [x] dxFeed Graal C++ API ([IpfWriteSample](samples/cpp/IPF/IpfWriteSample/src/main.cpp))
 - [InstrumentProfileConnection](https://dxfeed.github.io/dxfeed-graal-cxx-api/da/d03/classInstrumentProfileConnection.html)
   connects to an instrument profile URL and reads instrument profiles with support of streaming live updates.
   - [ ] dxFeed Graal C API
