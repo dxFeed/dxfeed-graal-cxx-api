@@ -5,17 +5,13 @@
 
 #include <dxfeed_graal_cpp_api/api.hpp>
 
-#include <GLFW/glfw3.h>
-#include <imgui.h>
-#include <imgui_impl_glfw.h>
-#include <imgui_impl_opengl3.h>
+#include <common/UiWindow.hpp>
 
 #include <fmt/chrono.h>
 
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <cstdlib>
 #include <ctime>
 #include <iostream>
 #include <memory>
@@ -93,11 +89,9 @@ class FeedController final {
         });
     }
 
-    /// Closes the active IndexedTxModel and Profile subscription.
+    /// Closes the active IndexedTxModel (its destructor closes it) and the Profile subscription.
     ~FeedController() {
-        if (timeAndSalesModel_) {
-            timeAndSalesModel_->close();
-        }
+        timeAndSalesModel_.reset();
 
         if (profileSubscription_) {
             profileSubscription_->close();
@@ -119,10 +113,8 @@ class FeedController final {
     void subscribe(std::string symbol) {
         symbol = trim(std::move(symbol));
 
-        if (timeAndSalesModel_) {
-            timeAndSalesModel_->close();
-            timeAndSalesModel_.reset();
-        }
+        // Destroying the model closes it: a callback in progress ends before the mailbox is reset.
+        timeAndSalesModel_.reset();
 
         const auto profileSymbol = MarketEventSymbols::getBaseSymbol(symbol);
         const auto generation = mailbox_->reset(symbol, profileSymbol);
@@ -232,168 +224,48 @@ void renderTable(const std::vector<TimeAndSaleRow> &rows) {
     ImGui::EndTable();
 }
 
-void glfwErrorCallback(int error, const char *description) {
-    std::cerr << "GLFW error " << error << ": " << description << '\n';
-}
-
-// GLFW selects the backend of XDG_SESSION_TYPE and otherwise the first one that connects, which is Wayland. Without
-// XDG_SESSION_TYPE (for example, under WSLg) X11 is preferred when it is available: a Wayland compositor that does not
-// decorate the windows itself leaves them without a title bar and buttons unless libdecor is installed.
-void initGlfw() {
-    const bool preferX11 = std::getenv("XDG_SESSION_TYPE") == nullptr && std::getenv("DISPLAY") != nullptr &&
-                           glfwPlatformSupported(GLFW_PLATFORM_X11) == GLFW_TRUE;
-
-    if (preferX11) {
-        glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
-    }
-
-    if (glfwInit() == GLFW_FALSE) {
-        if (!preferX11) {
-            throw std::runtime_error{"Unable to initialize GLFW"};
-        }
-
-        glfwInitHint(GLFW_PLATFORM, GLFW_ANY_PLATFORM);
-
-        if (glfwInit() == GLFW_FALSE) {
-            throw std::runtime_error{"Unable to initialize GLFW"};
-        }
-    }
-
-    switch (glfwGetPlatform()) {
-    case GLFW_PLATFORM_WAYLAND:
-        std::cerr << "GLFW platform: Wayland\n";
-        break;
-    case GLFW_PLATFORM_X11:
-        std::cerr << "GLFW platform: X11\n";
-        break;
-    default:
-        break;
-    }
-}
-
 int runUi() {
-    glfwSetErrorCallback(glfwErrorCallback);
-    initGlfw();
+    dxfeed::ui::UiWindow window{"DXFeed Time & Sales", 1100, 620};
+    FeedController controller;
+    std::array<char, 128> symbolInput{};
+    ViewState view{};
 
-#if defined(__APPLE__)
-    constexpr auto glslVersion = "#version 150";
+    while (!window.shouldClose()) {
+        window.beginFrame();
 
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
-#else
-    constexpr auto glslVersion = "#version 130";
-
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
-#endif
-
-    GLFWwindow *window = glfwCreateWindow(1100, 620, "DXFeed Time & Sales", nullptr, nullptr);
-
-    if (!window) {
-        glfwTerminate();
-
-        throw std::runtime_error{"Unable to create a GLFW window"};
-    }
-
-    glfwMakeContextCurrent(window);
-    glfwSwapInterval(1);
-
-    IMGUI_CHECKVERSION();
-
-    ImGui::CreateContext();
-    ImGui::StyleColorsLight();
-    ImGui_ImplGlfw_InitForOpenGL(window, true);
-    ImGui_ImplOpenGL3_Init(glslVersion);
-
-    ImFontConfig fontConfig{};
-    fontConfig.SizePixels = 15.0F;
-    ImGui::GetIO().FontDefault = ImGui::GetIO().Fonts->AddFontDefaultVector(&fontConfig);
-
-    const auto contentScale = std::max(1.0F, ImGui_ImplGlfw_GetContentScaleForWindow(window));
-
-    ImGui::GetStyle().ScaleAllSizes(contentScale);
-    ImGui::GetStyle().FontScaleDpi = contentScale;
-
-    try {
-        FeedController controller;
-        std::array<char, 128> symbolInput{};
-        ViewState view{};
-
-        while (!glfwWindowShouldClose(window)) {
-            glfwPollEvents();
-
-            if (const auto changed = controller.takeViewIfChanged()) {
-                view = *changed;
-            }
-
-            ImGui_ImplOpenGL3_NewFrame();
-            ImGui_ImplGlfw_NewFrame();
-            ImGui::NewFrame();
-
-            const auto viewport = ImGui::GetMainViewport();
-
-            ImGui::SetNextWindowPos(viewport->WorkPos);
-            ImGui::SetNextWindowSize(viewport->WorkSize);
-
-            constexpr auto windowFlags =
-                ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings;
-
-            ImGui::Begin("DXFeed Time & Sales", nullptr, windowFlags);
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted("Symbol");
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(180.0F);
-
-            const bool enterPressed = ImGui::InputText("##symbol", symbolInput.data(), symbolInput.size(),
-                                                       ImGuiInputTextFlags_EnterReturnsTrue);
-            ImGui::SameLine();
-
-            if (enterPressed || ImGui::Button("Subscribe")) {
-                controller.subscribe(symbolInput.data());
-            }
-
-            ImGui::SameLine();
-            ImGui::TextUnformatted(view.description.c_str());
-            ImGui::Separator();
-
-            if (view.symbol.empty()) {
-                ImGui::TextDisabled("Enter a symbol (for example AAPL) and press Enter or Subscribe.");
-            } else if (view.rows.empty()) {
-                ImGui::TextDisabled("Waiting for TimeAndSale snapshot for %s...", view.symbol.c_str());
-            }
-
-            renderTable(view.rows);
-            ImGui::End();
-
-            ImGui::Render();
-
-            int displayWidth{};
-            int displayHeight{};
-
-            glfwGetFramebufferSize(window, &displayWidth, &displayHeight);
-            glViewport(0, 0, displayWidth, displayHeight);
-            glClearColor(0.94F, 0.94F, 0.94F, 1.0F);
-            glClear(GL_COLOR_BUFFER_BIT);
-            ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-            glfwSwapBuffers(window);
+        if (const auto changed = controller.takeViewIfChanged()) {
+            view = *changed;
         }
-    } catch (...) {
-        ImGui_ImplOpenGL3_Shutdown();
-        ImGui_ImplGlfw_Shutdown();
-        ImGui::DestroyContext();
-        glfwDestroyWindow(window);
-        glfwTerminate();
 
-        throw;
+        dxfeed::ui::UiWindow::beginFullWindow("DXFeed Time & Sales");
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("Symbol");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(180.0F);
+
+        const bool enterPressed =
+            ImGui::InputText("##symbol", symbolInput.data(), symbolInput.size(), ImGuiInputTextFlags_EnterReturnsTrue);
+        ImGui::SameLine();
+
+        if (enterPressed || ImGui::Button("Subscribe")) {
+            controller.subscribe(symbolInput.data());
+        }
+
+        ImGui::SameLine();
+        ImGui::TextUnformatted(view.description.c_str());
+        ImGui::Separator();
+
+        if (view.symbol.empty()) {
+            ImGui::TextDisabled("Enter a symbol (for example AAPL) and press Enter or Subscribe.");
+        } else if (view.rows.empty()) {
+            ImGui::TextDisabled("Waiting for TimeAndSale snapshot for %s...", view.symbol.c_str());
+        }
+
+        renderTable(view.rows);
+        ImGui::End();
+
+        window.endFrame();
     }
-
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplGlfw_Shutdown();
-    ImGui::DestroyContext();
-    glfwDestroyWindow(window);
-    glfwTerminate();
 
     return 0;
 }

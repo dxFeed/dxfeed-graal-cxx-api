@@ -135,3 +135,14 @@ function(dxfcxx_check_ui_samples result_var)
     message(STATUS "Skipping the UI samples, they ${text}; set DXFCXX_BUILD_UI_SAMPLES=OFF to silence this")
     set(${result_var} OFF PARENT_SCOPE)
 endfunction()
+
+# Sets the C runtime of the current directory for the static runtime build with MSVC. A sample directory and the
+# directory of the common code (GLFW, ImGui) must all use the same CRT; setting only the executable to /MT leaves the
+# dependencies on /MD and produces unresolved __imp_* symbols at link time. A macro: it sets the variable of the caller.
+macro(dxfcxx_ui_sample_runtime)
+    if (NOT DXFCXX_DYNAMICALLY_LINK_SAMPLES AND DXFCXX_LINK_STATIC_RUNTIME AND
+            (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR
+                    (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")))
+        set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    endif ()
+endmacro()
