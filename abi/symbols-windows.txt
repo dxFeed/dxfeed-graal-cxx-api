@@ -121,6 +121,9 @@ bool dxfcpp::v9::InstrumentProfileConnection::waitUntilCompleted(class std::chro
 bool dxfcpp::v9::InstrumentProfileField::isNumericField(void)const
 bool dxfcpp::v9::InstrumentProfileReader::wasComplete(void)const
 bool dxfcpp::v9::IterableInstrumentProfile::hasNext(void)const
+bool dxfcpp::v9::LoginRequest::complete(struct dxfcpp::v9::AuthToken const &)
+bool dxfcpp::v9::LoginRequest::fail(struct dxfcpp::v9::StringParam)
+bool dxfcpp::v9::LoginRequest::isAnswered(void)const
 bool dxfcpp::v9::OnDemandService::isClear(void)const
 bool dxfcpp::v9::OnDemandService::isReplay(void)const
 bool dxfcpp::v9::OnDemandService::isReplaySupported(void)const
@@ -461,6 +464,8 @@ class std::basic_string<char,struct std::char_traits<char>,class std::allocator<
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > const & dxfcpp::v9::JavaException::getJavaClassName(void)const&
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > const & dxfcpp::v9::JavaException::getJavaMessage(void)const&
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > const & dxfcpp::v9::JavaException::getJavaStackTrace(void)const&
+class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > const & dxfcpp::v9::LoginHandler::getName(void)const
+class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > const & dxfcpp::v9::LoginRequest::getReason(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > const & dxfcpp::v9::Message::getAttachment(void)const&
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > const & dxfcpp::v9::NuamOrder::getClientOrderId(void)const&
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > const & dxfcpp::v9::NuamOrder::getCustomerAccount(void)const&
@@ -542,6 +547,7 @@ class std::basic_string<char,struct std::char_traits<char>,class std::allocator<
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::InstrumentProfile::getUnderlying(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::InstrumentProfileConnection::getAddress(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::InstrumentProfileField::getName(void)const
+class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::LoginHandler::address(struct dxfcpp::v9::StringParam)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::MarketMaker::getExchangeCodeString(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::MarketMaker::getMarketMaker(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::MessageConnectorInfo::toString(void)const
@@ -766,6 +772,10 @@ const dxfcpp::v9::InstrumentProfileConnection::`vftable'
 const dxfcpp::v9::InstrumentProfileReader::`vftable'
 const dxfcpp::v9::InvalidArgumentException::`vftable'
 const dxfcpp::v9::JavaException::`vftable'
+const dxfcpp::v9::LoginHandler::`vbtable'
+const dxfcpp::v9::LoginHandler::`vftable'
+const dxfcpp::v9::LoginRequest::`vbtable'
+const dxfcpp::v9::LoginRequest::`vftable'
 const dxfcpp::v9::MarketEvent::`vftable'
 const dxfcpp::v9::MarketMaker::`vftable'{for `dxfcpp::v9::IndexedEvent'}
 const dxfcpp::v9::MarketMaker::`vftable'{for `dxfcpp::v9::MarketEvent'}
@@ -828,6 +838,10 @@ const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::`vbtabl
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::`vftable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::`vbtable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::`vftable'
+const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler>::`vbtable'
+const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler>::`vftable'
+const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest>::`vbtable'
+const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest>::`vftable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::`vbtable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::`vftable'
 const dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::`vbtable'
@@ -1138,6 +1152,8 @@ dxfcpp::v9::JavaObjectHandleState::JavaObjectHandleState(void *,void (*)(void *)
 dxfcpp::v9::JavaObjectHandleState::~JavaObjectHandleState(void)
 dxfcpp::v9::ListenerCallScope::ListenerCallScope(void)
 dxfcpp::v9::ListenerCallScope::~ListenerCallScope(void)
+dxfcpp::v9::LoginHandler::LoginHandler(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler>::LockExternalConstructionTag,class std::function<void (class std::shared_ptr<struct dxfcpp::v9::LoginRequest> const &,class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > const &)>)
+dxfcpp::v9::LoginRequest::LoginRequest(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest>::LockExternalConstructionTag,struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::LoginRequest> &&,class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >)
 dxfcpp::v9::MarketEvent::MarketEvent(struct dxfcpp::v9::MarketEvent &&)
 dxfcpp::v9::MarketEvent::MarketEvent(struct dxfcpp::v9::MarketEvent const &)
 dxfcpp::v9::MarketEvent::MarketEvent(struct dxfcpp::v9::StringParam)
@@ -1244,6 +1260,10 @@ dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::RequireMakeSh
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>(void)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile> const &)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>(void)
+dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler>::RequireMakeShared<struct dxfcpp::v9::LoginHandler>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler> const &)
+dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler>::RequireMakeShared<struct dxfcpp::v9::LoginHandler>(void)
+dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest>::RequireMakeShared<struct dxfcpp::v9::LoginRequest>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest> const &)
+dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest>::RequireMakeShared<struct dxfcpp::v9::LoginRequest>(void)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener> const &)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>(void)
 dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel> const &)
@@ -1792,6 +1812,7 @@ static class std::shared_ptr<struct dxfcpp::v9::IndexedEventTxModelImpl::Listene
 static class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> dxfcpp::v9::InstrumentProfile::create(class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile>)
 static class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> dxfcpp::v9::InstrumentProfile::create(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::InstrumentProfile> &&)
 static class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> dxfcpp::v9::InstrumentProfile::create(void)
+static class std::shared_ptr<struct dxfcpp::v9::LoginHandler> dxfcpp::v9::LoginHandler::create(class std::function<void (class std::shared_ptr<struct dxfcpp::v9::LoginRequest> const &,class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > const &)>,struct dxfcpp::v9::AuthToken const &)
 static class std::shared_ptr<struct dxfcpp::v9::ObservableSubscriptionChangeListener> dxfcpp::v9::ObservableSubscriptionChangeListener::create(class std::function<void (class std::unordered_set<struct dxfcpp::v9::SymbolWrapper,struct std::hash<struct dxfcpp::v9::SymbolWrapper>,struct std::equal_to<struct dxfcpp::v9::SymbolWrapper>,class std::allocator<struct dxfcpp::v9::SymbolWrapper> > const &)>)
 static class std::shared_ptr<struct dxfcpp::v9::ObservableSubscriptionChangeListener> dxfcpp::v9::ObservableSubscriptionChangeListener::create(class std::function<void (class std::unordered_set<struct dxfcpp::v9::SymbolWrapper,struct std::hash<struct dxfcpp::v9::SymbolWrapper>,struct std::equal_to<struct dxfcpp::v9::SymbolWrapper>,class std::allocator<struct dxfcpp::v9::SymbolWrapper> > const &)>,class std::function<void (class std::unordered_set<struct dxfcpp::v9::SymbolWrapper,struct std::hash<struct dxfcpp::v9::SymbolWrapper>,struct std::equal_to<struct dxfcpp::v9::SymbolWrapper>,class std::allocator<struct dxfcpp::v9::SymbolWrapper> > const &)>,class std::function<void (void)>)
 static class std::shared_ptr<struct dxfcpp::v9::OnDemandService> dxfcpp::v9::OnDemandService::create(class std::shared_ptr<struct dxfcpp::v9::DXEndpoint> const &)
@@ -2279,6 +2300,8 @@ static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::InstrumentProfile>::
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::InstrumentProfileUpdateListener>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::IpfPropertyChangeListener>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::Logging::ListenerTag>::deleter(void *)
+static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::LoginHandler>::deleter(void *)
+static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::LoginRequest>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ObservableListModelListenerTag>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ObservableListModelTag>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::deleter(void *)
@@ -2490,6 +2513,10 @@ struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor> & dxfcp
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor> const &)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile> &&)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile> const &)
+struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler> &&)
+struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler> const &)
+struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest> &&)
+struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest> const &)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener> &&)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener> const &)
 struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel> & dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::operator=(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel> &&)
@@ -2821,6 +2848,8 @@ virtual dxfcpp::v9::InstrumentProfileConnection::~InstrumentProfileConnection(vo
 virtual dxfcpp::v9::InstrumentProfileReader::~InstrumentProfileReader(void)
 virtual dxfcpp::v9::InvalidArgumentException::~InvalidArgumentException(void)
 virtual dxfcpp::v9::JavaException::~JavaException(void)
+virtual dxfcpp::v9::LoginHandler::~LoginHandler(void)
+virtual dxfcpp::v9::LoginRequest::~LoginRequest(void)
 virtual dxfcpp::v9::MarketEvent::~MarketEvent(void)
 virtual dxfcpp::v9::MarketMaker::~MarketMaker(void)
 virtual dxfcpp::v9::Message::~Message(void)
@@ -2856,6 +2885,8 @@ virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue>::~RequireMa
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>::~RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::~RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::~RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>(void)
+virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler>::~RequireMakeShared<struct dxfcpp::v9::LoginHandler>(void)
+virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest>::~RequireMakeShared<struct dxfcpp::v9::LoginRequest>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::~RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::~RequireMakeShared<struct dxfcpp::v9::OrderBookModel>(void)
 virtual dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>::~RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>(void)
@@ -3194,6 +3225,9 @@ void dxfcpp::v9::JavaObjectHandleRegistry::releaseAll(void)
 void dxfcpp::v9::JavaObjectHandleState::__autoclassinit2(unsigned __int64)
 void dxfcpp::v9::JavaObjectHandleState::moveFrom(class dxfcpp::v9::JavaObjectHandleState &)
 void dxfcpp::v9::JavaObjectHandleState::reset(void *)
+void dxfcpp::v9::LoginHandler::`vbase destructor'(void)
+void dxfcpp::v9::LoginHandler::setToken(struct dxfcpp::v9::AuthToken const &)
+void dxfcpp::v9::LoginRequest::`vbase destructor'(void)
 void dxfcpp::v9::MarketMaker::setAskCount(__int64)
 void dxfcpp::v9::MarketMaker::setAskPrice(double)
 void dxfcpp::v9::MarketMaker::setAskSize(double)
@@ -3370,6 +3404,8 @@ void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::EventQueue>::`vbase destru
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::HistoryEndpoint>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InstrumentProfile>::`vbase destructor'(void)
+void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginHandler>::`vbase destructor'(void)
+void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::LoginRequest>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::ObservableSubscriptionChangeListener>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModel>::`vbase destructor'(void)
 void dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::OrderBookModelListener>::`vbase destructor'(void)

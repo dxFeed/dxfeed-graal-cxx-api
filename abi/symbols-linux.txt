@@ -1,6 +1,6 @@
 # Exported symbols of the shared library (linux), made by scripts/symbols.py compare --update.
 # Own symbols one per line; the std:: instantiations only as their number.
-std-total: 358
+std-total: 364
 VTT for dxfcpp::v9::AdditionalUnderlyings
 VTT for dxfcpp::v9::AuthOrderSource
 VTT for dxfcpp::v9::CFI
@@ -16,6 +16,8 @@ VTT for dxfcpp::v9::HistoryEndpoint
 VTT for dxfcpp::v9::HistoryEndpoint::Builder
 VTT for dxfcpp::v9::InPlaceExecutor
 VTT for dxfcpp::v9::InstrumentProfile
+VTT for dxfcpp::v9::LoginHandler
+VTT for dxfcpp::v9::LoginRequest
 VTT for dxfcpp::v9::ObservableSubscriptionChangeListener
 VTT for dxfcpp::v9::OrderBookModel
 VTT for dxfcpp::v9::OrderBookModelListener
@@ -1103,6 +1105,18 @@ dxfcpp::v9::Logging::init(dxfcpp::v9::Logging::Level)
 dxfcpp::v9::Logging::init(dxfcpp::v9::StringParam, dxfcpp::v9::Logging::Level)
 dxfcpp::v9::Logging::init(dxfcpp::v9::StringParam, dxfcpp::v9::StringParam, dxfcpp::v9::Logging::Level, dxfcpp::v9::Logging::Level)
 dxfcpp::v9::Logging::levelToString[abi:cxx11](dxfcpp::v9::Logging::Level)
+dxfcpp::v9::LoginHandler::LoginHandler(dxfcpp::v9::RequireMakeShared<dxfcpp::v9::LoginHandler>::LockExternalConstructionTag, std::function<void (std::shared_ptr<dxfcpp::v9::LoginRequest> const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&)>)
+dxfcpp::v9::LoginHandler::address[abi:cxx11](dxfcpp::v9::StringParam) const
+dxfcpp::v9::LoginHandler::create(std::function<void (std::shared_ptr<dxfcpp::v9::LoginRequest> const&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > const&)>, dxfcpp::v9::AuthToken const&)
+dxfcpp::v9::LoginHandler::getName[abi:cxx11]() const
+dxfcpp::v9::LoginHandler::setToken(dxfcpp::v9::AuthToken const&)
+dxfcpp::v9::LoginHandler::~LoginHandler()
+dxfcpp::v9::LoginRequest::LoginRequest(dxfcpp::v9::RequireMakeShared<dxfcpp::v9::LoginRequest>::LockExternalConstructionTag, dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::LoginRequest>&&, std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >)
+dxfcpp::v9::LoginRequest::complete(dxfcpp::v9::AuthToken const&)
+dxfcpp::v9::LoginRequest::fail(dxfcpp::v9::StringParam)
+dxfcpp::v9::LoginRequest::getReason[abi:cxx11]() const
+dxfcpp::v9::LoginRequest::isAnswered() const
+dxfcpp::v9::LoginRequest::~LoginRequest()
 dxfcpp::v9::MarketEvent::MarketEvent()
 dxfcpp::v9::MarketEvent::MarketEvent(dxfcpp::v9::StringParam)
 dxfcpp::v9::MarketEvent::assign(std::shared_ptr<dxfcpp::v9::EventType>)
@@ -2741,6 +2755,8 @@ typeinfo for dxfcpp::v9::InstrumentProfileReader
 typeinfo for dxfcpp::v9::InvalidArgumentException
 typeinfo for dxfcpp::v9::JavaException
 typeinfo for dxfcpp::v9::LastingEvent
+typeinfo for dxfcpp::v9::LoginHandler
+typeinfo for dxfcpp::v9::LoginRequest
 typeinfo for dxfcpp::v9::MarketEvent
 typeinfo for dxfcpp::v9::MarketMaker
 typeinfo for dxfcpp::v9::Message
@@ -2821,6 +2837,8 @@ typeinfo name for dxfcpp::v9::InstrumentProfileReader
 typeinfo name for dxfcpp::v9::InvalidArgumentException
 typeinfo name for dxfcpp::v9::JavaException
 typeinfo name for dxfcpp::v9::LastingEvent
+typeinfo name for dxfcpp::v9::LoginHandler
+typeinfo name for dxfcpp::v9::LoginRequest
 typeinfo name for dxfcpp::v9::MarketEvent
 typeinfo name for dxfcpp::v9::MarketMaker
 typeinfo name for dxfcpp::v9::Message
@@ -2882,6 +2900,8 @@ virtual thunk to dxfcpp::v9::HistoryEndpoint::~HistoryEndpoint()
 virtual thunk to dxfcpp::v9::InPlaceExecutor::~InPlaceExecutor()
 virtual thunk to dxfcpp::v9::InstrumentProfile::toString[abi:cxx11]() const
 virtual thunk to dxfcpp::v9::InstrumentProfile::~InstrumentProfile()
+virtual thunk to dxfcpp::v9::LoginHandler::~LoginHandler()
+virtual thunk to dxfcpp::v9::LoginRequest::~LoginRequest()
 virtual thunk to dxfcpp::v9::ObservableSubscriptionChangeListener::~ObservableSubscriptionChangeListener()
 virtual thunk to dxfcpp::v9::OrderBookModel::toString[abi:cxx11]() const
 virtual thunk to dxfcpp::v9::OrderBookModel::~OrderBookModel()
@@ -2935,6 +2955,8 @@ vtable for dxfcpp::v9::InstrumentProfileConnection
 vtable for dxfcpp::v9::InstrumentProfileReader
 vtable for dxfcpp::v9::InvalidArgumentException
 vtable for dxfcpp::v9::JavaException
+vtable for dxfcpp::v9::LoginHandler
+vtable for dxfcpp::v9::LoginRequest
 vtable for dxfcpp::v9::MarketEvent
 vtable for dxfcpp::v9::MarketMaker
 vtable for dxfcpp::v9::Message
