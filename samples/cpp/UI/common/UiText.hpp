@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <dxfeed_graal_cpp_api/api.hpp>
+
 #include <algorithm>
 #include <cctype>
 #include <ranges>
@@ -29,6 +31,27 @@ inline std::string trim(std::string value) {
     }
 
     return {first, last};
+}
+
+/**
+ * The text of the state of the connection for a status line.
+ *
+ * @param state The state of the endpoint.
+ * @return The text, e.g. "Connected".
+ */
+inline std::string connectionText(dxfcpp::DXEndpoint::State state) {
+    switch (state) {
+    case dxfcpp::DXEndpoint::State::NOT_CONNECTED:
+        return "Not connected";
+    case dxfcpp::DXEndpoint::State::CONNECTING:
+        return "Connecting...";
+    case dxfcpp::DXEndpoint::State::CONNECTED:
+        return "Connected";
+    case dxfcpp::DXEndpoint::State::CLOSED:
+        return "Closed";
+    }
+
+    return {};
 }
 
 } // namespace dxfeed::ui

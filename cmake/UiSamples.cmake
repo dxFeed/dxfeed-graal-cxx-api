@@ -154,13 +154,18 @@ endmacro()
 #   NAME <target>               the executable
 #   SOURCES <files>...          its sources
 #   LIBRARIES <targets>...      the libraries besides dxfcxx_ui_common and the C++ API
+#   TERMINAL                    a terminal sample (Portals): it does not link dxfcxx_ui_common (GLFW, ImGui)
 #   TEST_NAME <target>          the test executable (with TEST_SOURCES), built only with the unit tests
 #   TEST_SOURCES <files>...     its sources; the test sees src/ and the headers of ../common
 function(dxfcxx_ui_add_sample)
-    cmake_parse_arguments(SAMPLE "" "NAME;TEST_NAME" "SOURCES;LIBRARIES;TEST_SOURCES" ${ARGN})
+    cmake_parse_arguments(SAMPLE "TERMINAL" "NAME;TEST_NAME" "SOURCES;LIBRARIES;TEST_SOURCES" ${ARGN})
 
     add_executable(${SAMPLE_NAME} ${SAMPLE_SOURCES})
-    target_link_libraries(${SAMPLE_NAME} PRIVATE dxfcxx_ui_common ${SAMPLE_LIBRARIES})
+    target_link_libraries(${SAMPLE_NAME} PRIVATE ${SAMPLE_LIBRARIES})
+
+    if (NOT SAMPLE_TERMINAL)
+        target_link_libraries(${SAMPLE_NAME} PRIVATE dxfcxx_ui_common)
+    endif ()
 
     if (DXFCXX_DYNAMICALLY_LINK_SAMPLES)
         target_link_libraries(${SAMPLE_NAME} PRIVATE dxfcxx)
