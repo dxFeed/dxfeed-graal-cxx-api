@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <ctime>
 #include <exception>
 #include <iostream>
@@ -204,6 +205,45 @@ class ImPlotContextHandle final {
     ImPlotContextHandle &operator=(const ImPlotContextHandle &) = delete;
 };
 
+/**
+ * Formats a volume in the fixed-point notation with the thousands separated: 47,184,000.
+ *
+ * A fractional volume (of a currency or a crypto pair) keeps two decimals: 1,234.50; ".00" is dropped.
+ *
+ * @param volume The volume.
+ * @return The text of the volume.
+ */
+std::string formatVolume(double volume) {
+    std::array<char, 64> buffer{};
+    const auto length = std::snprintf(buffer.data(), buffer.size(), "%.2f", volume);
+
+    if (length <= 0 || static_cast<std::size_t>(length) >= buffer.size()) {
+        return std::to_string(volume);
+    }
+
+    std::string text{buffer.data(), static_cast<std::size_t>(length)};
+
+    // The decimals are compared as text: -Wfloat-equal forbids comparing the value with its integral part.
+    if (text.ends_with(".00")) {
+        text.resize(text.size() - 3);
+    }
+
+    const std::size_t digitsBegin = text.starts_with('-') ? 1U : 0U;
+    const auto point = text.find('.');
+
+    for (auto position = point == std::string::npos ? text.size() : point; position > digitsBegin + 3;
+         position -= 3) {
+        text.insert(position - 3, 1, ',');
+    }
+
+    return text;
+}
+
+/// Formats a tick of the volume axis for ImPlot as formatVolume does.
+int formatVolumeTick(double value, char *buffer, int size, void * /*userData*/) {
+    return std::snprintf(buffer, static_cast<std::size_t>(size), "%s", formatVolume(value).c_str());
+}
+
 /// The data of the chart as the arrays that ImPlot reads; the time is in seconds.
 struct ChartData {
     std::vector<double> times{};
@@ -332,7 +372,7 @@ void plotCandles(const ChartData &data, double width, bool tooltip) {
             ImGui::Text("High:   %.6g", data.highs[i]);
             ImGui::Text("Low:    %.6g", data.lows[i]);
             ImGui::Text("Close:  %.6g", data.closes[i]);
-            ImGui::Text("Volume: %.6g", data.volumes[i]);
+            ImGui::Text("Volume: %s", formatVolume(data.volumes[i]).c_str());
             ImGui::EndTooltip();
         }
     }
@@ -369,7 +409,7 @@ void renderChart(const ViewState &view, bool &fitPending) {
     if (ImPlot::BeginPlot("##volume", ImVec2{-1.0F, -1.0F}, ImPlotFlags_NoTitle | ImPlotFlags_NoLegend)) {
         ImPlot::SetupAxes(nullptr, "Volume", 0, ImPlotAxisFlags_AutoFit);
         ImPlot::SetupAxisScale(ImAxis_X1, ImPlotScale_Time);
-        ImPlot::SetupAxisFormat(ImAxis_Y1, "%.6g");
+        ImPlot::SetupAxisFormat(ImAxis_Y1, formatVolumeTick);
 
         if (data.count() > 0) {
             ImPlot::PlotBars("Volume", data.times.data(), data.volumes.data(), data.count(), width);
@@ -399,7 +439,16 @@ void renderStatus(const ViewState &view) {
     }
 }
 
-int runUi() {
+/// The symbol of the chart when the command line names none: the window shows a chart right after the start.
+constexpr const char *DEFAULT_SYMBOL = "AAPL";
+
+/**
+ * Runs the window until it is closed.
+ *
+ * @param symbol The symbol that the chart shows at once; the user can change it in the window.
+ * @return The exit code of the process.
+ */
+int runUi(const std::string &symbol) {
     dxfeed::ui::UiWindow window{"DXFeed Candle Chart", 1100, 700};
     const ImPlotContextHandle plotContext;
     FeedController controller;
@@ -407,6 +456,10 @@ int runUi() {
     std::size_t periodIndex = DEFAULT_PERIOD;
     ViewState view{};
     bool fitPending = true;
+
+    // The last element stays the terminating zero.
+    std::ranges::copy(symbol | std::views::take(symbolInput.size() - 1), symbolInput.begin());
+    controller.subscribe(symbolInput.data(), periodIndex);
 
     while (!window.shouldClose()) {
         window.beginFrame();
@@ -465,9 +518,10 @@ int runUi() {
 
 } // namespace
 
-int main() {
+// Usage: DXFeedCandleChartSample [symbol]; the chart of the symbol (AAPL by default) opens at once.
+int main(int argc, char *argv[]) {
     try {
-        return runUi();
+        return runUi(argc > 1 ? argv[1] : DEFAULT_SYMBOL);
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
 
