@@ -100,7 +100,8 @@ class FeedController final {
         symbol = dxfeed::ui::trim(std::move(symbol));
         source = dxfeed::ui::trim(std::move(source));
 
-        // Destroying the book closes it: a notification in progress ends before the mailbox is reset.
+        // Destroying the book closes it. A notification already in progress may still publish, but the mailbox drops
+        // it, because its generation is older than the one of the reset below.
         book_.reset();
 
         if (symbol.empty()) {
@@ -272,7 +273,7 @@ int runUi(const std::string &symbol, const std::string &sourceName) {
 
         if (view.symbol.empty()) {
             ImGui::TextDisabled("Enter a symbol (for example AAPL) and press Enter or Apply.");
-        } else if (view.bids.empty() && view.asks.empty()) {
+        } else if (!view.failed && view.bids.empty() && view.asks.empty()) {
             ImGui::TextDisabled("Waiting for the orders of %s from the source %s...", view.symbol.c_str(),
                                 view.source.c_str());
         }

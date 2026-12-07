@@ -27,6 +27,7 @@ struct BookView {
     std::string symbol{};         ///< The symbol of the book; empty when nothing is subscribed.
     std::string source{};         ///< The order source of the book.
     std::string status{};         ///< The state of the connection, or the reason why the book could not be built.
+    bool failed{};                ///< Whether the book could not be built; the status then holds the reason.
     std::vector<LevelRow> bids{}; ///< The bid levels, the best price first.
     std::vector<LevelRow> asks{}; ///< The ask levels, the best price first.
 };
@@ -159,7 +160,9 @@ class BookMailbox final {
     /// Takes the latest detached view when the state has changed since the previous call.
     [[nodiscard]] std::optional<BookView> takeIfDirty() {
         return mailbox_.takeIfDirty([](const Data &data) {
-            return BookView{data.symbol, data.source, data.error.empty() ? data.connection : data.error, data.bids,
+            const auto failed = !data.error.empty();
+
+            return BookView{data.symbol, data.source, failed ? data.error : data.connection, failed, data.bids,
                             data.asks};
         });
     }

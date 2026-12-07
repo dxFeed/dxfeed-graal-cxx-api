@@ -58,14 +58,20 @@ TEST_CASE("a notification of a closed book is dropped and a new subscription cle
 TEST_CASE("the status is the connection until an error comes, a new subscription drops the error") {
     BookMailbox mailbox;
     mailbox.publishConnection("Connected");
-    CHECK(mailbox.takeIfDirty()->status == "Connected");
+    auto view = mailbox.takeIfDirty();
+    CHECK(view->status == "Connected");
+    CHECK_FALSE(view->failed);
 
     mailbox.reset("AAPL", "XYZ");
     mailbox.publishError("Unknown source");
-    CHECK(mailbox.takeIfDirty()->status == "Unknown source");
+    view = mailbox.takeIfDirty();
+    CHECK(view->status == "Unknown source");
+    CHECK(view->failed);
 
     mailbox.reset("AAPL", "NTV");
-    CHECK(mailbox.takeIfDirty()->status == "Connected");
+    view = mailbox.takeIfDirty();
+    CHECK(view->status == "Connected");
+    CHECK_FALSE(view->failed);
 }
 
 TEST_CASE("an unchanged connection does not make the view dirty") {
