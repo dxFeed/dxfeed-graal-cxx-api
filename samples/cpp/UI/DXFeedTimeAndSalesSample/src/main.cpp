@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <chrono>
 #include <ctime>
 #include <iostream>
 #include <memory>
@@ -30,6 +31,7 @@ using dxfeed::time_and_sales_sample::ViewState;
 namespace {
 
 constexpr std::size_t NUMBER_OF_PRESENT_TRADES = 30;
+constexpr std::chrono::hours HISTORY{1};
 
 TimeAndSaleRow toRow(const std::shared_ptr<TimeAndSale> &event) {
     return TimeAndSaleRow{
@@ -50,13 +52,13 @@ TimeAndSaleRow toRow(const std::shared_ptr<TimeAndSale> &event) {
  *
  * A Profile subscription supplies the instrument description. Regional TimeAndSale symbols use their base symbol for
  * this subscription because Profile events are only available for composite symbols. Each non-empty symbol also owns
- * one IndexedTxModel<TimeAndSale> configured for snapshot and batch processing.
+ * one TimeSeriesTxModel<TimeAndSale> for the last hour, configured for snapshot and batch processing.
  */
 class FeedController final {
     std::shared_ptr<DXFeed> feed_{DXFeed::getInstance()};
     std::shared_ptr<UiMailbox> mailbox_{std::make_shared<UiMailbox>(NUMBER_OF_PRESENT_TRADES)};
     std::shared_ptr<DXFeedSubscription> profileSubscription_{};
-    std::shared_ptr<IndexedTxModel<TimeAndSale>> timeAndSalesModel_{};
+    std::shared_ptr<TimeSeriesTxModel<TimeAndSale>> timeAndSalesModel_{};
 
     public:
     /// Creates the shared Profile subscription and installs its event listener.
@@ -76,7 +78,7 @@ class FeedController final {
         });
     }
 
-    /// Closes the active IndexedTxModel (its destructor closes it) and the Profile subscription.
+    /// Closes the active TimeSeriesTxModel (its destructor closes it) and the Profile subscription.
     ~FeedController() {
         timeAndSalesModel_.reset();
 
@@ -114,13 +116,18 @@ class FeedController final {
         }
 
         const std::weak_ptr weakMailbox{mailbox_};
+        // TimeAndSale is a time series: the feed sends it only to a subscription with a start time, so an
+        // IndexedTxModel without one never gets an event.
+        const auto fromTime = now() - std::chrono::duration_cast<std::chrono::milliseconds>(HISTORY).count();
+
         timeAndSalesModel_ =
-            IndexedTxModel<TimeAndSale>::newBuilder()
+            TimeSeriesTxModel<TimeAndSale>::newBuilder()
                 ->withBatchProcessing(true)
                 ->withSnapshotProcessing(true)
                 ->withFeed(feed_)
+                ->withFromTime(fromTime)
                 ->withSymbol(symbol)
-                ->withListener([weakMailbox, generation](const auto &, const auto &events, bool isSnapshot) {
+                ->withListener([weakMailbox, generation](const auto &events, bool isSnapshot) {
                     const auto mailbox = weakMailbox.lock();
 
                     if (!mailbox) {
@@ -245,7 +252,7 @@ int runUi() {
         if (view.symbol.empty()) {
             ImGui::TextDisabled("Enter a symbol (for example AAPL) and press Enter or Subscribe.");
         } else if (view.rows.empty()) {
-            ImGui::TextDisabled("Waiting for TimeAndSale snapshot for %s...", view.symbol.c_str());
+            ImGui::TextDisabled("Waiting for the trades of %s in the last hour...", view.symbol.c_str());
         }
 
         renderTable(view.rows);

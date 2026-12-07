@@ -59,7 +59,7 @@ class UiMailbox final {
      *
      * @param symbol New normalized TimeAndSale symbol, or an empty string when unsubscribing.
      * @param profileSymbol Base symbol used by the Profile subscription.
-     * @return Generation token that the corresponding IndexedTxModel listener must use when publishing transactions.
+     * @return Generation token that the corresponding TimeSeriesTxModel listener must use when publishing transactions.
      */
     std::uint64_t reset(std::string symbol, std::string profileSymbol) {
         return mailbox_.reset([&](Data &data) {
@@ -75,7 +75,7 @@ class UiMailbox final {
     }
 
     /**
-     * Applies a TimeAndSale transaction received from IndexedTxModel.
+     * Applies a TimeAndSale transaction received from TimeSeriesTxModel.
      *
      * Transactions from an already closed model may arrive after a symbol change. Such transactions are ignored when
      * their generation token no longer matches the active subscription.

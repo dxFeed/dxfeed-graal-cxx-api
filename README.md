@@ -677,7 +677,7 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
 
 - [x] [DXFeedTimeAndSalesSample](samples/cpp/UI/DXFeedTimeAndSalesSample/src/main.cpp)
   displays the latest 30 `TimeAndSale` events and the instrument description in a cross-platform Dear ImGui window.
-  It accumulates snapshots and updates received from `IndexedTxModel`; the endpoint is configured in
+  It accumulates the trades of the last hour received from `TimeSeriesTxModel`; the endpoint is configured in
   `dxfeed.system.properties`. Enter a symbol and press Enter (or **Subscribe**) to change the subscription.
 - [ ] MarketDepthModelSample
   demonstrates how to draw a Market Depth.
