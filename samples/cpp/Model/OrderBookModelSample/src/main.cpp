@@ -52,7 +52,8 @@ using namespace std::literals;
  * Ctrl+C or until --duration has passed. With the filter ALL the book mixes the sources; --source shows only some of
  * them (the model keeps all, the sample drops the rest before drawing).
  *
- * In a terminal the book is redrawn in place with ANSI escape sequences, in colors, with a status line: the state of
+ * In a terminal the book is drawn on the alternate screen (on exit the terminal shows what it showed before) and
+ * redrawn in place with ANSI escape sequences, in colors, with a status line: the state of
  * the book (crossed or locked prices are possible when it mixes sources), the order counts, the updates per second and
  * the spread. When the output is not a terminal (a file, a pipe), the sample prints the book as plain text at most once
  * per second.
@@ -238,15 +239,15 @@ class Screen {
     public:
     Screen() : interactive_(isTerminal() && enableEscapeSequences()) {
         if (interactive_) {
-            // Clear the screen and hide the cursor.
-            std::cout << "\x1b[2J\x1b[H\x1b[?25l" << std::flush;
+            // Switch to the alternate screen (as full-screen programs do), clear it and hide the cursor.
+            std::cout << "\x1b[?1049h\x1b[2J\x1b[H\x1b[?25l" << std::flush;
         }
     }
 
     ~Screen() {
         if (interactive_) {
-            // Show the cursor again; the last frame stays on the screen.
-            std::cout << "\x1b[?25h" << std::flush;
+            // Reset the colors, show the cursor and return to the main screen: the terminal looks as it did before.
+            std::cout << "\x1b[0m\x1b[?25h\x1b[?1049l" << std::flush;
         }
     }
 
@@ -357,6 +358,32 @@ std::string fit(const std::string &text, std::size_t width, bool right) {
     const auto padding = std::string(width - cut.size(), ' ');
 
     return right ? padding + cut : cut + padding;
+}
+
+// Splits the text into lines of at most the width, at the spaces; a word longer than the width is cut.
+std::vector<std::string> wrap(const std::string &text, std::size_t width) {
+    std::vector<std::string> lines{};
+    std::string line{};
+    std::size_t start = 0;
+
+    while (start < text.size()) {
+        const auto end = std::min(text.find(' ', start), text.size());
+        const auto word = text.substr(start, std::min(end - start, width));
+
+        if (!line.empty() && line.size() + 1 + word.size() > width) {
+            lines.push_back(line);
+            line.clear();
+        }
+
+        line += (line.empty() ? "" : " ") + word;
+        start = end + 1;
+    }
+
+    if (!line.empty() || lines.empty()) {
+        lines.push_back(line);
+    }
+
+    return lines;
 }
 
 // The columns of one side: source, exchange (2), scope (1), size and price; both sides fit into 80 columns. The bid
@@ -560,15 +587,19 @@ std::vector<std::string> formatBook(const BookView &view, const Options &options
         }
     };
 
-    // In a terminal the bars start with a space; the plain text starts at the first column.
-    const std::string indent = style.isOn() ? " " : "";
+    const auto title = "Order book of " + options.symbol + " from " + feedName + ": filter " +
+                       toString(options.filter) +
+                       (options.sources.empty() ? "" : ", sources " + joinSources(options.sources)) + ", lot size " +
+                       std::to_string(options.lotSize);
 
-    lines.push_back(style.bar(TEXT, TITLE,
-                              indent + "Order book of " + options.symbol + " from " + feedName + ": filter " +
-                                  toString(options.filter) +
-                                  (options.sources.empty() ? "" : ", sources " + joinSources(options.sources)) +
-                                  ", lot size " + std::to_string(options.lotSize),
-                              BOOK_WIDTH, true));
+    if (style.isOn()) {
+        // The title bar starts with a space and wraps at the width of the book (a long address or list of sources).
+        for (const auto &line : wrap(title, BOOK_WIDTH - 2)) {
+            lines.push_back(style.bar(TEXT, TITLE, " " + line, BOOK_WIDTH, true));
+        }
+    } else {
+        lines.push_back(title);
+    }
     addRule();
     lines.push_back(style.bar(BUY, BUY_BAR, fit("BID ", SIDE_COLUMN, true), SIDE_COLUMN, true) +
                     style.bar(MUTED, BAR, MIDDLE, 3) + style.bar(SELL, SELL_BAR, " ASK", SIDE_COLUMN, true));
