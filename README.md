@@ -629,6 +629,8 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
   demonstrates how to convert one tape file to another tape file with optional intermediate processing or filtering
 - [x] [FileParserSample](samples/cpp/File/FileParserSample/src/main.cpp)
   demonstrates how to read events from a tape file
+- [x] [TapeWriterSample](samples/cpp/File/TapeWriterSample/src/main.cpp)
+  demonstrates how to write quotes to a tape file with the experimental native tape writer, without an endpoint
 - [x] [WriteTapeFileSample](samples/cpp/File/WriteTapeFileSample/src/main.cpp)
   demonstrates how to write events to a tape file
 
@@ -655,6 +657,8 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
   (market by order)
 - [x] [MarketDepthModelSample](samples/cpp/Model/MarketDepthModelSample/src/main.cpp)
   demonstrates how to use the `MarketDepthModel`
+- [x] [OrderBookModelSample](samples/cpp/Model/OrderBookModelSample/src/main.cpp)
+  demonstrates how to use the `OrderBookModel`: the orders of all scopes, a filter by scope and a lot size
 
 ### Schedule
 
@@ -759,6 +763,9 @@ sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_samples>
   - [x] dxFeed Graal C++ API
 - [Candle](https://dxfeed.github.io/dxfeed-graal-cxx-api/d0/d02/classCandle.html) - event with open, high, low, and
   close prices and other information for a specific period
+  - [ ] dxFeed Graal C API
+  - [x] dxFeed Graal C++ API
+- `DailyCandle` - a `Candle` with the same fields under its own event type (deprecated in Java: use `Candle`)
   - [ ] dxFeed Graal C API
   - [x] dxFeed Graal C++ API
 - [Quote](https://dxfeed.github.io/dxfeed-graal-cxx-api/df/d00/classQuote.html) is a snapshot of the best bid and
@@ -883,6 +890,10 @@ sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_samples>
   instrument profiles from the stream using Instrument Profile Format (IPF).
   - [ ] dxFeed Graal C API
   - [x] dxFeed Graal C++ API
+- [InstrumentProfileWriter](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/ipf/InstrumentProfileWriter.html) writes
+  instrument profiles to a file (plain, `.zip` or `.gz` by the name) or to bytes using Instrument Profile Format (IPF).
+  - [ ] dxFeed Graal C API
+  - [x] dxFeed Graal C++ API ([IpfWriteSample](samples/cpp/IPF/IpfWriteSample/src/main.cpp))
 - [InstrumentProfileConnection](https://dxfeed.github.io/dxfeed-graal-cxx-api/da/d03/classInstrumentProfileConnection.html)
   connects to an instrument profile URL and reads instrument profiles with support of streaming live updates.
   - [ ] dxFeed Graal C API
