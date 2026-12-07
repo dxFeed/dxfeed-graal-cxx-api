@@ -385,8 +385,11 @@ template <dxfcpp::Derived<dxfcpp::OrderBase> O> struct PriceLevelBook : dxfcpp::
         if (!taskScheduled_) {
             taskScheduled_ = true;
             taskTimer_ = dxfcpp::Timer::runOnce(
-                [this] {
-                    notifyListeners();
+                [weak = this->weak_from_this()] {
+                    // A task that has already started when the book is closed finds no book.
+                    if (const auto self = weak.lock()) {
+                        self->template sharedAs<PriceLevelBook>()->notifyListeners();
+                    }
                 },
                 delay);
         }
@@ -395,8 +398,13 @@ template <dxfcpp::Derived<dxfcpp::OrderBase> O> struct PriceLevelBook : dxfcpp::
     void rescheduleTaskIfNeeded(std::chrono::milliseconds delay) {
         std::lock_guard guard(mtx_);
 
-        if (tryCancelTask() && delay.count() != 0) {
-            scheduleTaskIfNeeded(delay);
+        if (tryCancelTask()) {
+            if (delay.count() != 0) {
+                scheduleTaskIfNeeded(delay);
+            } else {
+                // The pending notification is not lost: without the aggregation it is sent at once.
+                notifyListeners();
+            }
         }
     }
 
@@ -555,11 +563,13 @@ template <dxfcpp::Derived<dxfcpp::OrderBase> O> struct PriceLevelBook : dxfcpp::
     }
 
     /**
-     * Closes this book and makes it <i>permanently detached</i>.
+     * Closes this book and makes it <i>permanently detached</i>. A scheduled notification is cancelled: its task
+     * refers to this book.
      */
-    void close() const {
+    void close() {
         std::lock_guard guard(mtx_);
 
+        tryCancelTask();
         indexedTxModel_->close();
     }
 };

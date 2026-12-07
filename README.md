@@ -722,6 +722,10 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
   It reads `Candle` events from `TimeSeriesTxModel` and opens with `AAPL` (or the symbol of its first argument);
   the endpoint is configured in `dxfeed.system.properties`.
   Enter a symbol and choose a period (1m, 5m, 15m, 1h, 1D, 1W) to change the subscription.
+- [x] [DXFeedPriceLevelBookSample](samples/cpp/UI/DXFeedPriceLevelBookSample/src/main.cpp)
+  shows the price level book (market by price) of a symbol in a cross-platform Dear ImGui window: the bid and the ask
+  levels with the total size, from the `PriceLevelBook` of the console `PriceLevelBookSample`. It opens with `AAPL` and
+  the `NTV` source (or the arguments); the symbol, the source, the depth and the aggregation can be changed in the window.
 - [x] [DXFeedTimeAndSalesTuiSample](samples/cpp/Console/DXFeedTimeAndSalesTuiSample/src/main.cpp)
   the terminal twin of `DXFeedTimeAndSalesSample` on Portals: a table of the latest 30 `TimeAndSale` events, the newest
   first, from the same store. The optional argument is the symbol (`AAPL` by default); quit with q, Esc or Ctrl+C.
