@@ -218,11 +218,24 @@ void renderTable(const std::vector<TimeAndSaleRow> &rows) {
     ImGui::EndTable();
 }
 
-int runUi() {
+/// The symbol of the table when the command line names none: the window shows trades right after the start.
+constexpr const char *DEFAULT_SYMBOL = "AAPL";
+
+/**
+ * Runs the window until it is closed.
+ *
+ * @param symbol The symbol whose trades the table shows at once; the user can change it in the window.
+ * @return The exit code of the process.
+ */
+int runUi(const std::string &symbol) {
     dxfeed::ui::UiWindow window{"DXFeed Time & Sales", 1100, 620};
     FeedController controller;
     std::array<char, 128> symbolInput{};
     ViewState view{};
+
+    // The last element stays the terminating zero.
+    std::ranges::copy(symbol | std::views::take(symbolInput.size() - 1), symbolInput.begin());
+    controller.subscribe(symbolInput.data());
 
     while (!window.shouldClose()) {
         window.beginFrame();
@@ -266,9 +279,10 @@ int runUi() {
 
 } // namespace
 
-int main() {
+// Usage: DXFeedTimeAndSalesSample [symbol]; the trades of the symbol (AAPL by default) are shown at once.
+int main(int argc, char *argv[]) {
     try {
-        return runUi();
+        return runUi(argc > 1 ? argv[1] : DEFAULT_SYMBOL);
     } catch (const std::exception &error) {
         std::cerr << error.what() << '\n';
 

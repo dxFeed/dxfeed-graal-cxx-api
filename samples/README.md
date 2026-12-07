@@ -26,7 +26,8 @@ build copies the sample's file next to the executable.
 The sample is built when its dependencies are found (on Linux, the OpenGL and the X11 or Wayland development
 packages); see `DXFCXX_BUILD_UI_SAMPLES` in [How To Build](../HOW_TO_BUILD.md#ui-samples).
 
-Build and run the `DXFeedTimeAndSalesSample` target, enter a symbol such as `AAPL`, then press Enter or **Subscribe**.
+Build and run the `DXFeedTimeAndSalesSample` target: it subscribes to `AAPL` at once, or to the symbol of its first
+argument (`DXFeedTimeAndSalesSample MSFT`). To change the symbol, enter another one and press Enter or **Subscribe**.
 The table keeps the latest 30 trades of the last hour. Feed callbacks accumulate `TimeSeriesTxModel` transactions in a
 synchronized mailbox; the window reads the newest immutable view on each frame, so dxFeed does not need a UI-specific
 executor.

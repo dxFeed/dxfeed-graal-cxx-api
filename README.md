@@ -682,10 +682,12 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
 - [x] [DXFeedTimeAndSalesSample](samples/cpp/UI/DXFeedTimeAndSalesSample/src/main.cpp)
   displays the latest 30 `TimeAndSale` events and the instrument description in a cross-platform Dear ImGui window.
   It accumulates the trades of the last hour received from `TimeSeriesTxModel`; the endpoint is configured in
-  `dxfeed.system.properties`. Enter a symbol and press Enter (or **Subscribe**) to change the subscription.
+  `dxfeed.system.properties`. It opens with `AAPL` (or the symbol of its first argument); enter a symbol and press
+  Enter (or **Subscribe**) to change the subscription.
 - [x] [DXFeedCandleChartSample](samples/cpp/UI/DXFeedCandleChartSample/src/main.cpp)
   draws the candles and the volume of a symbol in a cross-platform Dear ImGui and ImPlot window.
-  It reads `Candle` events from `TimeSeriesTxModel`; the endpoint is configured in `dxfeed.system.properties`.
+  It reads `Candle` events from `TimeSeriesTxModel` and opens with `AAPL` (or the symbol of its first argument);
+  the endpoint is configured in `dxfeed.system.properties`.
   Enter a symbol and choose a period (1m, 5m, 15m, 1h, 1D, 1W) to change the subscription.
 - [ ] MarketDepthModelSample
   demonstrates how to draw a Market Depth.
