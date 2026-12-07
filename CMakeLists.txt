@@ -27,7 +27,7 @@ set(DXFEED_GRAAL_NATIVE_SDK_VERSION "3.20.0" CACHE STRING "")
 # The library calls the dxfg_v4_ functions of the SDK; every way of getting the SDK (third_party, DXFG_LOCAL_ARCHIVE_PATH,
 # the stub, DXFEED_GRAAL_NATIVE_SDK_URL, the releases page) is checked here. The library checks the version of the SDK
 # library at run time as well (the creation of the isolate fails with an older one).
-set(DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION "3.19.0")
+set(DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION "3.20.0")
 if (DXFEED_GRAAL_NATIVE_SDK_VERSION VERSION_LESS DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION)
     message(FATAL_ERROR "The dxFeed Graal C++ API needs the Graal Native SDK ${DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION} or newer, not ${DXFEED_GRAAL_NATIVE_SDK_VERSION}")
 endif ()
@@ -686,6 +686,10 @@ set(dxFeedGraalCxxApi_System_Sources
         src/system/System.cpp
 )
 
+set(dxFeedGraalCxxApi_Tape_Sources
+        src/tape/TapeWriter.cpp
+)
+
 set(dxFeedGraalCxxApi_Event_Sources
         src/event/EventTypeEnum.cpp
         src/event/IndexedEventSource.cpp
@@ -798,6 +802,7 @@ set(dxFeedGraalCxxApi_Sources
         ${dxFeedGraalCxxApi_Promise_Sources}
         ${dxFeedGraalCxxApi_Symbols_Sources}
         ${dxFeedGraalCxxApi_System_Sources}
+        ${dxFeedGraalCxxApi_Tape_Sources}
         ${dxFeedGraalCxxApi_Event_Sources}
         ${dxFeedGraalCxxApi_EventCandle_Sources}
         ${dxFeedGraalCxxApi_EventMarket_Sources}
@@ -1234,6 +1239,7 @@ if (DXFCXX_BUILD_SAMPLES)
     add_subdirectory(samples/cpp/Console/LastEventConsoleSample)
     add_subdirectory(samples/cpp/File/ConvertTapeFileSample)
     add_subdirectory(samples/cpp/File/FileParserSample)
+    add_subdirectory(samples/cpp/File/TapeWriterSample)
     add_subdirectory(samples/cpp/File/WriteTapeFileSample)
     add_subdirectory(samples/cpp/IPF/IpfSample)
     add_subdirectory(samples/cpp/IPF/IpfWriteSample)

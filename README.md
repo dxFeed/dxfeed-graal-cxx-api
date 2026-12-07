@@ -629,6 +629,8 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
   demonstrates how to convert one tape file to another tape file with optional intermediate processing or filtering
 - [x] [FileParserSample](samples/cpp/File/FileParserSample/src/main.cpp)
   demonstrates how to read events from a tape file
+- [x] [TapeWriterSample](samples/cpp/File/TapeWriterSample/src/main.cpp)
+  demonstrates how to write quotes to a tape file with the experimental native tape writer, without an endpoint
 - [x] [WriteTapeFileSample](samples/cpp/File/WriteTapeFileSample/src/main.cpp)
   demonstrates how to write events to a tape file
 
