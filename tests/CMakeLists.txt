@@ -42,6 +42,7 @@ set(DXFC_TEST_SOURCES
         api/CandleSymbolHintsLimitTest.cpp
         api/CandleSymbolHintsTest.cpp
         api/CandleSymbolTest.cpp
+        api/DailyCandleTest.cpp
         api/DataIntegrityTest.cpp
         api/DXFeedTest.cpp
         api/DXEndpointTest.cpp
@@ -94,6 +95,7 @@ set(DXFC_TEST_SOURCES
         ipf/InstrumentProfileConnectionTest.cpp
         ipf/InstrumentProfileReaderTest.cpp
         ipf/InstrumentProfileTest.cpp
+        ipf/InstrumentProfileWriterTest.cpp
         ipf/OptionChainsTest.cpp
         ipf/OptionSeriesTest.cpp
         model/IndexedEventTxModelTest.cpp
@@ -113,6 +115,7 @@ set(DXFC_TEST_SOURCES
         symbols/SymbolListArenaTest.cpp
         symbols/SymbolWrapperTest.cpp
         system/SystemTest.cpp
+        tape/TapeWriterTest.cpp
         tools/DiagnoseToolTest.cpp
         tools/NetTestKitTest.cpp
         tools/NetTestMetricsTest.cpp

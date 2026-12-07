@@ -16,6 +16,7 @@ DXFCXX_DISABLE_MSC_WARNINGS_PUSH(4251)
 #include "./InstrumentProfileField.hpp"
 #include "./InstrumentProfileReader.hpp"
 #include "./InstrumentProfileType.hpp"
+#include "./InstrumentProfileWriter.hpp"
 #include "./live/InstrumentProfileCollector.hpp"
 #include "./live/InstrumentProfileConnection.hpp"
 #include "./live/IterableInstrumentProfile.hpp"

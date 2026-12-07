@@ -34,6 +34,7 @@ DXFCPP_BEGIN_NAMESPACE
 class IterableInstrumentProfile;
 struct NonOwningInstrumentProfileIterator;
 class InstrumentProfileReader;
+class InstrumentProfileWriter;
 class InstrumentProfileCollector;
 struct Schedule;
 
@@ -46,6 +47,7 @@ struct DXFCPP_EXPORT InstrumentProfile final : RequireMakeShared<InstrumentProfi
     friend IterableInstrumentProfile;
     friend NonOwningInstrumentProfileIterator;
     friend InstrumentProfileReader;
+    friend InstrumentProfileWriter;
     friend InstrumentProfileCollector;
     friend Schedule;
 
