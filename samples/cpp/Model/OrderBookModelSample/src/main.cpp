@@ -76,8 +76,8 @@ Where:
     sources  - The sources to show, separated by commas (e.g. "ntv" or "NTV,ntv"); all of them by default. A name
                without the _BID or _ASK suffix matches both sides: REGIONAL matches REGIONAL_BID and REGIONAL_ASK.
                The model keeps the orders of all sources; the sample shows only these. The filter applies first:
-               with ALL the more detailed orders may hide the composite and regional ones (source DEFAULT offline),
-               so use --filter COMPOSITE_REGIONAL to see them.
+               with ALL the more detailed orders may hide the composite and regional ones, so use
+               --filter COMPOSITE_REGIONAL --source REGIONAL to see them.
     lot-size - The multiplier of the sizes of the composite, regional and aggregate orders. The default is 1.
     depth    - How many rows of each side to show. The default is 10.
     duration - Run for the given number of seconds and exit. Without it the sample runs until Ctrl+C.
@@ -807,10 +807,12 @@ class BookSimulation {
 };
 
 /*
- * Publishes a BookSimulation as Order events of all scopes, as a feed does: the individual orders (scope ORDER, source
- * NTV), the price levels (AGGREGATE, source ntv), the best price of each exchange (REGIONAL) and the best price of all
- * the exchanges (COMPOSITE, both with source DEFAULT). The first publication is a snapshot of each source, the next
- * ones publish only the changed and the removed orders, one transaction per source.
+ * Publishes a BookSimulation as a feed does: the individual orders (scope ORDER, source NTV) and the price levels
+ * (AGGREGATE, source ntv) as Order events, the best prices of each exchange and of all the exchanges as Quote events
+ * of the symbol with the exchange (AAPL&Q) and of the symbol. The model gets the quotes as orders of the scopes
+ * REGIONAL and COMPOSITE, with the sources REGIONAL_BID, REGIONAL_ASK, COMPOSITE_BID and COMPOSITE_ASK. The first
+ * publication of the orders is a snapshot of each source, the next ones publish only the changed and the removed
+ * orders, one transaction per source; a quote is published when it changes.
  */
 class BookPublisher {
     struct Key {
@@ -831,12 +833,25 @@ class BookPublisher {
         bool operator==(const Value &) const = default;
     };
 
+    // The best bid and ask of a quote: the price in ticks, the total size at it and the exchange; size 0 is no price.
+    struct QuoteValue {
+        std::int64_t bidTicks{};
+        std::int64_t bidSize{};
+        char bidExchange{};
+        std::int64_t askTicks{};
+        std::int64_t askSize{};
+        char askExchange{};
+
+        bool operator==(const QuoteValue &) const = default;
+    };
+
     // setSource keeps only the low 32 bits of the index and puts the source id above them: the side marker stays below.
     static constexpr std::int64_t SELL_INDEX = 1LL << 30;
 
     std::shared_ptr<DXPublisher> publisher_;
     std::string symbol_;
     std::map<Key, Value> published_{};
+    std::map<char, QuoteValue> publishedQuotes_{};
     bool snapshotSent_{};
 
     static std::map<Key, Value> toOrders(const BookSimulation &book) {
@@ -847,46 +862,67 @@ class BookPublisher {
             const auto &orders = book.orders(buy);
             // Price -> size of the level; exchange -> the best price of the exchange and its size.
             std::map<std::int64_t, std::int64_t> levels{};
-            std::map<char, std::pair<std::int64_t, std::int64_t>> regions{};
 
             for (const auto &o : orders) {
                 result[{OrderSource::NTV.id(), sideIndex + o.id}] = {&OrderSource::NTV, &Scope::ORDER, buy,
                                                                      o.ticks,           o.size,        o.exchange};
                 levels[o.ticks] += o.size;
-
-                auto [it, inserted] = regions.try_emplace(o.exchange, o.ticks, o.size);
-
-                if (!inserted) {
-                    auto &[ticks, size] = it->second;
-
-                    if (o.ticks == ticks) {
-                        size += o.size;
-                    } else if (buy ? o.ticks > ticks : o.ticks < ticks) {
-                        ticks = o.ticks;
-                        size = o.size;
-                    }
-                }
             }
 
             for (const auto &[ticks, size] : levels) {
                 result[{OrderSource::ntv.id(), sideIndex + ticks}] = {
                     &OrderSource::ntv, &Scope::AGGREGATE, buy, ticks, size, '\0'};
             }
+        }
 
-            for (const auto &[exchange, level] : regions) {
-                result[{OrderSource::DEFAULT.id(), sideIndex + 0x100 + exchange}] = {
-                    &OrderSource::DEFAULT, &Scope::REGIONAL, buy, level.first, level.second, exchange};
-            }
+        return result;
+    }
 
-            if (!levels.empty()) {
-                const auto &[ticks, size] = buy ? *levels.rbegin() : *levels.begin();
+    // The quotes by exchange: the best prices of each exchange and, under '\0', of all the exchanges.
+    static std::map<char, QuoteValue> toQuotes(const BookSimulation &book) {
+        std::map<char, QuoteValue> result{};
 
-                result[{OrderSource::DEFAULT.id(), sideIndex + 1}] = {
-                    &OrderSource::DEFAULT, &Scope::COMPOSITE, buy, ticks, size, '\0'};
+        for (const bool buy : {true, false}) {
+            for (const auto &o : book.orders(buy)) {
+                for (const char exchange : {o.exchange, '\0'}) {
+                    auto &quote = result[exchange];
+                    auto &ticks = buy ? quote.bidTicks : quote.askTicks;
+                    auto &size = buy ? quote.bidSize : quote.askSize;
+                    auto &code = buy ? quote.bidExchange : quote.askExchange;
+
+                    if (size == 0 || (buy ? o.ticks > ticks : o.ticks < ticks)) {
+                        ticks = o.ticks;
+                        size = o.size;
+                        code = o.exchange;
+                    } else if (o.ticks == ticks) {
+                        size += o.size;
+                    }
+                }
             }
         }
 
         return result;
+    }
+
+    // A quote of the symbol (composite) or of the symbol with the exchange (regional, as AAPL&Q); a side without
+    // orders has no price.
+    std::shared_ptr<Quote> makeQuote(char exchange, const QuoteValue &value) const {
+        auto quote = std::make_shared<Quote>(exchange == '\0' ? symbol_ : symbol_ + "&" + exchange);
+
+        quote->setBidPrice(value.bidSize == 0 ? std::nan("") : static_cast<double>(value.bidTicks) / 100.0);
+        quote->setBidSize(static_cast<double>(value.bidSize));
+        quote->setAskPrice(value.askSize == 0 ? std::nan("") : static_cast<double>(value.askTicks) / 100.0);
+        quote->setAskSize(static_cast<double>(value.askSize));
+
+        if (value.bidExchange != '\0') {
+            quote->setBidExchangeCode(value.bidExchange);
+        }
+
+        if (value.askExchange != '\0') {
+            quote->setAskExchangeCode(value.askExchange);
+        }
+
+        return quote;
     }
 
     std::shared_ptr<Order> makeOrder(std::int64_t index, const Value &value, std::int32_t flags) const {
@@ -928,7 +964,7 @@ class BookPublisher {
                 list.push_back(makeOrder(it->first.index, it->second, static_cast<std::int32_t>(flags)));
             }
 
-            for (const auto *source : {&OrderSource::DEFAULT, &OrderSource::NTV, &OrderSource::ntv}) {
+            for (const auto *source : {&OrderSource::NTV, &OrderSource::ntv}) {
                 auto &list = events[source->id()];
                 const auto flags = (list.empty() ? EventFlag::SNAPSHOT_BEGIN.getFlag() : 0U) |
                                    EventFlag::SNAPSHOT_END.getFlag() | EventFlag::REMOVE_EVENT.getFlag();
@@ -971,6 +1007,30 @@ class BookPublisher {
         }
 
         published_ = orders;
+
+        // The changed quotes, and an empty one for an exchange that has no orders any more.
+        auto quotes = toQuotes(book);
+        std::vector<std::shared_ptr<Quote>> changed{};
+
+        for (const auto &[exchange, value] : quotes) {
+            const auto it = publishedQuotes_.find(exchange);
+
+            if (it == publishedQuotes_.end() || !(it->second == value)) {
+                changed.push_back(makeQuote(exchange, value));
+            }
+        }
+
+        for (const auto &[exchange, value] : publishedQuotes_) {
+            if (!quotes.contains(exchange)) {
+                changed.push_back(makeQuote(exchange, {}));
+            }
+        }
+
+        if (!changed.empty()) {
+            publisher_->publishEvents(changed);
+        }
+
+        publishedQuotes_ = std::move(quotes);
     }
 };
 
