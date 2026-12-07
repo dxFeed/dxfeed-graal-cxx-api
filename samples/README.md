@@ -27,8 +27,9 @@ The sample is built when its dependencies are found (on Linux, the OpenGL and th
 packages); see `DXFCXX_BUILD_UI_SAMPLES` in [How To Build](../HOW_TO_BUILD.md#ui-samples).
 
 Build and run the `DXFeedTimeAndSalesSample` target, enter a symbol such as `AAPL`, then press Enter or **Subscribe**.
-The table keeps the latest 30 trades. Feed callbacks accumulate `IndexedTxModel` transactions in a synchronized
-mailbox; the window reads the newest immutable view on each frame, so dxFeed does not need a UI-specific executor.
+The table keeps the latest 30 trades of the last hour. Feed callbacks accumulate `TimeSeriesTxModel` transactions in a
+synchronized mailbox; the window reads the newest immutable view on each frame, so dxFeed does not need a UI-specific
+executor.
 Regional symbols are supported as well: for `AAPL&Q`, TimeAndSale remains subscribed to `AAPL&Q`, while Profile uses
 the composite symbol `AAPL` so that the instrument description is still available.
 

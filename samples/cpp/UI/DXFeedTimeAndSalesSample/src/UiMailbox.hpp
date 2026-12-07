@@ -5,9 +5,10 @@
 
 #include "TimeAndSalesStore.hpp"
 
+#include <common/UiMailbox.hpp>
+
 #include <cstddef>
 #include <cstdint>
-#include <mutex>
 #include <optional>
 #include <string>
 #include <utility>
@@ -28,15 +29,17 @@ struct ViewState {
  * Feed callbacks publish transactions and profile updates from dxFeed-managed threads. The render loop periodically
  * takes a detached ViewState when anything has changed. Updates are coalesced into the latest state rather than queued,
  * which keeps feed callbacks independent of the GLFW event loop and avoids requiring a custom dxFeed executor.
+ * The hand-over itself is the shared dxfeed::ui::UiMailbox.
  */
 class UiMailbox final {
-    mutable std::mutex mutex_{};
-    TimeAndSalesStore store_;
-    std::string symbol_{};
-    std::string profileSymbol_{};
-    std::string description_{};
-    std::uint64_t generation_{};
-    bool dirty_{true};
+    struct Data {
+        TimeAndSalesStore store;
+        std::string symbol{};
+        std::string profileSymbol{};
+        std::string description{};
+    };
+
+    dxfeed::ui::UiMailbox<Data> mailbox_;
 
     public:
     /**
@@ -44,7 +47,7 @@ class UiMailbox final {
      *
      * @param sizeLimit Maximum number of TimeAndSale rows retained in the view.
      */
-    explicit UiMailbox(std::size_t sizeLimit) : store_(sizeLimit) {
+    explicit UiMailbox(std::size_t sizeLimit) : mailbox_(Data{TimeAndSalesStore{sizeLimit}}) {
     }
 
     /**
@@ -56,27 +59,23 @@ class UiMailbox final {
      *
      * @param symbol New normalized TimeAndSale symbol, or an empty string when unsubscribing.
      * @param profileSymbol Base symbol used by the Profile subscription.
-     * @return Generation token that the corresponding IndexedTxModel listener must use when publishing transactions.
+     * @return Generation token that the corresponding TimeSeriesTxModel listener must use when publishing transactions.
      */
     std::uint64_t reset(std::string symbol, std::string profileSymbol) {
-        const std::lock_guard lock{mutex_};
+        return mailbox_.reset([&](Data &data) {
+            data.symbol = std::move(symbol);
 
-        ++generation_;
-        symbol_ = std::move(symbol);
+            if (data.profileSymbol != profileSymbol) {
+                data.description.clear();
+            }
 
-        if (profileSymbol_ != profileSymbol) {
-            description_.clear();
-        }
-
-        profileSymbol_ = std::move(profileSymbol);
-        store_.clear();
-        dirty_ = true;
-
-        return generation_;
+            data.profileSymbol = std::move(profileSymbol);
+            data.store.clear();
+        });
     }
 
     /**
-     * Applies a TimeAndSale transaction received from IndexedTxModel.
+     * Applies a TimeAndSale transaction received from TimeSeriesTxModel.
      *
      * Transactions from an already closed model may arrive after a symbol change. Such transactions are ignored when
      * their generation token no longer matches the active subscription.
@@ -86,14 +85,9 @@ class UiMailbox final {
      * @param isSnapshot Whether the transaction replaces the previously accumulated snapshot.
      */
     void publishTrades(std::uint64_t generation, const std::vector<TimeAndSaleRow> &events, bool isSnapshot) {
-        const std::lock_guard lock{mutex_};
-
-        if (generation != generation_) {
-            return;
-        }
-
-        store_.apply(events, isSnapshot);
-        dirty_ = true;
+        mailbox_.apply(generation, [&](Data &data) {
+            data.store.apply(events, isSnapshot);
+        });
     }
 
     /**
@@ -103,14 +97,15 @@ class UiMailbox final {
      * @param description Optional instrument description.
      */
     void publishProfile(const std::string &symbol, const std::optional<std::string> &description) {
-        const std::lock_guard lock{mutex_};
+        mailbox_.modify([&](Data &data) {
+            if (symbol != data.profileSymbol) {
+                return false;
+            }
 
-        if (symbol != profileSymbol_) {
-            return;
-        }
+            data.description = description.value_or("");
 
-        description_ = description.value_or("");
-        dirty_ = true;
+            return true;
+        });
     }
 
     /**
@@ -121,15 +116,9 @@ class UiMailbox final {
      * @return The latest view, or std::nullopt when the UI already has the current state.
      */
     [[nodiscard]] std::optional<ViewState> takeIfDirty() {
-        const std::lock_guard lock{mutex_};
-
-        if (!dirty_) {
-            return std::nullopt;
-        }
-
-        dirty_ = false;
-
-        return ViewState{symbol_, description_, store_.snapshot()};
+        return mailbox_.takeIfDirty([](const Data &data) {
+            return ViewState{data.symbol, data.description, data.store.snapshot()};
+        });
     }
 };
 
