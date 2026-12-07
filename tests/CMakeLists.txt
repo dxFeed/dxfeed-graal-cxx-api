@@ -65,6 +65,7 @@ set(DXFC_TEST_SOURCES
         api/StringParamTest.cpp
         api/TextConfigurationTest.cpp
         auth/AuthTokenTest.cpp
+        auth/LoginHandlerTest.cpp
         event/ConstantsTest.cpp
         event/EdgeValuesTapeTest.cpp
         event/EventMapperArenaTest.cpp
@@ -464,6 +465,11 @@ if (DXFCXX_BUILD_SAMPLES)
             -DEXPECTED_EXIT=1 "-DEXPECTED_OUTPUT=Unknown filter: NOTHING" -P
             ${CMAKE_CURRENT_SOURCE_DIR}/tools/RunTool.cmake)
 
+    # Without an address the sample logs in to a local publisher through a login handler and receives quotes.
+    add_test(NAME dxFeedGraalCxxApi_samples_LoginHandlerSample
+            COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:LoginHandlerSample> -DARG0=--duration -DARG1=5
+            -DEXPECTED_EXIT=0 "-DEXPECTED_OUTPUT=Quote[{]" -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/RunTool.cmake)
+
     # --duration without a value is rejected, not taken for the address.
     add_test(NAME dxFeedGraalCxxApi_samples_ReconnectSampleNoDuration
             COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:ReconnectSample> -DARG0=--duration -DEXPECTED_EXIT=1
@@ -476,7 +482,7 @@ if (DXFCXX_BUILD_SAMPLES)
             dxFeedGraalCxxApi_samples_OrderBookModelSample dxFeedGraalCxxApi_samples_OrderBookModelSampleSource
             dxFeedGraalCxxApi_samples_OrderBookModelSampleEmptySource
             dxFeedGraalCxxApi_samples_OrderBookModelSampleUnknownFilter
-            dxFeedGraalCxxApi_samples_ReconnectSampleNoDuration)
+            dxFeedGraalCxxApi_samples_ReconnectSampleNoDuration dxFeedGraalCxxApi_samples_LoginHandlerSample)
 
     # Against the local server only: the tests expect the data of its tape.
     if (DXFCXX_ENABLE_NETWORK_TESTS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -634,12 +640,12 @@ foreach (DXFC_EXIT_VARIANT IN LISTS DXFC_EXIT_VARIANTS)
             shutdown-from-listener error-manager release-after-shutdown detach-after-shutdown versions-once
             versions-get-instance versions-default-handler versions-failed-creation teardown teardown-twice
             teardown-not-created teardown-after-shutdown teardown-other-thread teardown-release-thread
-            teardown-from-listener teardown-live-ipf)
+            teardown-from-listener teardown-live-ipf login-handler-shutdown)
 
     # The exit handler of a MinGW DLL runs after the statics of the executable are destroyed, so the checks of the
     # callbacks from such a static do not apply to it.
     if (DXFC_EXIT_VARIANT STREQUAL "static" OR NOT WIN32 OR MSVC)
-        list(APPEND DXFC_EXIT_SCENARIOS late-callback callback-in-progress)
+        list(APPEND DXFC_EXIT_SCENARIOS late-callback callback-in-progress login-handler-exit)
     endif ()
 
     # The canary of the teardown scenarios needs LeakSanitizer.

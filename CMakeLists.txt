@@ -585,6 +585,8 @@ set(dxFeedGraalCxxApi_Isolated_Sources
         src/isolated/api/osub/IsolatedObservableSubscriptionChangeListener.cpp
         src/isolated/candlewebservice/IsolatedHistoryEndpoint.cpp
         src/isolated/auth/IsolatedAuthToken.cpp
+        src/isolated/auth/IsolatedLoginHandler.cpp
+        src/isolated/auth/IsolatedLoginRequest.cpp
         src/isolated/event/IsolatedEventType.cpp
         src/isolated/executors/IsolatedInPlaceExecutor.cpp
         src/isolated/glossary/IsolatedAdditionalUnderlyings.cpp
@@ -638,6 +640,8 @@ set(dxFeedGraalCxxApi_ApiOsub_Sources
 
 set(dxFeedGraalCxxApi_Auth_Sources
         src/auth/AuthToken.cpp
+        src/auth/LoginHandler.cpp
+        src/auth/LoginRequest.cpp
 )
 
 set(dxFeedGraalCxxApi_CandleWebService_Sources
@@ -1237,6 +1241,7 @@ endif ()
 if (DXFCXX_BUILD_SAMPLES)
     add_subdirectory(samples/cpp/API/AuthSample)
     add_subdirectory(samples/cpp/API/ConnectSample)
+    add_subdirectory(samples/cpp/API/LoginHandlerSample)
     add_subdirectory(samples/cpp/API/PrintQuoteEventsSample)
     add_subdirectory(samples/cpp/API/PublishProfilesSample)
     add_subdirectory(samples/cpp/API/QuoteAndTradeSample)
