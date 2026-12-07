@@ -595,6 +595,7 @@ set(dxFeedGraalCxxApi_Isolated_Sources
         src/isolated/promise/IsolatedPromise.cpp
         src/isolated/ipf/IsolatedInstrumentProfile.cpp
         src/isolated/ipf/IsolatedInstrumentProfileReader.cpp
+        src/isolated/ipf/IsolatedInstrumentProfileWriter.cpp
         src/isolated/ipf/live/IsolatedInstrumentProfileCollector.cpp
         src/isolated/ipf/live/IsolatedInstrumentProfileConnection.cpp
         src/isolated/logging/IsolatedLogging.cpp
@@ -642,6 +643,7 @@ set(dxFeedGraalCxxApi_Ipf_Sources
         src/ipf/InstrumentProfileType.cpp
         src/ipf/InstrumentProfileField.cpp
         src/ipf/InstrumentProfileReader.cpp
+        src/ipf/InstrumentProfileWriter.cpp
         src/ipf/live/InstrumentProfileCollector.cpp
         src/ipf/live/InstrumentProfileConnection.cpp
         src/ipf/live/IterableInstrumentProfile.cpp
@@ -1233,6 +1235,7 @@ if (DXFCXX_BUILD_SAMPLES)
     add_subdirectory(samples/cpp/File/FileParserSample)
     add_subdirectory(samples/cpp/File/WriteTapeFileSample)
     add_subdirectory(samples/cpp/IPF/IpfSample)
+    add_subdirectory(samples/cpp/IPF/IpfWriteSample)
     add_subdirectory(samples/cpp/IPF/IpfLiveSample)
     add_subdirectory(samples/cpp/IPF/OptionChainSample)
     add_subdirectory(samples/cpp/Model/IncOrderSnapshotSample)

@@ -233,6 +233,8 @@ class dxfcpp::v9::IndexedEventSubscriptionSymbol & dxfcpp::v9::IndexedEventSubsc
 class dxfcpp::v9::InstrumentProfileField & dxfcpp::v9::InstrumentProfileField::operator=(class dxfcpp::v9::InstrumentProfileField &&)
 class dxfcpp::v9::InstrumentProfileField & dxfcpp::v9::InstrumentProfileField::operator=(class dxfcpp::v9::InstrumentProfileField const &)
 class dxfcpp::v9::InstrumentProfileReader & dxfcpp::v9::InstrumentProfileReader::operator=(class dxfcpp::v9::InstrumentProfileReader &&)
+class dxfcpp::v9::InstrumentProfileWriter & dxfcpp::v9::InstrumentProfileWriter::operator=(class dxfcpp::v9::InstrumentProfileWriter &&)
+class dxfcpp::v9::InstrumentProfileWriter & dxfcpp::v9::InstrumentProfileWriter::operator=(class dxfcpp::v9::InstrumentProfileWriter const &)
 class dxfcpp::v9::IterableInstrumentProfile & dxfcpp::v9::IterableInstrumentProfile::operator=(class dxfcpp::v9::IterableInstrumentProfile &&)
 class dxfcpp::v9::JavaObjectHandleRegistry & dxfcpp::v9::JavaObjectHandleRegistry::operator=(class dxfcpp::v9::JavaObjectHandleRegistry &&)
 class dxfcpp::v9::JavaObjectHandleRegistry & dxfcpp::v9::JavaObjectHandleRegistry::operator=(class dxfcpp::v9::JavaObjectHandleRegistry const &)
@@ -1789,6 +1791,8 @@ static class std::vector<struct dxfcpp::v9::ErrorInfo,class std::allocator<struc
 static class std::vector<struct dxfcpp::v9::EventSourceWrapper,class std::allocator<struct dxfcpp::v9::EventSourceWrapper> > dxfcpp::v9::EventSourceWrapper::ListUtils::fromGraalList(void *)
 static class std::vector<struct dxfcpp::v9::SymbolWrapper,class std::allocator<struct dxfcpp::v9::SymbolWrapper> > dxfcpp::v9::CmdArgsUtils::parseSymbolsAndSaveOrder(struct dxfcpp::v9::StringParam)
 static class std::vector<struct dxfcpp::v9::SymbolWrapper,class std::allocator<struct dxfcpp::v9::SymbolWrapper> > dxfcpp::v9::SymbolWrapper::SymbolListUtils::fromGraalList(void *)
+static class std::vector<unsigned char,class std::allocator<unsigned char> > dxfcpp::v9::InstrumentProfileWriter::writeToBytes(struct dxfcpp::v9::StringParam,class std::vector<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> > > const &)
+static class std::vector<void *,class std::allocator<void *> > dxfcpp::v9::InstrumentProfileWriter::handlesOf(class std::vector<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> > > const &)
 static double dxfcpp::v9::AdditionalUnderlyings::getSPC(struct dxfcpp::v9::StringParam,struct dxfcpp::v9::StringParam)
 static int const dxfcpp::v9::DXFeedSubscription::MAX_BATCH_LIMIT
 static int const dxfcpp::v9::DXFeedSubscription::OPTIMAL_BATCH_LIMIT
@@ -2168,6 +2172,7 @@ static void dxfcpp::v9::IndexedTxModelImpl::closeImpl(struct dxfcpp::v9::JavaObj
 static void dxfcpp::v9::IndexedTxModelImpl::detachImpl(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::IndexedTxModelTag> const &,class std::shared_ptr<struct dxfcpp::v9::DXFeed> const &)
 static void dxfcpp::v9::IndexedTxModelImpl::setSourcesImpl(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::IndexedTxModelTag> const &,void *)
 static void dxfcpp::v9::InstrumentProfileCollector::releaseListenerHandle(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::InstrumentProfileUpdateListener> &&)
+static void dxfcpp::v9::InstrumentProfileWriter::writeToFile(struct dxfcpp::v9::StringParam,class std::vector<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> > > const &)
 static void dxfcpp::v9::JavaException::throwException(void)
 static void dxfcpp::v9::JavaException::throwIfJavaThreadExceptionExists(void)
 static void dxfcpp::v9::JavaObject::release(void *)

@@ -1046,6 +1046,9 @@ dxfcpp::v9::InstrumentProfileType::REMOVED
 dxfcpp::v9::InstrumentProfileType::SPREAD
 dxfcpp::v9::InstrumentProfileType::STOCK
 dxfcpp::v9::InstrumentProfileType::WARRANT
+dxfcpp::v9::InstrumentProfileWriter::handlesOf(std::__1::vector<std::__1::shared_ptr<dxfcpp::v9::InstrumentProfile>, std::__1::allocator<std::__1::shared_ptr<dxfcpp::v9::InstrumentProfile>>> const&)
+dxfcpp::v9::InstrumentProfileWriter::writeToBytes(dxfcpp::v9::StringParam, std::__1::vector<std::__1::shared_ptr<dxfcpp::v9::InstrumentProfile>, std::__1::allocator<std::__1::shared_ptr<dxfcpp::v9::InstrumentProfile>>> const&)
+dxfcpp::v9::InstrumentProfileWriter::writeToFile(dxfcpp::v9::StringParam, std::__1::vector<std::__1::shared_ptr<dxfcpp::v9::InstrumentProfile>, std::__1::allocator<std::__1::shared_ptr<dxfcpp::v9::InstrumentProfile>>> const&)
 dxfcpp::v9::InvalidArgumentException::InvalidArgumentException(dxfcpp::v9::InvalidArgumentException const&)
 dxfcpp::v9::InvalidArgumentException::InvalidArgumentException(dxfcpp::v9::StringParam, dxfcpp::v9::StringParam)
 dxfcpp::v9::IterableInstrumentProfile::IterableInstrumentProfile(void*)
