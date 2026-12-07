@@ -73,16 +73,20 @@ otherwise). The endpoint is set by `dxfeed.system.properties` of the working dir
 
 Both samples have input fields for their parameters: Symbol and Hours (the trades), Symbol and Period (the
 candles; the symbol may carry the period, `AAPL{=1m}`, and then it wins). Tab and Shift+Tab move the focus between
-the table or the charts and the fields, Enter applies the fields and returns the focus, Esc drops the changes. An
+the table or the charts and the fields. A field keeps what is typed until Enter (Portals `EditMode::EXPLICIT`):
+Enter publishes the text to the model of the field, and the sample applies it and returns the focus. Esc in an
+edited field brings the applied value back, Esc in a field that shows it returns the focus. An
 invalid input (an empty symbol, hours that are not a whole positive number, an unknown period) is reported in the
 status line and leaves the subscription as it was. Portals offers a typed character to the scene before the
 focused field, so the scene keys work only while no field has the focus: q or Esc quit, and in the candle sample
 1-6 change the period (the Period field shows it) and `r` and `m` switch the indicators. Ctrl+C and F10 quit
 wherever the focus is.
 
-The candle sample has two indicators, both off at first, each in its own panel under the volume: RSI(14) of the
-closes (the smoothing of Wilder, a line on the scale 0..100) and the histogram of MACD(12,26,9) (the line minus the
-signal, bars from zero, green above it and red below). A caption over a panel shows the current value. They are
+The candle sample has two indicators, both off at first, each in its own panel under the volume, under the same
+candles: RSI(14) of the closes (the smoothing of Wilder) as bars from 50, green above it and red below, and the
+histogram of MACD(12,26,9) (the line minus the signal) as bars from zero. A panel is scaled to the values on the
+screen, so a caption over it shows the newest values: RSI with its zone (above 70 overbought, below 30 oversold) and
+the range on the screen; the line, the signal and the histogram of MACD and the side of the line. They are
 computed over all the candles the sample holds, so the first columns are not empty when the history is long
 enough. The functions are in `Indicators.hpp` next to the sample and have a unit test.
 

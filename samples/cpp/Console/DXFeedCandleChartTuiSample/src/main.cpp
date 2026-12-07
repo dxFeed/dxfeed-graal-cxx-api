@@ -50,6 +50,9 @@ constexpr std::size_t MAX_CANDLES = 1000;
 constexpr portals::SchedulerTime REFRESH_PERIOD_MS = 100;
 constexpr std::int32_t CANDLE_GAP = 1;
 constexpr std::size_t RSI_PERIOD = 14;
+constexpr double RSI_MIDDLE = 50.0;
+constexpr double RSI_OVERBOUGHT = 70.0;
+constexpr double RSI_OVERSOLD = 30.0;
 constexpr std::size_t MACD_FAST = 12;
 constexpr std::size_t MACD_SLOW = 26;
 constexpr std::size_t MACD_SIGNAL = 9;
@@ -175,11 +178,8 @@ struct CandleView {
     double volume{};
     /// The histogram of MACD, or NaN while the indicator warms up.
     double histogram{dxfeed::candle_chart_tui::NOT_A_NUMBER};
-};
-
-/// A row of the model of the RSI chart: a column of the chart (not a candle) and the value in it, or NaN.
-struct RsiPoint {
-    double value{dxfeed::candle_chart_tui::NOT_A_NUMBER};
+    /// RSI, or NaN while the indicator warms up.
+    double rsi{dxfeed::candle_chart_tui::NOT_A_NUMBER};
 };
 
 CandleView toView(const CandleRow &row) {
@@ -202,40 +202,70 @@ std::optional<portals::Ohlc> histogramBar(const CandleView &view) {
                                 : portals::Ohlc{0.0, view.histogram, 0.0, view.histogram};
 }
 
-std::optional<portals::Ohlc> rsiPoint(const RsiPoint &point) {
-    return std::isfinite(point.value) ? std::optional{portals::Ohlc{point.value, point.value, point.value, point.value}}
-                                      : std::nullopt;
+/**
+ * The bar of RSI: a candle from the middle level 50 to the value, so that its colour tells the side (green: above 50)
+ * and the scale of the chart follows the values on the screen (a fixed scale 0..100 leaves a flat line in a few rows).
+ */
+std::optional<portals::Ohlc> rsiBar(const CandleView &view) {
+    if (!std::isfinite(view.rsi)) {
+        return std::nullopt;
+    }
+
+    return view.rsi < RSI_MIDDLE ? portals::Ohlc{RSI_MIDDLE, RSI_MIDDLE, view.rsi, view.rsi}
+                                 : portals::Ohlc{RSI_MIDDLE, view.rsi, RSI_MIDDLE, view.rsi};
+}
+
+/// The zone of an RSI value: above 70 the market is overbought, below 30 oversold.
+std::string_view rsiZone(double value) {
+    if (value > RSI_OVERBOUGHT) {
+        return "overbought";
+    }
+
+    return value < RSI_OVERSOLD ? "oversold" : "neutral";
+}
+
+/// A value of MACD: three significant digits, since the scale of the indicator is the scale of the price.
+std::string macdNumber(double value) {
+    return std::isfinite(value) ? std::format("{:.3g}", value) : std::string{"-"};
 }
 
 /**
- * The columns of the RSI chart. A candle k is in the column k * (CANDLE_GAP + 1) of the candle charts, but a line chart
- * has a column per row of its model and joins only the neighbours (a gap would break the line), so the columns between
- * the candles hold the values on the straight line between the neighbouring candles.
+ * The caption of the RSI panel: the newest value and its zone, and the range on the screen, since the bars are scaled
+ * to it.
  *
- * @param values The values of the shown candles, the oldest first; NaN is a gap.
- * @return The values of the columns, from the column of the oldest candle to the column of the newest one.
+ * @param shown The values of the shown candles, the oldest first; NaN while the indicator warms up.
  */
-std::vector<double> rsiColumns(std::span<const double> values) {
-    constexpr auto STRIDE = static_cast<std::size_t>(CANDLE_GAP + 1);
-    std::vector<double> columns;
-    columns.reserve(values.size() * STRIDE);
+std::string rsiLine(std::span<const double> shown) {
+    double low = std::numeric_limits<double>::infinity();
+    double high = -std::numeric_limits<double>::infinity();
 
-    for (std::size_t k = 0; k < values.size(); ++k) {
-        columns.push_back(values[k]);
-
-        if (k + 1 == values.size()) {
-            break;
-        }
-
-        for (std::size_t step = 1; step < STRIDE; ++step) {
-            columns.push_back(std::isfinite(values[k]) && std::isfinite(values[k + 1])
-                                  ? values[k] + (values[k + 1] - values[k]) * static_cast<double>(step) /
-                                                    static_cast<double>(STRIDE)
-                                  : dxfeed::candle_chart_tui::NOT_A_NUMBER);
+    for (const auto value : shown) {
+        if (std::isfinite(value)) {
+            low = std::min(low, value);
+            high = std::max(high, value);
         }
     }
 
-    return columns;
+    const auto newest = shown.empty() ? dxfeed::candle_chart_tui::NOT_A_NUMBER : shown.back();
+
+    if (!std::isfinite(newest) || !std::isfinite(low)) {
+        return std::format("RSI({}) -", RSI_PERIOD);
+    }
+
+    return std::format("RSI({}) {:.1f} {} | on screen {:.1f} .. {:.1f} | bars from {:.0f}, >{:.0f} overbought, "
+                       "<{:.0f} oversold",
+                       RSI_PERIOD, newest, rsiZone(newest), low, high, RSI_MIDDLE, RSI_OVERBOUGHT, RSI_OVERSOLD);
+}
+
+/// The caption of the MACD panel: the line, the signal and the histogram (the bars) of the newest candle.
+std::string macdLine(const dxfeed::candle_chart_tui::Macd &macd) {
+    if (macd.histogram.empty() || !std::isfinite(macd.histogram.back())) {
+        return std::format("MACD({},{},{}) -", MACD_FAST, MACD_SLOW, MACD_SIGNAL);
+    }
+
+    return std::format("MACD({},{},{}) line {}  signal {}  histogram {} | the line is {} the signal", MACD_FAST,
+                       MACD_SLOW, MACD_SIGNAL, macdNumber(macd.line.back()), macdNumber(macd.signal.back()),
+                       macdNumber(macd.histogram.back()), macd.histogram.back() < 0.0 ? "below" : "above");
 }
 
 /**
@@ -291,11 +321,14 @@ class Presentation final {
     bool ascii_;
     dxfeed::tui::ModelFeeder<CandleView> feeder_{};
     portals::ManagedModel<CandleView> model_{};
-    dxfeed::tui::ModelFeeder<RsiPoint> rsiFeeder_{};
-    portals::ManagedModel<RsiPoint> rsiModel_{};
     portals::ui::Ref<portals::Label> title_{};
     portals::ui::Ref<portals::LineEdit> symbolEdit_{};
     portals::ui::Ref<portals::LineEdit> periodEdit_{};
+    // The models of the fields: a field publishes its text to its model on Enter (EditMode::EXPLICIT).
+    portals::ManagedState<std::string> symbolText_{};
+    portals::ManagedState<std::string> periodText_{};
+    std::string symbolInput_{};
+    std::string periodInput_{};
     portals::ui::Ref<portals::Label> status_{};
     portals::ui::Ref<portals::Label> last_{};
     portals::ui::Ref<portals::Column> charts_{};
@@ -353,7 +386,6 @@ class Presentation final {
             view_ = *changed;
         } else if (visible == visible_) {
             feeder_.flush();
-            rsiFeeder_.flush();
 
             return;
         }
@@ -387,6 +419,7 @@ class Presentation final {
         for (std::size_t i = first; i < candles.size(); ++i) {
             auto view = toView(candles[i]);
             view.histogram = macd.histogram[i];
+            view.rsi = rsi[i];
 
             if (view.prices) {
                 low = std::min(low, view.prices->low);
@@ -396,29 +429,14 @@ class Presentation final {
             rows.push_back({{static_cast<std::uint64_t>(i - first) + 1, 1}, view});
         }
 
-        std::vector<portals::ModelRow<RsiPoint>> rsiRows;
-        const auto columns = rsiColumns(std::span{rsi}.subspan(first));
-        rsiRows.reserve(columns.size());
-
-        for (const auto value : columns) {
-            rsiRows.push_back({{static_cast<std::uint64_t>(rsiRows.size()) + 1, 1}, RsiPoint{value}});
-        }
-
         feeder_.publish(std::move(rows));
-        rsiFeeder_.publish(std::move(rsiRows));
 
         low_ = low;
         high_ = high;
         showStatus();
         last_.text() = dxfeed::tui::clean(lastLine());
-
-        const auto newest = candles.empty() ? dxfeed::candle_chart_tui::NOT_A_NUMBER : rsi.back();
-
-        rsiCaption_.text() = std::isfinite(newest) ? std::format("RSI({}) {:.1f}", RSI_PERIOD, newest)
-                                                   : std::format("RSI({}) -", RSI_PERIOD);
-        macdCaption_.text() = std::format("MACD({},{},{}) hist {}", MACD_FAST, MACD_SLOW, MACD_SIGNAL,
-                                          dxfeed::tui::number(candles.empty() ? dxfeed::candle_chart_tui::NOT_A_NUMBER
-                                                                              : macd.histogram.back()));
+        rsiCaption_.text() = rsiLine(std::span{rsi}.subspan(first));
+        macdCaption_.text() = macdLine(macd);
         scale_.text() = timeScale(std::span{candles}.subspan(first), width, intraday());
     }
 
@@ -463,18 +481,21 @@ class Presentation final {
                            dxfeed::tui::number(last.close), dxfeed::tui::volume(last.volume));
     }
 
-    /// Puts the applied values into the fields.
+    /// Puts the applied values into the models of the fields, and so into the fields.
     void showFields() {
-        symbolEdit_.text() = symbol_;
-        periodEdit_.text() = PERIODS.at(periodIndex_).label;
+        (void)symbolText_.set(symbol_);
+        (void)periodText_.set(std::string{PERIODS.at(periodIndex_).label});
     }
 
-    /// Subscribes to what the fields say; an invalid input is reported in the status line and changes nothing.
+    /// Subscribes to what the fields published; an invalid input is reported in the status line and changes nothing.
     void apply() {
-        auto parts = splitPeriod(dxfeed::ui::trim(dxfeed::tui::fieldText(symbolEdit_)));
+        if (!controller_) {
+            return;
+        }
+
+        auto parts = splitPeriod(dxfeed::ui::trim(symbolInput_));
         // The period that the symbol carries (AAPL{=1m}) wins over the field.
-        const auto label =
-            parts.period ? dxfeed::ui::trim(*parts.period) : dxfeed::ui::trim(dxfeed::tui::fieldText(periodEdit_));
+        const auto label = parts.period ? dxfeed::ui::trim(*parts.period) : dxfeed::ui::trim(periodInput_);
         const auto index = findPeriod(label);
 
         if (parts.symbol.empty()) {
@@ -483,11 +504,15 @@ class Presentation final {
             notice_ = std::format("Unknown period '{}'; use 1m, 5m, 15m, 1h, 1D or 1W", label);
         } else {
             notice_.clear();
-            symbol_ = parts.symbol;
-            periodIndex_ = *index;
-            controller_->subscribe(symbol_, periodIndex_);
-            showFields();
-            focusCharts_ = true;
+
+            // The models also deliver their first values and the values that showFields() puts: nothing to change.
+            if (parts.symbol != symbol_ || *index != periodIndex_) {
+                symbol_ = parts.symbol;
+                periodIndex_ = *index;
+                controller_->subscribe(symbol_, periodIndex_);
+                showFields();
+                focusCharts_ = true;
+            }
         }
 
         showStatus();
@@ -519,7 +544,8 @@ class Presentation final {
             return true;
         }
 
-        const bool inField = dxfeed::tui::hasFocus(*app_, symbolEdit_) || dxfeed::tui::hasFocus(*app_, periodEdit_);
+        const bool inSymbol = dxfeed::tui::hasFocus(*app_, symbolEdit_);
+        const bool inField = inSymbol || dxfeed::tui::hasFocus(*app_, periodEdit_);
 
         if (dxfeed::tui::isPlainKey(event, portals::InputKey::ESCAPE)) {
             if (!inField) {
@@ -528,9 +554,19 @@ class Presentation final {
                 return true;
             }
 
-            notice_.clear();
-            showFields();
-            showStatus();
+            const auto applied = inSymbol ? symbol_ : std::string{PERIODS.at(periodIndex_).label};
+
+            if (dxfeed::tui::draftText(inSymbol ? symbolEdit_ : periodEdit_) != applied) {
+                // Esc in an edited field: the model gets the applied value back, and the field itself drops the draft
+                // for the model (the focus stays in the field).
+                notice_.clear();
+                showFields();
+                showStatus();
+
+                return false;
+            }
+
+            // Esc in a field that shows the applied value: back to the charts.
             (void)app_->router().setFocus(charts_.node());
 
             return true;
@@ -582,10 +618,12 @@ class Presentation final {
         app_ = &app;
         model_ = dxfeed::tui::take(owner.model<CandleView>(feeder_.initial()), "make the model");
         feeder_.bind(model_);
-        rsiModel_ = dxfeed::tui::take(owner.model<RsiPoint>(rsiFeeder_.initial()), "make the model of RSI");
-        rsiFeeder_.bind(rsiModel_);
 
-        const std::string periodLabel = PERIODS.at(periodIndex_).label;
+        symbolInput_ = symbol_;
+        periodInput_ = PERIODS.at(periodIndex_).label;
+        symbolText_ = dxfeed::tui::take(owner.state(symbolInput_), "make the model of the symbol");
+        periodText_ = dxfeed::tui::take(owner.state(periodInput_), "make the model of the period");
+
         const auto glyphs = ascii_ ? ChartGlyphSet::ASCII : ChartGlyphSet::BOX_DRAWING;
         // The options are filled member by member: a partial designated initializer trips -Wmissing-field-initializers.
         ChartOptions priceOptions;
@@ -596,15 +634,9 @@ class Presentation final {
         // A volume bar is a candle from zero to the volume, so that the chart draws a filled column.
         ChartOptions volumeOptions = priceOptions;
         volumeOptions.rising = CellStyle{RgbColor{90, 130, 210}, {}, false, false, false};
-        // The bars of MACD are drawn in the same way, the colour of a bar is the sign of the value.
+        // The bars of MACD (from zero) and RSI (from 50) are drawn in the same way, the colour of a bar is its side.
         ChartOptions macdOptions = priceOptions;
-        // RSI is a line with a fixed scale; the chart ignores candle_gap in this mode (see rsiColumns).
-        ChartOptions rsiOptions;
-        rsiOptions.mode = ChartMode::LINE;
-        rsiOptions.y_range = ChartRange{0.0, 100.0};
-        rsiOptions.width_policy = app.widthPolicy();
-        rsiOptions.glyph_set = glyphs;
-        rsiOptions.line = CellStyle{RgbColor{200, 150, 240}, {}, false, false, false};
+        ChartOptions rsiOptions = priceOptions;
 
         ui::ChartConfig<CandleView> priceConfig;
         priceConfig.options = priceOptions;
@@ -612,7 +644,7 @@ class Presentation final {
         volumeConfig.options = volumeOptions;
         ui::ChartConfig<CandleView> macdConfig;
         macdConfig.options = macdOptions;
-        ui::ChartConfig<RsiPoint> rsiConfig;
+        ui::ChartConfig<CandleView> rsiConfig;
         rsiConfig.options = rsiOptions;
 
         // clang-format off
@@ -621,9 +653,9 @@ class Presentation final {
                       dxfeed::tui::titleStyle()),
             ui::hbox(
                 ui::label("Symbol ", dxfeed::tui::dimStyle()),
-                ui::lineEdit(symbolEdit_, std::string_view{symbol_}, dxfeed::tui::inputConfig()).width(18),
+                ui::lineEdit(symbolEdit_, symbolText_, dxfeed::tui::inputConfig()).width(18),
                 ui::label("  Period ", dxfeed::tui::dimStyle()),
-                ui::lineEdit(periodEdit_, std::string_view{periodLabel}, dxfeed::tui::inputConfig()).width(8)),
+                ui::lineEdit(periodEdit_, periodText_, dxfeed::tui::inputConfig()).width(8)),
             ui::label(status_, "Starting...", dxfeed::tui::statusStyle()),
             ui::label(last_, "", dxfeed::tui::accentStyle()),
             ui::vbox(charts_, LinearOptions{},
@@ -641,7 +673,7 @@ class Presentation final {
                                    volumeConfig)).flexY(1),
                 ui::vbox(rsiPanel_, LinearOptions{},
                     ui::label(rsiCaption_, "", dxfeed::tui::dimStyle()),
-                    ui::vbox(ui::chart(rsiModel_, rsiPoint, rsiConfig)).flexY(1)).flexY(1).visible(false),
+                    ui::vbox(ui::chart(model_, rsiBar, rsiConfig)).flexY(1)).flexY(1).visible(false),
                 ui::vbox(macdPanel_, LinearOptions{},
                     ui::label(macdCaption_, "", dxfeed::tui::dimStyle()),
                     ui::vbox(ui::chart(model_, histogramBar, macdConfig)).flexY(1)).flexY(1).visible(false)).flexY(1),
@@ -664,6 +696,19 @@ class Presentation final {
                               return handleInput(event);
                           }),
                           "handle the keys");
+        // Enter publishes the text of a field to its model; the scene delivers every new value here.
+        dxfeed::tui::take(scene.observe(symbolText_,
+                                        [this](const std::string &text) {
+                                            symbolInput_ = text;
+                                            apply();
+                                        }),
+                          "observe the symbol");
+        dxfeed::tui::take(scene.observe(periodText_,
+                                        [this](const std::string &text) {
+                                            periodInput_ = text;
+                                            apply();
+                                        }),
+                          "observe the period");
 
         controller_ = std::make_unique<FeedController>();
         controller_->subscribe(symbol_, periodIndex_);
@@ -675,13 +720,6 @@ class Presentation final {
         return {};
     }
 
-    /// Called when the editing of a field ends: Enter applies the fields, losing the focus does not.
-    void editingFinished(const portals::EditingFinishedEvent &event) {
-        if (event.reason == portals::EditingFinishedReason::ENTER) {
-            apply();
-        }
-    }
-
     /// Stops the timer and closes the feed before the scene retires its model.
     void stop() {
         if (task_) {
@@ -691,14 +729,6 @@ class Presentation final {
         controller_.reset();
         task_.reset();
         chartsStop_.reset();
-    }
-
-    [[nodiscard]] const portals::ui::Ref<portals::LineEdit> &symbolEdit() const {
-        return symbolEdit_;
-    }
-
-    [[nodiscard]] const portals::ui::Ref<portals::LineEdit> &periodEdit() const {
-        return periodEdit_;
     }
 };
 
@@ -715,12 +745,6 @@ int run(std::string symbol, std::size_t periodIndex, bool ascii) {
 
     // clang-format off
     scene
-        | ui::onEditingFinished(presentation->symbolEdit(), [presentation](const EditingFinishedEvent &event) {
-              presentation->editingFinished(event);
-          })
-        | ui::onEditingFinished(presentation->periodEdit(), [presentation](const EditingFinishedEvent &event) {
-              presentation->editingFinished(event);
-          })
         | ui::configure([presentation](ManagedScene &owner, Application &app) {
               return presentation->configure(owner, app);
           });

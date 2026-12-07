@@ -222,6 +222,11 @@ class Presentation final {
     portals::ui::Ref<portals::Label> title_{};
     portals::ui::Ref<portals::LineEdit> symbolEdit_{};
     portals::ui::Ref<portals::LineEdit> hoursEdit_{};
+    // The models of the fields: a field publishes its text to its model on Enter (EditMode::EXPLICIT).
+    portals::ManagedState<std::string> symbolText_{};
+    portals::ManagedState<std::string> hoursText_{};
+    std::string symbolInput_{};
+    std::string hoursInput_{};
     portals::ui::Ref<portals::Label> status_{};
     portals::ui::Ref<portals::VirtualTable<TradeRow>> table_{};
     portals::Application *app_{};
@@ -285,16 +290,20 @@ class Presentation final {
         status_.text() = dxfeed::tui::clean(line);
     }
 
-    /// Puts the applied values into the fields.
+    /// Puts the applied values into the models of the fields, and so into the fields.
     void showFields() {
-        symbolEdit_.text() = symbol_;
-        hoursEdit_.text() = std::to_string(history_.count());
+        (void)symbolText_.set(symbol_);
+        (void)hoursText_.set(std::to_string(history_.count()));
     }
 
-    /// Subscribes to what the fields say; an invalid input is reported in the status line and changes nothing.
+    /// Subscribes to what the fields published; an invalid input is reported in the status line and changes nothing.
     void apply() {
-        const auto symbol = dxfeed::ui::trim(dxfeed::tui::fieldText(symbolEdit_));
-        const auto hoursText = dxfeed::ui::trim(dxfeed::tui::fieldText(hoursEdit_));
+        if (!controller_) {
+            return;
+        }
+
+        const auto symbol = dxfeed::ui::trim(symbolInput_);
+        const auto hoursText = dxfeed::ui::trim(hoursInput_);
         const auto hours = parseHours(hoursText);
 
         if (symbol.empty()) {
@@ -303,11 +312,15 @@ class Presentation final {
             notice_ = std::format("Hours must be a whole number from 1 to {}, not '{}'", MAX_HISTORY_HOURS, hoursText);
         } else {
             notice_.clear();
-            symbol_ = symbol;
-            history_ = *hours;
-            controller_->subscribe(symbol_, history_);
-            showFields();
-            focusTable_ = true;
+
+            // The models also deliver their first values and the values that showFields() puts: nothing to change.
+            if (symbol != symbol_ || *hours != history_) {
+                symbol_ = symbol;
+                history_ = *hours;
+                controller_->subscribe(symbol_, history_);
+                showFields();
+                focusTable_ = true;
+            }
         }
 
         showStatus();
@@ -321,7 +334,8 @@ class Presentation final {
             return true;
         }
 
-        const bool inField = dxfeed::tui::hasFocus(*app_, symbolEdit_) || dxfeed::tui::hasFocus(*app_, hoursEdit_);
+        const bool inSymbol = dxfeed::tui::hasFocus(*app_, symbolEdit_);
+        const bool inField = inSymbol || dxfeed::tui::hasFocus(*app_, hoursEdit_);
 
         if (dxfeed::tui::isPlainKey(event, portals::InputKey::ESCAPE)) {
             if (!inField) {
@@ -330,9 +344,19 @@ class Presentation final {
                 return true;
             }
 
-            notice_.clear();
-            showFields();
-            showStatus();
+            const auto applied = inSymbol ? symbol_ : std::to_string(history_.count());
+
+            if (dxfeed::tui::draftText(inSymbol ? symbolEdit_ : hoursEdit_) != applied) {
+                // Esc in an edited field: the model gets the applied value back, and the field itself drops the draft
+                // for the model (the focus stays in the field).
+                notice_.clear();
+                showFields();
+                showStatus();
+
+                return false;
+            }
+
+            // Esc in a field that shows the applied value: back to the table.
             (void)app_->router().setFocus(table_.node());
 
             return true;
@@ -361,7 +385,11 @@ class Presentation final {
         model_ = dxfeed::tui::take(owner.model<TradeRow>(feeder_.initial()), "make the model");
         feeder_.bind(model_);
 
-        const auto hoursText = std::to_string(history_.count());
+        symbolInput_ = symbol_;
+        hoursInput_ = std::to_string(history_.count());
+        symbolText_ = dxfeed::tui::take(owner.state(symbolInput_), "make the model of the symbol");
+        hoursText_ = dxfeed::tui::take(owner.state(hoursInput_), "make the model of the hours");
+
         const auto cell = dxfeed::tui::textCell(policy);
         const auto columns = dxfeed::tui::take(
             tableColumns(policy, tableColumn("Time", &TradeRow::time, cell, 13),
@@ -380,9 +408,9 @@ class Presentation final {
                       dxfeed::tui::titleStyle()),
             ui::hbox(
                 ui::label("Symbol ", dxfeed::tui::dimStyle()),
-                ui::lineEdit(symbolEdit_, std::string_view{symbol_}, dxfeed::tui::inputConfig()).width(18),
+                ui::lineEdit(symbolEdit_, symbolText_, dxfeed::tui::inputConfig()).width(18),
                 ui::label("  Hours ", dxfeed::tui::dimStyle()),
-                ui::lineEdit(hoursEdit_, std::string_view{hoursText}, dxfeed::tui::inputConfig()).width(8)),
+                ui::lineEdit(hoursEdit_, hoursText_, dxfeed::tui::inputConfig()).width(8)),
             ui::label(status_, "Starting...", dxfeed::tui::statusStyle()),
             ui::virtualTable(table_, model_, columns, std::move(tableConfig)).flexY());
         // clang-format on
@@ -395,6 +423,19 @@ class Presentation final {
                               return handleInput(event);
                           }),
                           "handle the keys");
+        // Enter publishes the text of a field to its model; the scene delivers every new value here.
+        dxfeed::tui::take(scene.observe(symbolText_,
+                                        [this](const std::string &text) {
+                                            symbolInput_ = text;
+                                            apply();
+                                        }),
+                          "observe the symbol");
+        dxfeed::tui::take(scene.observe(hoursText_,
+                                        [this](const std::string &text) {
+                                            hoursInput_ = text;
+                                            apply();
+                                        }),
+                          "observe the hours");
 
         controller_ = std::make_unique<FeedController>();
         controller_->subscribe(symbol_, history_);
@@ -406,13 +447,6 @@ class Presentation final {
         return {};
     }
 
-    /// Called when the editing of a field ends: Enter applies the fields, losing the focus does not.
-    void editingFinished(const portals::EditingFinishedEvent &event) {
-        if (event.reason == portals::EditingFinishedReason::ENTER) {
-            apply();
-        }
-    }
-
     /// Stops the timer and closes the feed before the scene retires its model.
     void stop() {
         if (task_) {
@@ -421,14 +455,6 @@ class Presentation final {
 
         controller_.reset();
         task_.reset();
-    }
-
-    [[nodiscard]] const portals::ui::Ref<portals::LineEdit> &symbolEdit() const {
-        return symbolEdit_;
-    }
-
-    [[nodiscard]] const portals::ui::Ref<portals::LineEdit> &hoursEdit() const {
-        return hoursEdit_;
     }
 };
 
@@ -445,12 +471,6 @@ int run(std::string symbol, std::chrono::hours history) {
 
     // clang-format off
     scene
-        | ui::onEditingFinished(presentation->symbolEdit(), [presentation](const EditingFinishedEvent &event) {
-              presentation->editingFinished(event);
-          })
-        | ui::onEditingFinished(presentation->hoursEdit(), [presentation](const EditingFinishedEvent &event) {
-              presentation->editingFinished(event);
-          })
         | ui::configure([presentation](ManagedScene &owner, Application &app) {
               return presentation->configure(owner, app);
           });

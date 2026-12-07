@@ -124,19 +124,23 @@ inline portals::ControlStyle inputStyle() {
     return style;
 }
 
-/// The configuration of an input field of a scene (see inputStyle()).
+/**
+ * The configuration of an input field of a scene (see inputStyle()). The field keeps what is typed as a draft and
+ * publishes it to its model on Enter only (EditMode::EXPLICIT); leaving the field keeps the draft.
+ */
 inline portals::ui::LineEditConfig inputConfig() {
     portals::ui::LineEditConfig config;
     config.options.style = inputStyle();
+    config.options.editMode = portals::EditMode::EXPLICIT;
 
     return config;
 }
 
-/// The text of an input field (the draft the user sees), or an empty text when the field is not available.
-inline std::string fieldText(const portals::ui::Ref<portals::LineEdit> &field) {
-    auto text = field.text().get();
+/// The draft of an input field (the text the user sees), or an empty text when the field is not available.
+inline std::string draftText(const portals::ui::Ref<portals::LineEdit> &field) {
+    const auto text = field.draftText().snapshot();
 
-    return text ? std::move(*text) : std::string{};
+    return text ? std::string{text->bytes()} : std::string{};
 }
 
 /// Whether the event is a press of the key without modifiers.
