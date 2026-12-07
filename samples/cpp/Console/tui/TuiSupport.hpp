@@ -21,6 +21,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 /**
@@ -110,6 +111,68 @@ inline portals::ControlStyle accentStyle() {
 /// Secondary text: captions and scales.
 inline portals::ControlStyle dimStyle() {
     return labelStyle(portals::CellStyle{portals::RgbColor{140, 145, 155}, {}, false, false, false});
+}
+
+/// An input field: light text on slate, on blue while it has the focus.
+inline portals::ControlStyle inputStyle() {
+    portals::ControlStyle style;
+    style.normal =
+        portals::CellStyle{portals::RgbColor{235, 238, 245}, portals::RgbColor{55, 60, 75}, false, false, false};
+    style.focused =
+        portals::CellStyle{portals::RgbColor{255, 255, 255}, portals::RgbColor{30, 60, 120}, false, false, false};
+
+    return style;
+}
+
+/// The configuration of an input field of a scene (see inputStyle()).
+inline portals::ui::LineEditConfig inputConfig() {
+    portals::ui::LineEditConfig config;
+    config.options.style = inputStyle();
+
+    return config;
+}
+
+/// The text of an input field (the draft the user sees), or an empty text when the field is not available.
+inline std::string fieldText(const portals::ui::Ref<portals::LineEdit> &field) {
+    auto text = field.text().get();
+
+    return text ? std::move(*text) : std::string{};
+}
+
+/// Whether the event is a press of the key without modifiers.
+inline bool isPlainKey(const portals::InputEvent &event, portals::InputKey key) {
+    const auto *press = std::get_if<portals::KeyEvent>(&event);
+
+    return press && press->key == key && press->action != portals::KeyAction::RELEASE && !press->modifiers.shift &&
+           !press->modifiers.alt && !press->modifiers.control && !press->modifiers.super;
+}
+
+/// Whether the event is Ctrl+C or F10: the keys that quit a sample wherever the focus is.
+inline bool isQuitEverywhere(const portals::InputEvent &event) {
+    if (isPlainKey(event, portals::InputKey::F10)) {
+        return true;
+    }
+
+    const auto *press = std::get_if<portals::KeyEvent>(&event);
+
+    return press && press->key == portals::InputKey::CHARACTER && press->action != portals::KeyAction::RELEASE &&
+           (press->scalar == U'c' || press->scalar == U'C') && press->modifiers.control && !press->modifiers.shift &&
+           !press->modifiers.alt && !press->modifiers.super;
+}
+
+/// The character of a typed text without Ctrl, Alt and Super (Portals delivers it as a text, not as a key), or zero.
+inline char32_t typedCharacter(const portals::InputEvent &event) {
+    const auto *typed = std::get_if<portals::TextInputEvent>(&event);
+
+    return typed && !typed->modifiers.alt && !typed->modifiers.control && !typed->modifiers.super ? typed->scalar
+                                                                                                    : char32_t{};
+}
+
+/// Whether the widget has the keyboard focus.
+template <class T> bool hasFocus(portals::Application &app, const portals::ui::Ref<T> &widget) {
+    const auto focused = app.router().focused();
+
+    return focused && focused->id() == widget.node().id();
 }
 
 /// The headings of a table: light bold text on slate.

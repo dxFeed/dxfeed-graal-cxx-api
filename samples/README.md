@@ -64,10 +64,27 @@ DXFeedTimeAndSalesTuiSample [symbol [hours]]
 DXFeedCandleChartTuiSample [symbol] [period] [--ascii]
 ```
 
-The symbol is `AAPL` by default. TimeAndSale is a time series, so the trades are requested for the last hour (`hours` sets
-another period); a symbol without trades in that time shows an empty table. The period of the candles is `1m`, `5m`, `15m`, `1h`, `1D` (by default) or `1W`; it can
-be a part of the symbol (`AAPL{=1m}`), and the keys 1-6 change it while the sample runs. `--ascii` draws the candles with
-ASCII characters. A line above the chart shows the last candle; a time scale under it shows the start of every few
-candles (the local time for a period shorter than a day, the date in UTC otherwise). The endpoint is set by `dxfeed.system.properties` of the working directory, as for the UI samples.
-Quit with q, Esc or Ctrl+C. Feed callbacks change a synchronized mailbox, and a timer of the Portals scheduler takes the
+The symbol is `AAPL` by default. TimeAndSale is a time series, so the trades are requested for the last hour
+(`hours` sets another period); a symbol without trades in that time shows an empty table. The period of the
+candles is `1m`, `5m`, `15m`, `1h`, `1D` (by default) or `1W`; it can be a part of the symbol (`AAPL{=1m}`).
+`--ascii` draws the candles with ASCII characters. A line above the chart shows the last candle; a time scale
+under it shows the start of every few candles (the local time for a period shorter than a day, the date in UTC
+otherwise). The endpoint is set by `dxfeed.system.properties` of the working directory, as for the UI samples.
+
+Both samples have input fields for their parameters: Symbol and Hours (the trades), Symbol and Period (the
+candles; the symbol may carry the period, `AAPL{=1m}`, and then it wins). Tab and Shift+Tab move the focus between
+the table or the charts and the fields, Enter applies the fields and returns the focus, Esc drops the changes. An
+invalid input (an empty symbol, hours that are not a whole positive number, an unknown period) is reported in the
+status line and leaves the subscription as it was. Portals offers a typed character to the scene before the
+focused field, so the scene keys work only while no field has the focus: q or Esc quit, and in the candle sample
+1-6 change the period (the Period field shows it) and `r` and `m` switch the indicators. Ctrl+C and F10 quit
+wherever the focus is.
+
+The candle sample has two indicators, both off at first, each in its own panel under the volume: RSI(14) of the
+closes (the smoothing of Wilder, a line on the scale 0..100) and the histogram of MACD(12,26,9) (the line minus the
+signal, bars from zero, green above it and red below). A caption over a panel shows the current value. They are
+computed over all the candles the sample holds, so the first columns are not empty when the history is long
+enough. The functions are in `Indicators.hpp` next to the sample and have a unit test.
+
+Feed callbacks change a synchronized mailbox, and a timer of the Portals scheduler takes the
 newest view ten times a second, so the samples sleep between the changes.

@@ -22,9 +22,11 @@ dxfcxx_ui_sample_runtime()
 
 dxfcxx_ui_add_sample(
         NAME ${PROJECT_NAME}
-        SOURCES src/main.cpp ../tui/TuiSupport.hpp
+        SOURCES src/main.cpp src/Indicators.hpp ../tui/TuiSupport.hpp
         LIBRARIES portals::core
-        TERMINAL)
+        TERMINAL
+        TEST_NAME DXFeedCandleChartTuiIndicatorsTest
+        TEST_SOURCES tests/IndicatorsTest.cpp)
 
 # The store and the mailbox of the UI sample (they depend neither on a GUI nor on dxFeed), the helpers of the terminal
 # samples and the common headers of the UI samples (<common/UiText.hpp>).

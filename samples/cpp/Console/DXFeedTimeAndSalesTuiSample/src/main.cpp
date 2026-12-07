@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <expected>
 #include <format>
 #include <iostream>
 #include <iterator>
@@ -45,6 +46,18 @@ constexpr portals::SchedulerTime REFRESH_PERIOD_MS = 100;
 constexpr std::chrono::hours DEFAULT_HISTORY{1};
 /// The longest period that can be asked for (ten years): the conversion to milliseconds cannot overflow.
 constexpr long long MAX_HISTORY_HOURS = 24LL * 366 * 10;
+
+/// The period from a text: a whole number of hours from 1 to MAX_HISTORY_HOURS, or nothing.
+std::optional<std::chrono::hours> parseHours(std::string_view text) {
+    long long hours{};
+    const auto [end, errorCode] = std::from_chars(text.data(), text.data() + text.size(), hours);
+
+    if (errorCode != std::errc{} || end != text.data() + text.size() || hours <= 0 || hours > MAX_HISTORY_HOURS) {
+        return std::nullopt;
+    }
+
+    return std::chrono::hours{hours};
+}
 
 /// A row of the table: the texts of a trade.
 struct TradeRow {
@@ -192,9 +205,14 @@ class FeedController final {
 };
 
 /**
- * The scene: a title, a status line and a table of the latest trades, the newest first. The feed threads change the
- * mailbox; a timer of the UI scheduler takes the view when it has changed and publishes it as a new snapshot of the model
- * of the table.
+ * The scene: a title, the fields of the parameters, a status line and a table of the latest trades, the newest first.
+ * The feed threads change the mailbox; a timer of the UI scheduler takes the view when it has changed and publishes
+ * it as a new snapshot of the model of the table.
+ *
+ * Keys: Tab and Shift+Tab move the focus between the table and the fields; Enter in a field applies both fields; Esc in
+ * a field drops the changes and returns the focus to the table; q or Esc with the focus on the table, and Ctrl+C or F10
+ * anywhere, quit. Portals offers a typed character to the scene before the focused widget, so the scene lets the
+ * characters pass while a field has the focus.
  */
 class Presentation final {
     std::string symbol_;
@@ -202,12 +220,24 @@ class Presentation final {
     dxfeed::tui::ModelFeeder<TradeRow> feeder_{};
     portals::ManagedModel<TradeRow> model_{};
     portals::ui::Ref<portals::Label> title_{};
+    portals::ui::Ref<portals::LineEdit> symbolEdit_{};
+    portals::ui::Ref<portals::LineEdit> hoursEdit_{};
     portals::ui::Ref<portals::Label> status_{};
     portals::ui::Ref<portals::VirtualTable<TradeRow>> table_{};
+    portals::Application *app_{};
     std::unique_ptr<FeedController> controller_{};
     std::unique_ptr<dxfeed::tui::PeriodicTask> task_{};
+    ViewState view_{};
+    std::string notice_{};
+    bool focusTable_{};
 
     void refresh() {
+        if (focusTable_) {
+            focusTable_ = false;
+            // A failure leaves the focus where it is: the user moves it with Tab.
+            (void)app_->router().setFocus(table_.node());
+        }
+
         const auto view = controller_->takeViewIfChanged();
 
         if (!view) {
@@ -216,35 +246,107 @@ class Presentation final {
             return;
         }
 
+        view_ = *view;
+
         std::vector<portals::ModelRow<TradeRow>> rows;
-        rows.reserve(view->rows.size());
+        rows.reserve(view_.rows.size());
 
         // The newest trade is the first row, so the table needs no scrolling. The id of a row is its position: the table
         // keeps the row of its first line by id, and the ids of the trades would move the view down as new trades come.
-        for (const auto &row : std::views::reverse(view->rows)) {
+        for (const auto &row : std::views::reverse(view_.rows)) {
             rows.push_back({{static_cast<std::uint64_t>(rows.size()) + 1, 1}, toTradeRow(row)});
         }
 
         feeder_.publish(std::move(rows));
+        showStatus();
+    }
 
+    /// The message about the last input, or else the state of the subscription.
+    void showStatus() {
         std::string line;
 
-        if (!controller_->error().empty()) {
+        if (!notice_.empty()) {
+            line = notice_;
+        } else if (!controller_->error().empty()) {
             line = controller_->error();
-        } else if (view->symbol.empty()) {
+        } else if (view_.symbol.empty()) {
             line = "No symbol";
-        } else if (view->rows.empty()) {
-            line = std::format("No trades of {} in the last {} h (the second argument sets the period in hours)",
-                               view->symbol, history_.count());
+        } else if (view_.rows.empty()) {
+            line = std::format("No trades of {} in the last {} h (the Hours field sets the period)", view_.symbol,
+                               history_.count());
         } else {
-            line = std::format("{}: {} trades", view->symbol, view->rows.size());
+            line = std::format("{}: {} trades", view_.symbol, view_.rows.size());
 
-            if (!view->description.empty()) {
-                line += " | " + view->description;
+            if (!view_.description.empty()) {
+                line += " | " + view_.description;
             }
         }
 
         status_.text() = dxfeed::tui::clean(line);
+    }
+
+    /// Puts the applied values into the fields.
+    void showFields() {
+        symbolEdit_.text() = symbol_;
+        hoursEdit_.text() = std::to_string(history_.count());
+    }
+
+    /// Subscribes to what the fields say; an invalid input is reported in the status line and changes nothing.
+    void apply() {
+        const auto symbol = dxfeed::ui::trim(dxfeed::tui::fieldText(symbolEdit_));
+        const auto hoursText = dxfeed::ui::trim(dxfeed::tui::fieldText(hoursEdit_));
+        const auto hours = parseHours(hoursText);
+
+        if (symbol.empty()) {
+            notice_ = "The symbol is empty";
+        } else if (!hours) {
+            notice_ = std::format("Hours must be a whole number from 1 to {}, not '{}'", MAX_HISTORY_HOURS, hoursText);
+        } else {
+            notice_.clear();
+            symbol_ = symbol;
+            history_ = *hours;
+            controller_->subscribe(symbol_, history_);
+            showFields();
+            focusTable_ = true;
+        }
+
+        showStatus();
+    }
+
+    /// The interceptor of the scene: it runs before the focused widget and returns true for the keys it takes.
+    std::expected<bool, portals::ManagedError> handleInput(const portals::InputEvent &event) {
+        if (dxfeed::tui::isQuitEverywhere(event)) {
+            app_->requestStop();
+
+            return true;
+        }
+
+        const bool inField = dxfeed::tui::hasFocus(*app_, symbolEdit_) || dxfeed::tui::hasFocus(*app_, hoursEdit_);
+
+        if (dxfeed::tui::isPlainKey(event, portals::InputKey::ESCAPE)) {
+            if (!inField) {
+                app_->requestStop();
+
+                return true;
+            }
+
+            notice_.clear();
+            showFields();
+            showStatus();
+            (void)app_->router().setFocus(table_.node());
+
+            return true;
+        }
+
+        const auto typed = dxfeed::tui::typedCharacter(event);
+
+        if (!inField && (typed == U'q' || typed == U'Q')) {
+            app_->requestStop();
+
+            return true;
+        }
+
+        return false;
     }
 
     public:
@@ -259,6 +361,7 @@ class Presentation final {
         model_ = dxfeed::tui::take(owner.model<TradeRow>(feeder_.initial()), "make the model");
         feeder_.bind(model_);
 
+        const auto hoursText = std::to_string(history_.count());
         const auto cell = dxfeed::tui::textCell(policy);
         const auto columns = dxfeed::tui::take(
             tableColumns(policy, tableColumn("Time", &TradeRow::time, cell, 13),
@@ -273,14 +376,25 @@ class Presentation final {
 
         // clang-format off
         return ui::vbox(LinearOptions{.padding = {.left = 1, .right = 1}},
-            ui::label(title_, "DXFeed Time & Sales | q, Esc or Ctrl+C: quit", dxfeed::tui::titleStyle()),
+            ui::label(title_, "DXFeed Time & Sales | Tab: fields | Enter: apply | Esc: back | q, Ctrl+C: quit",
+                      dxfeed::tui::titleStyle()),
+            ui::hbox(
+                ui::label("Symbol ", dxfeed::tui::dimStyle()),
+                ui::lineEdit(symbolEdit_, std::string_view{symbol_}, dxfeed::tui::inputConfig()).width(18),
+                ui::label("  Hours ", dxfeed::tui::dimStyle()),
+                ui::lineEdit(hoursEdit_, std::string_view{hoursText}, dxfeed::tui::inputConfig()).width(8)),
             ui::label(status_, "Starting...", dxfeed::tui::statusStyle()),
             ui::virtualTable(table_, model_, columns, std::move(tableConfig)).flexY());
         // clang-format on
     }
 
-    std::expected<void, portals::ManagedError> configure(portals::Application &app) {
+    std::expected<void, portals::ManagedError> configure(portals::ManagedScene &scene, portals::Application &app) {
+        app_ = &app;
         dxfeed::tui::take(app.router().setFocus(table_.node()), "focus the table");
+        dxfeed::tui::take(scene.onInput([this](const portals::InputEvent &event) {
+                              return handleInput(event);
+                          }),
+                          "handle the keys");
 
         controller_ = std::make_unique<FeedController>();
         controller_->subscribe(symbol_, history_);
@@ -292,6 +406,13 @@ class Presentation final {
         return {};
     }
 
+    /// Called when the editing of a field ends: Enter applies the fields, losing the focus does not.
+    void editingFinished(const portals::EditingFinishedEvent &event) {
+        if (event.reason == portals::EditingFinishedReason::ENTER) {
+            apply();
+        }
+    }
+
     /// Stops the timer and closes the feed before the scene retires its model.
     void stop() {
         if (task_) {
@@ -300,6 +421,14 @@ class Presentation final {
 
         controller_.reset();
         task_.reset();
+    }
+
+    [[nodiscard]] const portals::ui::Ref<portals::LineEdit> &symbolEdit() const {
+        return symbolEdit_;
+    }
+
+    [[nodiscard]] const portals::ui::Ref<portals::LineEdit> &hoursEdit() const {
+        return hoursEdit_;
     }
 };
 
@@ -316,9 +445,14 @@ int run(std::string symbol, std::chrono::hours history) {
 
     // clang-format off
     scene
-        | ui::onKey("q | Escape | Ctrl+C | F10", ui::quit)
-        | ui::configure([presentation](ManagedScene &, Application &app) {
-              return presentation->configure(app);
+        | ui::onEditingFinished(presentation->symbolEdit(), [presentation](const EditingFinishedEvent &event) {
+              presentation->editingFinished(event);
+          })
+        | ui::onEditingFinished(presentation->hoursEdit(), [presentation](const EditingFinishedEvent &event) {
+              presentation->editingFinished(event);
+          })
+        | ui::configure([presentation](ManagedScene &owner, Application &app) {
+              return presentation->configure(owner, app);
           });
     // clang-format on
     scene.onStop([presentation] {
@@ -343,7 +477,9 @@ int main(int argc, char *argv[]) {
                          "first. They are requested for the last hour; the second argument sets another period in\n"
                          "hours (a symbol without trades in that time shows an empty table). The endpoint is set by\n"
                          "dxfeed.system.properties of the working directory.\n"
-                         "Quit: q, Esc or Ctrl+C.\n";
+                         "The Symbol and Hours fields change both while the sample runs: Tab moves the focus to them,\n"
+                         "Enter applies, Esc drops the changes and returns to the table.\n"
+                         "Quit: q or Esc (the focus is on the table), Ctrl+C or F10.\n";
 
             return 0;
         }
@@ -353,17 +489,16 @@ int main(int argc, char *argv[]) {
 
     if (argc > 2) {
         const std::string_view text = argv[2];
-        long long hours{};
-        const auto [end, errorCode] = std::from_chars(text.data(), text.data() + text.size(), hours);
+        const auto hours = parseHours(text);
 
-        if (errorCode != std::errc{} || end != text.data() + text.size() || hours <= 0 || hours > MAX_HISTORY_HOURS) {
+        if (!hours) {
             std::cerr << "The period must be a whole number of hours from 1 to " << MAX_HISTORY_HOURS << ", not '"
                       << text << "'\n";
 
             return 2;
         }
 
-        history = std::chrono::hours{hours};
+        history = *hours;
     }
 
     try {
