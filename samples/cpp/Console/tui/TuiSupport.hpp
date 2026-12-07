@@ -129,7 +129,13 @@ inline std::string volume(double value) {
         return "-";
     }
 
-    auto text = std::trunc(value) == value ? std::format("{:.0f}", value) : std::format("{:.2f}", value);
+    auto text = std::format("{:.2f}", value);
+
+    // The decimals are compared as text: -Wfloat-equal forbids comparing the value with its integral part.
+    if (text.ends_with(".00")) {
+        text.resize(text.size() - 3);
+    }
+
     const std::size_t digitsBegin = text.starts_with('-') ? 1U : 0U;
     const auto point = text.find('.');
 
