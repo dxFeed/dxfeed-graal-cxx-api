@@ -51,8 +51,10 @@ using namespace std::literals;
  * orders, moving prices), so it runs offline. With an address it shows the book of the feed. The sample runs until
  * Ctrl+C or until --duration has passed.
  *
- * In a terminal the book is redrawn in place with ANSI escape sequences. When the output is not a terminal (a file, a
- * pipe), the sample prints the book as plain text at most once per second.
+ * In a terminal the book is redrawn in place with ANSI escape sequences, in colors, with a status line: the state of
+ * the book (crossed or locked prices are possible when it mixes sources), the order counts, the updates per second and
+ * the spread. When the output is not a terminal (a file, a pipe), the sample prints the book as plain text at most once
+ * per second.
  *
  * OrderBookModel is used in runOnline and runOffline; BookSimulation and BookPublisher only feed the offline mode.
  */
@@ -210,7 +212,8 @@ class Screen {
             frame += "\x1b[J";
         } else {
             for (const auto &line : lines) {
-                frame += line + "\n";
+                // The columns are padded with spaces; the plain text has no trailing ones.
+                frame += line.substr(0, line.find_last_not_of(' ') + 1) + "\n";
             }
 
             frame += "\n";
@@ -330,60 +333,174 @@ std::string formatPrice(double price, int decimals) {
     return out.str();
 }
 
-std::string formatBid(const Order *order, int decimals) {
+constexpr std::size_t BOOK_WIDTH = SIDE_COLUMN * 2 + 3;
+
+/*
+ * The colors of the book in a terminal (SGR escape sequences); without a terminal all of them are empty and the book is
+ * plain text. A row may have a background: the colored parts inside it reset only the foreground, and each line ends
+ * with a full reset.
+ */
+class Style {
+    bool on_{};
+
+    public:
+    explicit Style(bool on) : on_(on) {
+    }
+
+    bool isOn() const {
+        return on_;
+    }
+
+    // The text in the given foreground (and intensity); the background of the row stays.
+    std::string paint(std::string_view codes, const std::string &text) const {
+        return on_ ? "\x1b[" + std::string(codes) + "m" + text + "\x1b[22;39m" : text;
+    }
+
+    // A bar: the text padded to the width, in the given colors and background.
+    std::string bar(std::string_view codes, const std::string &text, std::size_t width) const {
+        return on_ ? "\x1b[" + std::string(codes) + "m" + fit(text, width, false) + "\x1b[0m" : text;
+    }
+
+    // The start of a row with a background: every other row is a little lighter, so that a row is easy to follow.
+    std::string rowStart(std::size_t row) const {
+        return on_ && row % 2 == 1 ? "\x1b[48;5;236m" : "";
+    }
+
+    std::string rowEnd() const {
+        return on_ ? "\x1b[0m" : "";
+    }
+
+    // A price that crosses the other side: black on yellow, then the background of the row again.
+    std::string crossed(const std::string &text, std::size_t row) const {
+        return on_ ? "\x1b[30;43m" + text + "\x1b[39;49m" + rowStart(row) : text;
+    }
+};
+
+// The color of a scope, the same for the source name and the scope letter: composite, regional, aggregate, order.
+std::string_view scopeColor(const Scope &scope) {
+    switch (scopeChar(scope)) {
+    case 'C':
+        return "35";
+    case 'R':
+        return "36";
+    case 'A':
+        return "33";
+    default:
+        return "39";
+    }
+}
+
+std::string formatBid(const Order *order, int decimals, bool crosses, std::size_t row, const Style &style) {
     if (order == nullptr) {
         return std::string(SIDE_COLUMN, ' ');
     }
 
-    return fit(order->getSource().name(), SOURCE_COLUMN, false) + " " +
-           fit(std::string(1, exchangeChar(order->getExchangeCode())), 2, true) + " " + scopeChar(order->getScope()) +
-           " " + fit(formatNumber(order->getSize()), SIZE_COLUMN, true) + " " +
-           fit(formatPrice(order->getPrice(), decimals), PRICE_COLUMN, true);
+    const auto color = scopeColor(order->getScope());
+    const auto price = fit(formatPrice(order->getPrice(), decimals), PRICE_COLUMN, true);
+
+    return style.paint(color, fit(order->getSource().name(), SOURCE_COLUMN, false)) + " " +
+           fit(std::string(1, exchangeChar(order->getExchangeCode())), 2, true) + " " +
+           style.paint(color, std::string(1, scopeChar(order->getScope()))) + " " +
+           fit(formatNumber(order->getSize()), SIZE_COLUMN, true) + " " +
+           (crosses ? style.crossed(price, row) : style.paint("1;32", price));
 }
 
-std::string formatAsk(const Order *order, int decimals) {
+std::string formatAsk(const Order *order, int decimals, bool crosses, std::size_t row, const Style &style) {
     if (order == nullptr) {
-        return "";
+        return std::string(SIDE_COLUMN, ' ');
     }
 
-    return fit(formatPrice(order->getPrice(), decimals), PRICE_COLUMN, false) + " " +
-           fit(formatNumber(order->getSize()), SIZE_COLUMN, true) + " " + scopeChar(order->getScope()) + " " +
-           fit(std::string(1, exchangeChar(order->getExchangeCode())), 2, false) + " " + order->getSource().name();
+    const auto color = scopeColor(order->getScope());
+    const auto price = fit(formatPrice(order->getPrice(), decimals), PRICE_COLUMN, false);
+
+    return (crosses ? style.crossed(price, row) : style.paint("1;31", price)) + " " +
+           fit(formatNumber(order->getSize()), SIZE_COLUMN, true) + " " +
+           style.paint(color, std::string(1, scopeChar(order->getScope()))) + " " +
+           fit(std::string(1, exchangeChar(order->getExchangeCode())), 2, false) + " " +
+           style.paint(color, fit(order->getSource().name(), SOURCE_COLUMN, false));
 }
 
-std::vector<std::string> formatBook(const BookView &view, const Options &options, const std::string &feedName) {
-    const auto rule = std::string(SIDE_COLUMN * 2 + 3, '-');
+// The state of the book for the status line: no orders on a side yet, the best bid above the best ask (possible when
+// the book mixes sources), the best prices equal, or a normal book.
+std::string bookState(const BookView &view) {
+    if (view.buy.empty() || view.sell.empty()) {
+        return "WAITING";
+    }
+
+    const auto bid = view.buy.front()->getPrice();
+    const auto ask = view.sell.front()->getPrice();
+
+    return bid > ask ? "CROSSED" : !(bid < ask) ? "LOCKED" : "LIVE";
+}
+
+std::string_view stateColor(const std::string &state) {
+    return state == "LIVE" ? "1;97;42" : state == "WAITING" ? "1;97;100" : "1;30;43";
+}
+
+std::vector<std::string> formatBook(const BookView &view, const Options &options, const std::string &feedName,
+                                    double updatesPerSecond, const Style &style) {
+    const auto rule = std::string(BOOK_WIDTH, '-');
     std::vector<std::string> lines{};
 
-    lines.push_back("Order book of " + options.symbol + " from " + feedName + ": filter " + toString(options.filter) +
-                    ", lot size " + std::to_string(options.lotSize));
-    lines.push_back(std::to_string(view.buyCount) + " buy and " + std::to_string(view.sellCount) + " sell orders, " +
-                    std::to_string(view.updates) + " updates. Ctrl+C to exit.");
-    lines.push_back(rule);
-    lines.push_back(fit("BID", SIDE_COLUMN, true) + MIDDLE + "ASK");
-    lines.push_back(fit("Source", SOURCE_COLUMN, false) + " EX S " + fit("Size", SIZE_COLUMN, true) + " " +
-                    fit("Price", PRICE_COLUMN, true) + MIDDLE + fit("Price", PRICE_COLUMN, false) + " " +
-                    fit("Size", SIZE_COLUMN, true) + " S EX Source");
-    lines.push_back(rule);
+    const auto addRule = [&] {
+        if (!style.isOn()) {
+            lines.push_back(rule);
+        }
+    };
+
+    // In a terminal the bars start with a space; the plain text starts at the first column.
+    const std::string indent = style.isOn() ? " " : "";
+
+    lines.push_back(style.bar("1;97;44",
+                              indent + "Order book of " + options.symbol + " from " + feedName + ": filter " +
+                                  toString(options.filter) + ", lot size " + std::to_string(options.lotSize),
+                              BOOK_WIDTH));
+    addRule();
+    lines.push_back(style.bar("1;97;42", fit("BID ", SIDE_COLUMN, true), SIDE_COLUMN) +
+                    style.bar("1;97;100", MIDDLE, 3) + style.bar("1;97;41", " ASK", SIDE_COLUMN));
+    lines.push_back(style.bar("1;97;100",
+                              fit("Source", SOURCE_COLUMN, false) + " EX S " + fit("Size", SIZE_COLUMN, true) + " " +
+                                  fit("Price", PRICE_COLUMN, true) + MIDDLE + fit("Price", PRICE_COLUMN, false) + " " +
+                                  fit("Size", SIZE_COLUMN, true) + " S EX Source",
+                              BOOK_WIDTH));
+    addRule();
 
     const auto decimals = priceDecimals(view);
+    const auto bestBid = view.buy.empty() ? std::nan("") : view.buy.front()->getPrice();
+    const auto bestAsk = view.sell.empty() ? std::nan("") : view.sell.front()->getPrice();
 
     for (std::size_t i = 0; i < options.depth; i++) {
         const auto *bid = i < view.buy.size() ? view.buy[i].get() : nullptr;
         const auto *ask = i < view.sell.size() ? view.sell[i].get() : nullptr;
+        // NaN compares false: nothing crosses an empty side.
+        const auto bidCrosses = bid != nullptr && bid->getPrice() >= bestAsk;
+        const auto askCrosses = ask != nullptr && ask->getPrice() <= bestBid;
 
-        lines.push_back(formatBid(bid, decimals) + MIDDLE + formatAsk(ask, decimals));
+        lines.push_back(style.rowStart(i) + formatBid(bid, decimals, bidCrosses, i, style) + MIDDLE +
+                        formatAsk(ask, decimals, askCrosses, i, style) + style.rowEnd());
     }
 
-    lines.push_back(rule);
+    addRule();
 
-    std::string spread = "-";
+    const auto state = bookState(view);
+    const auto spread =
+        view.buy.empty() || view.sell.empty() ? std::string("-") : formatPrice(bestAsk - bestBid, decimals);
+    std::ostringstream rate{};
 
-    if (!view.buy.empty() && !view.sell.empty()) {
-        spread = formatPrice(view.sell.front()->getPrice() - view.buy.front()->getPrice(), decimals);
-    }
+    rate << std::fixed << std::setprecision(0) << updatesPerSecond;
 
-    lines.push_back("Spread: " + spread + ". Scope (S): C composite, R regional, A aggregate, O order.");
+    lines.push_back((style.isOn() ? style.bar(stateColor(state), " " + state, 9) : state + ":") +
+                    style.bar("30;47",
+                              " " + std::to_string(view.buyCount) + " buy and " + std::to_string(view.sellCount) +
+                                  " sell orders, " + std::to_string(view.updates) + " updates (" + rate.str() +
+                                  "/s), spread " + spread,
+                              BOOK_WIDTH - 9));
+    // The legend of the scope column (S) and of the highlighted prices.
+    lines.push_back(style.paint(scopeColor(Scope::COMPOSITE), "C composite") + ", " +
+                    style.paint(scopeColor(Scope::REGIONAL), "R regional") + ", " +
+                    style.paint(scopeColor(Scope::AGGREGATE), "A aggregate") + ", " +
+                    style.paint(scopeColor(Scope::ORDER), "O order") +
+                    (style.isOn() ? ", " + style.crossed("crossed price", 0) : "") + ". Ctrl+C to exit.");
 
     return lines;
 }
@@ -396,22 +513,39 @@ class BookPrinter {
     const Screen &screen_;
     const Options &options_;
     std::string feedName_;
+    Style style_;
     std::uint64_t drawnUpdates_{};
     std::chrono::steady_clock::time_point lastDraw_{};
+    // The rate of the updates, measured over about a second.
+    std::chrono::steady_clock::time_point rateStart_{std::chrono::steady_clock::now()};
+    std::uint64_t rateStartUpdates_{};
+    double updatesPerSecond_{};
+
+    void measureRate(std::uint64_t updates, std::chrono::steady_clock::time_point now) {
+        const std::chrono::duration<double> elapsed = now - rateStart_;
+
+        if (elapsed.count() >= 1.0) {
+            updatesPerSecond_ = static_cast<double>(updates - rateStartUpdates_) / elapsed.count();
+            rateStart_ = now;
+            rateStartUpdates_ = updates;
+        }
+    }
 
     public:
     BookPrinter(const Screen &screen, const Options &options, std::string feedName)
-        : screen_(screen), options_(options), feedName_(std::move(feedName)) {
+        : screen_(screen), options_(options), feedName_(std::move(feedName)), style_(screen.isInteractive()) {
     }
 
     void draw(const BookView &view, bool force = false) {
         const auto now = std::chrono::steady_clock::now();
 
+        measureRate(view.updates, now);
+
         if (!force && (view.updates == drawnUpdates_ || (!screen_.isInteractive() && now - lastDraw_ < 1s))) {
             return;
         }
 
-        screen_.draw(formatBook(view, options_, feedName_));
+        screen_.draw(formatBook(view, options_, feedName_, updatesPerSecond_, style_));
         drawnUpdates_ = view.updates;
         lastDraw_ = now;
     }
