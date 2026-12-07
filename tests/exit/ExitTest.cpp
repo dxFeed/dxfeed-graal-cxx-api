@@ -506,6 +506,218 @@ int releaseAfterShutdown() {
     return 0;
 }
 
+/// Returns a free TCP port on 127.0.0.1: the OS picks it for a socket that is closed at once.
+std::uint16_t freeLoopbackPort() {
+#ifdef _WIN32
+    WSADATA wsaData{};
+
+    if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
+        throw std::runtime_error("WSAStartup failed");
+    }
+#endif
+
+    const NativeSocket socket_ = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+
+    if (socket_ == INVALID_NATIVE_SOCKET) {
+        throw std::runtime_error("freeLoopbackPort: socket() failed");
+    }
+
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    address.sin_port = 0;
+
+    socklen_t length = sizeof(address);
+    const auto bound = bind(socket_, reinterpret_cast<sockaddr *>(&address), sizeof(address)) == 0 &&
+                       getsockname(socket_, reinterpret_cast<sockaddr *>(&address), &length) == 0;
+
+#ifdef _WIN32
+    closesocket(socket_);
+#else
+    close(socket_);
+#endif
+
+    if (!bound) {
+        throw std::runtime_error("freeLoopbackPort: bind() failed");
+    }
+
+    return ntohs(address.sin_port);
+}
+
+// The calls of the functions of the login handlers. Not destroyed at exit: a function may still be called then.
+constinit std::atomic<std::size_t> loginCalls{};
+
+// The requests that a login handler keeps without an answer, and the objects that live until the process ends.
+// Never destroyed.
+std::vector<std::shared_ptr<void>> &keptUntilExit() {
+    static auto &objects = *new std::vector<std::shared_ptr<void>>{};
+
+    return objects;
+}
+
+std::mutex &keptUntilExitMutex() {
+    static auto &mutex = *new std::mutex{};
+
+    return mutex;
+}
+
+void keepUntilExit(std::shared_ptr<void> object) {
+    const std::lock_guard lock{keptUntilExitMutex()};
+
+    keptUntilExit().push_back(std::move(object));
+}
+
+/// A PUBLISHER with a password on a free loopback port; returns once it listens.
+std::shared_ptr<DXEndpoint> startLoginServer(std::uint16_t port) {
+    auto publisher = DXEndpoint::create(DXEndpoint::Role::PUBLISHER);
+
+    publisher->connect(":" + std::to_string(port) + "[bindAddr=127.0.0.1,auth=exit-user:exit-password]");
+
+    const auto deadline = std::chrono::steady_clock::now() + 10s;
+
+    while (publisher->getState() != DXEndpoint::State::CONNECTED && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(10ms);
+    }
+
+    if (publisher->getState() != DXEndpoint::State::CONNECTED) {
+        throw std::runtime_error("The login server does not listen");
+    }
+
+    return publisher;
+}
+
+/// A FEED that connects to the server through the handler; reconnects at once after a failed login.
+std::shared_ptr<DXEndpoint> connectThroughHandler(const std::shared_ptr<LoginHandler> &handler, std::uint16_t port) {
+    auto feed = DXEndpoint::create(DXEndpoint::Role::FEED);
+
+    feed->connect(handler->address("127.0.0.1:" + std::to_string(port) + "[reconnectDelay=100]"));
+
+    return feed;
+}
+
+/// Waits until the counter exceeds `calls`.
+void waitForLoginCalls(const std::atomic<std::size_t> &counter, std::size_t calls) {
+    const auto deadline = std::chrono::steady_clock::now() + 20s;
+
+    while (counter.load() <= calls && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(10ms);
+    }
+
+    if (counter.load() <= calls) {
+        throw std::runtime_error("The function of the login handler was not called");
+    }
+}
+
+// The requests kept by the keeping login handlers. Not destroyed at exit.
+constinit std::atomic<std::size_t> keptLoginRequests{};
+
+/// A login handler whose function answers every request with a wrong password at once: the server rejects it and
+/// asks again, so the function is called in a stream.
+std::shared_ptr<LoginHandler> createFailingLoginHandler() {
+    return LoginHandler::create([](const std::shared_ptr<LoginRequest> &request, const std::string &) {
+        loginCalls++;
+        listenerCalls++;
+        request->complete(AuthToken::createBasicToken("exit-user", "wrong-password"));
+    });
+}
+
+/// Calls dxfcpp::shutdown() while a login handler is called in a stream and another one keeps a request without an
+/// answer: the functions are not called afterwards, and the handlers, the request and the endpoints destroyed after
+/// shutdown() release nothing and report nothing.
+int loginHandlerShutdown() {
+    static auto &reported = *new std::atomic<std::uint64_t>{};
+
+    ErrorManager::setHandler([](const ErrorInfo &error) {
+        if (error.level != ErrorInfo::Level::INFO) {
+            reported.fetch_add(1);
+        }
+    });
+
+    const auto port = freeLoopbackPort();
+    auto server = startLoginServer(port);
+    auto failing = createFailingLoginHandler();
+    auto failingFeed = connectThroughHandler(failing, port);
+
+    waitForLoginCalls(loginCalls, 2); // a stream
+
+    std::shared_ptr<LoginRequest> kept{};
+    std::mutex keptMutex{};
+    auto keeping = LoginHandler::create([&](const std::shared_ptr<LoginRequest> &request, const std::string &) {
+        const std::lock_guard lock{keptMutex};
+
+        loginCalls++;
+        kept = request;
+        keptLoginRequests++;
+    });
+    auto keepingFeed = connectThroughHandler(keeping, port);
+
+    waitForLoginCalls(keptLoginRequests, 0);
+    shutdown();
+
+    std::this_thread::sleep_for(200ms); // the reconnections in progress end
+    const auto calls = loginCalls.load();
+    std::this_thread::sleep_for(500ms);
+
+    if (loginCalls.load() != calls) {
+        std::fputs("The function of a login handler was called after shutdown()\n", stderr);
+
+        return 3;
+    }
+
+    {
+        const std::lock_guard lock{keptMutex};
+
+        if (kept->isAnswered()) {
+            std::fputs("The kept login request was answered by shutdown()\n", stderr);
+
+            return 3;
+        }
+
+        kept.reset(); // the destructor fails nothing after shutdown()
+    }
+
+    keeping.reset();
+    failing.reset();
+
+    if (reported.load() != 0) {
+        std::fputs("A release of a login handler after shutdown() was reported to ErrorManager\n", stderr);
+
+        return 3;
+    }
+
+    return 0; // the endpoints are destroyed after shutdown()
+}
+
+/// Returns from main() while a login handler is called in a stream and another one keeps a request without an answer,
+/// all of them live: the exit handler of the library ends the calls, and the functions are not called after it.
+int loginHandlerExit() {
+    lateCallbackCheck.enabled = true;
+
+    const auto port = freeLoopbackPort();
+    auto server = startLoginServer(port);
+    auto failing = createFailingLoginHandler();
+    auto failingFeed = connectThroughHandler(failing, port);
+
+    waitForLoginCalls(loginCalls, 2);
+
+    auto keeping = LoginHandler::create([](const std::shared_ptr<LoginRequest> &request, const std::string &) {
+        loginCalls++;
+        keepUntilExit(request);
+        keptLoginRequests++;
+    });
+    auto keepingFeed = connectThroughHandler(keeping, port);
+
+    waitForLoginCalls(keptLoginRequests, 0);
+
+    keepUntilExit(server);
+    keepUntilExit(failing);
+    keepUntilExit(failingFeed);
+    keepUntilExit(keeping);
+    keepUntilExit(keepingFeed);
+
+    return 0;
+}
+
 // The name of the OS in the line of the versions, empty for an OS the check does not know.
 constexpr std::string_view expectedOsName() {
 #if defined(_WIN32)
@@ -970,7 +1182,8 @@ int main(int argc, char *argv[]) {
                    "release-after-shutdown | detach-after-shutdown | versions-once | versions-get-instance | "
                    "versions-default-handler | versions-failed-creation | teardown | teardown-twice | "
                    "teardown-not-created | teardown-after-shutdown | teardown-other-thread | "
-                   "teardown-release-thread | teardown-from-listener | teardown-live-ipf | teardown-leak-canary\n",
+                   "teardown-release-thread | teardown-from-listener | teardown-live-ipf | teardown-leak-canary | "
+                   "login-handler-shutdown | login-handler-exit\n",
                    stderr);
 
         return 1;
@@ -1073,6 +1286,14 @@ int main(int argc, char *argv[]) {
 
         if (scenario == "teardown-leak-canary") {
             return tearDownLeakCanary();
+        }
+
+        if (scenario == "login-handler-shutdown") {
+            return loginHandlerShutdown();
+        }
+
+        if (scenario == "login-handler-exit") {
+            return loginHandlerExit();
         }
     } catch (const std::exception &e) {
         std::fprintf(stderr, "Exception: %s\n", e.what());

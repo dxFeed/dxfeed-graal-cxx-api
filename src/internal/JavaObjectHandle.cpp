@@ -185,6 +185,8 @@ struct IndexedEventTxModelListenerTag;
 struct SubscriptionController;
 struct TxModelListenerTag;
 struct AuthToken;
+struct LoginHandler;
+struct LoginRequest;
 struct DXPublisherObservableSubscription;
 struct TimeFormat;
 struct DayFilter;
@@ -273,6 +275,8 @@ template struct JavaObjectHandle<EventsPromiseImpl>;
 template struct JavaObjectHandle<TimePeriod>;
 
 template struct JavaObjectHandle<AuthToken>;
+template struct JavaObjectHandle<LoginHandler>;
+template struct JavaObjectHandle<LoginRequest>;
 
 template struct JavaObjectHandle<TxModelListenerTag>;
 template struct JavaObjectHandle<IndexedTxModelTag>;

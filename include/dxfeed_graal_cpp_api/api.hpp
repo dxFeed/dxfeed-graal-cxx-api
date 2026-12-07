@@ -13,6 +13,8 @@ DXFCXX_DISABLE_MSC_WARNINGS_PUSH(4251 4996)
 
 #include "./api/ApiModule.hpp"
 #include "./auth/AuthToken.hpp"
+#include "./auth/LoginHandler.hpp"
+#include "./auth/LoginRequest.hpp"
 #include "./candlewebservice/HistoryEndpoint.hpp"
 #include "./detail/CallbackBarrier.hpp"
 #include "./detail/CEntryPointErrors.hpp"
