@@ -219,6 +219,26 @@ class dxfcpp::v9::Candle & dxfcpp::v9::Candle::withVWAP(double)
 class dxfcpp::v9::Candle & dxfcpp::v9::Candle::withVolume(double)
 class dxfcpp::v9::Configuration & dxfcpp::v9::Configuration::operator=(class dxfcpp::v9::Configuration &&)
 class dxfcpp::v9::Configuration & dxfcpp::v9::Configuration::operator=(class dxfcpp::v9::Configuration const &)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::operator=(class dxfcpp::v9::DailyCandle &&)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::operator=(class dxfcpp::v9::DailyCandle const &)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withAskVolume(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withBidVolume(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withClose(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withCount(__int64)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withEventFlags(class dxfcpp::v9::EventFlagsMask const &)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withEventFlags(int)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withEventSymbol(struct dxfcpp::v9::CandleSymbol const &)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withEventTime(__int64)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withHigh(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withImpVolatility(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withIndex(__int64)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withLow(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withOpen(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withOpenInterest(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withSequence(int)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withTime(__int64)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withVWAP(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withVolume(double)
 class dxfcpp::v9::EventFlag & dxfcpp::v9::EventFlag::operator=(class dxfcpp::v9::EventFlag &&)
 class dxfcpp::v9::EventFlag & dxfcpp::v9::EventFlag::operator=(class dxfcpp::v9::EventFlag const &)
 class dxfcpp::v9::EventFlagsMask & dxfcpp::v9::EventFlagsMask::operator=(class dxfcpp::v9::EventFlagsMask &&)
@@ -233,6 +253,8 @@ class dxfcpp::v9::IndexedEventSubscriptionSymbol & dxfcpp::v9::IndexedEventSubsc
 class dxfcpp::v9::InstrumentProfileField & dxfcpp::v9::InstrumentProfileField::operator=(class dxfcpp::v9::InstrumentProfileField &&)
 class dxfcpp::v9::InstrumentProfileField & dxfcpp::v9::InstrumentProfileField::operator=(class dxfcpp::v9::InstrumentProfileField const &)
 class dxfcpp::v9::InstrumentProfileReader & dxfcpp::v9::InstrumentProfileReader::operator=(class dxfcpp::v9::InstrumentProfileReader &&)
+class dxfcpp::v9::InstrumentProfileWriter & dxfcpp::v9::InstrumentProfileWriter::operator=(class dxfcpp::v9::InstrumentProfileWriter &&)
+class dxfcpp::v9::InstrumentProfileWriter & dxfcpp::v9::InstrumentProfileWriter::operator=(class dxfcpp::v9::InstrumentProfileWriter const &)
 class dxfcpp::v9::IterableInstrumentProfile & dxfcpp::v9::IterableInstrumentProfile::operator=(class dxfcpp::v9::IterableInstrumentProfile &&)
 class dxfcpp::v9::JavaObjectHandleRegistry & dxfcpp::v9::JavaObjectHandleRegistry::operator=(class dxfcpp::v9::JavaObjectHandleRegistry &&)
 class dxfcpp::v9::JavaObjectHandleRegistry & dxfcpp::v9::JavaObjectHandleRegistry::operator=(class dxfcpp::v9::JavaObjectHandleRegistry const &)
@@ -402,6 +424,7 @@ class dxfcpp::v9::Summary & dxfcpp::v9::Summary::operator=(class dxfcpp::v9::Sum
 class dxfcpp::v9::Summary & dxfcpp::v9::Summary::operator=(class dxfcpp::v9::Summary const &)
 class dxfcpp::v9::SymbolWrapper::SymbolListUtils & dxfcpp::v9::SymbolWrapper::SymbolListUtils::operator=(class dxfcpp::v9::SymbolWrapper::SymbolListUtils &&)
 class dxfcpp::v9::SymbolWrapper::SymbolListUtils & dxfcpp::v9::SymbolWrapper::SymbolListUtils::operator=(class dxfcpp::v9::SymbolWrapper::SymbolListUtils const &)
+class dxfcpp::v9::TapeWriter & dxfcpp::v9::TapeWriter::operator=(class dxfcpp::v9::TapeWriter &&)
 class dxfcpp::v9::TextConfiguration & dxfcpp::v9::TextConfiguration::operator=(class dxfcpp::v9::TextConfiguration &&)
 class dxfcpp::v9::TextConfiguration & dxfcpp::v9::TextConfiguration::operator=(class dxfcpp::v9::TextConfiguration const &)
 class dxfcpp::v9::TextConfiguration & dxfcpp::v9::TextConfiguration::withEventSymbol(struct dxfcpp::v9::StringParam)
@@ -674,6 +697,7 @@ class std::vector<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile>,cl
 class std::vector<class std::shared_ptr<struct dxfcpp::v9::PromiseContext const >,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::PromiseContext const > > > dxfcpp::v9::DXFeed::createLastEventsPromisesContexts(class dxfcpp::v9::EventTypeEnum const &,class std::vector<struct dxfcpp::v9::SymbolWrapper,class std::allocator<struct dxfcpp::v9::SymbolWrapper> > const &)const
 class std::vector<class std::shared_ptr<struct dxfcpp::v9::Session>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::Session> > > dxfcpp::v9::Day::getSessions(void)const
 class std::vector<double,class std::allocator<double> > dxfcpp::v9::PriceIncrements::getPriceIncrements(void)const
+class std::vector<int,class std::allocator<int> > dxfcpp::v9::TapeWriter::findFields(int,class std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > > const &)const
 class std::vector<struct dxfcpp::v9::MessageConnectorInfo,class std::allocator<struct dxfcpp::v9::MessageConnectorInfo> > dxfcpp::v9::DXEndpoint::getConnectors(void)const
 class std::vector<struct dxfcpp::v9::SymbolWrapper,class std::allocator<struct dxfcpp::v9::SymbolWrapper> > dxfcpp::v9::DXFeedSubscription::getDecoratedSymbols(void)const
 class std::vector<struct dxfcpp::v9::SymbolWrapper,class std::allocator<struct dxfcpp::v9::SymbolWrapper> > dxfcpp::v9::DXFeedSubscription::getSymbols(void)const
@@ -716,6 +740,8 @@ const dxfcpp::v9::DXPublisher::`vftable'
 const dxfcpp::v9::DXPublisherObservableSubscription::`vbtable'
 const dxfcpp::v9::DXPublisherObservableSubscription::`vftable'{for `dxfcpp::v9::ObservableSubscription'}
 const dxfcpp::v9::DXPublisherObservableSubscription::`vftable'{for `dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>'}
+const dxfcpp::v9::DailyCandle::`vftable'{for `dxfcpp::v9::EventTypeWithSymbol<struct dxfcpp::v9::CandleSymbol>'}
+const dxfcpp::v9::DailyCandle::`vftable'{for `dxfcpp::v9::TimeSeriesEvent'}
 const dxfcpp::v9::Entity::`vftable'
 const dxfcpp::v9::EventQueue::`vbtable'
 const dxfcpp::v9::EventQueue::`vftable'
@@ -1029,6 +1055,10 @@ dxfcpp::v9::DXFeedTimeSeriesSubscription::DXFeedTimeSeriesSubscription(struct dx
 dxfcpp::v9::DXFeedTimeSeriesSubscription::DXFeedTimeSeriesSubscription(struct dxfcpp::v9::RequireMakeShared<class dxfcpp::v9::DXFeedTimeSeriesSubscription>::LockExternalConstructionTag,class std::initializer_list<class dxfcpp::v9::EventTypeEnum>,struct dxfcpp::v9::JavaObjectHandle<class dxfcpp::v9::DXFeedSubscription> &&)
 dxfcpp::v9::DXPublisher::DXPublisher(void)
 dxfcpp::v9::DXPublisherObservableSubscription::DXPublisherObservableSubscription(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>::LockExternalConstructionTag,struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::DXPublisherObservableSubscription> &&)
+dxfcpp::v9::DailyCandle::DailyCandle(class dxfcpp::v9::DailyCandle &&)
+dxfcpp::v9::DailyCandle::DailyCandle(class dxfcpp::v9::DailyCandle const &)
+dxfcpp::v9::DailyCandle::DailyCandle(struct dxfcpp::v9::CandleSymbol)
+dxfcpp::v9::DailyCandle::DailyCandle(void)
 dxfcpp::v9::Day::Day(struct dxfcpp::v9::Day &&)
 dxfcpp::v9::Day::Day(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::Day> &&)
 dxfcpp::v9::Day::~Day(void)
@@ -1273,6 +1303,9 @@ dxfcpp::v9::SymbolWrapper::SymbolWrapper(struct dxfcpp::v9::SymbolWrapper const 
 dxfcpp::v9::SymbolWrapper::SymbolWrapper(struct dxfcpp::v9::WildcardSymbol const &)
 dxfcpp::v9::SymbolWrapper::SymbolWrapper(void)
 dxfcpp::v9::SymbolWrapper::~SymbolWrapper(void)
+dxfcpp::v9::TapeWriter::TapeWriter(class dxfcpp::v9::TapeWriter &&)
+dxfcpp::v9::TapeWriter::TapeWriter(struct dxfcpp::v9::StringParam)
+dxfcpp::v9::TapeWriter::~TapeWriter(void)
 dxfcpp::v9::TextConfiguration::TextConfiguration(class dxfcpp::v9::TextConfiguration &&)
 dxfcpp::v9::TextConfiguration::TextConfiguration(class dxfcpp::v9::TextConfiguration const &)
 dxfcpp::v9::TextConfiguration::TextConfiguration(struct dxfcpp::v9::StringParam)
@@ -1340,6 +1373,7 @@ enum dxfcpp::v9::InstrumentProfileFieldEnum dxfcpp::v9::InstrumentProfileField::
 enum dxfcpp::v9::InstrumentProfileFieldTypeEnum dxfcpp::v9::InstrumentProfileField::getTypeEnum(void)const
 enum dxfcpp::v9::OrderBookModelFilter dxfcpp::v9::OrderBookModel::getFilter(void)const
 enum dxfcpp::v9::SessionTypeEnum dxfcpp::v9::SessionType::getCode(void)const
+enum dxfcpp::v9::TapeWriter::CloseOutcome dxfcpp::v9::TapeWriter::close(void)
 enum dxfcpp::v9::Tristate dxfcpp::v9::DayFilter::isHoliday(void)const
 enum dxfcpp::v9::Tristate dxfcpp::v9::DayFilter::isShortDay(void)const
 enum dxfcpp::v9::Tristate dxfcpp::v9::DayFilter::isTrading(void)const
@@ -1384,6 +1418,7 @@ int dxfcpp::v9::Series::getSequence(void)const
 int dxfcpp::v9::SubscriptionController::getEventsBatchLimit(void)const
 int dxfcpp::v9::Summary::getDayId(void)const
 int dxfcpp::v9::Summary::getPrevDayId(void)const
+int dxfcpp::v9::TapeWriter::findField(int,struct dxfcpp::v9::StringParam)const
 int dxfcpp::v9::TextConfiguration::getSequence(void)const
 int dxfcpp::v9::TextConfiguration::getVersion(void)const
 int dxfcpp::v9::TextMessage::getSequence(void)const
@@ -1429,6 +1464,7 @@ static bool dxfcpp::v9::SymbolWrapper::SymbolListUtils::freeGraalListElements(vo
 static bool dxfcpp::v9::SymbolWrapper::SymbolListUtils::setGraalListElement(void *,__int64,void *)
 static bool dxfcpp::v9::System::setIsolateArguments(class std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > >)
 static bool dxfcpp::v9::System::setProperty(struct dxfcpp::v9::StringParam,struct dxfcpp::v9::StringParam)
+static bool dxfcpp::v9::TapeWriter::isAvailable(void)
 static bool dxfcpp::v9::TimeSeriesTxModelImpl::isBatchProcessingImpl(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::TimeSeriesTxModelTag> const &)
 static bool dxfcpp::v9::TimeSeriesTxModelImpl::isSnapshotProcessingImpl(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::TimeSeriesTxModelTag> const &)
 static char const * const dxfcpp::v9::AuthToken::BASIC_SCHEME
@@ -1501,6 +1537,7 @@ static class dxfcpp::v9::EventFlag const dxfcpp::v9::IndexedEvent::SNAPSHOT_SNIP
 static class dxfcpp::v9::EventFlag const dxfcpp::v9::IndexedEvent::TX_PENDING
 static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::AnalyticOrder::TYPE
 static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::Candle::TYPE
+static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::DailyCandle::TYPE
 static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::Greeks::TYPE
 static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::MarketMaker::TYPE
 static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::Message::TYPE
@@ -1526,6 +1563,7 @@ static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::Underlying::TYP
 static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::ANALYTIC_ORDER
 static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::CANDLE
 static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::CONFIGURATION
+static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::DAILY_CANDLE
 static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::GREEKS
 static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::INVALID_EVENT_TYPE
 static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::MARKET_MAKER
@@ -1682,6 +1720,7 @@ static class std::basic_string<char,struct std::char_traits<char>,class std::all
 static class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::MarketEventSymbols::removeAttributeStringByKey(struct dxfcpp::v9::StringParam,struct dxfcpp::v9::StringParam)
 static class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::OrderSource::decodeName(int)
 static class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::System::getProperty(struct dxfcpp::v9::StringParam)
+static class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::TapeWriter::getQdVersion(void)
 static class std::basic_string_view<char,struct std::char_traits<char> > const dxfcpp::v9::PriceLevelService::GRANULARITY_ATTRIBUTE_KEY
 static class std::optional<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > dxfcpp::v9::MarketEventSymbols::getAttributeInternal(class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > const &,unsigned __int64,class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > const &)
 static class std::optional<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > dxfcpp::v9::MarketEventSymbols::getAttributeStringByKey(struct dxfcpp::v9::StringParam,struct dxfcpp::v9::StringParam)
@@ -1702,6 +1741,7 @@ static class std::shared_ptr<class dxfcpp::v9::DXEndpoint::Builder> dxfcpp::v9::
 static class std::shared_ptr<class dxfcpp::v9::DXEndpoint::Builder> dxfcpp::v9::DXEndpoint::newBuilder(void)
 static class std::shared_ptr<class dxfcpp::v9::DXFeedSubscription> dxfcpp::v9::DXFeedSubscription::create(class dxfcpp::v9::EventTypeEnum const &)
 static class std::shared_ptr<class dxfcpp::v9::DXFeedSubscription> dxfcpp::v9::DXFeedSubscription::create(class std::initializer_list<class dxfcpp::v9::EventTypeEnum>)
+static class std::shared_ptr<class dxfcpp::v9::DailyCandle> dxfcpp::v9::DailyCandle::fromGraal(void *)
 static class std::shared_ptr<class dxfcpp::v9::Greeks> dxfcpp::v9::Greeks::fromGraal(void *)
 static class std::shared_ptr<class dxfcpp::v9::HistoryEndpoint::Builder> dxfcpp::v9::HistoryEndpoint::newBuilder(void)
 static class std::shared_ptr<class dxfcpp::v9::InstrumentProfileCollector> dxfcpp::v9::InstrumentProfileCollector::create(void)
@@ -1807,12 +1847,16 @@ static class std::unordered_set<struct dxfcpp::v9::EventSourceWrapper,struct std
 static class std::unordered_set<struct dxfcpp::v9::EventSourceWrapper,struct std::hash<struct dxfcpp::v9::EventSourceWrapper>,struct std::equal_to<struct dxfcpp::v9::EventSourceWrapper>,class std::allocator<struct dxfcpp::v9::EventSourceWrapper> > dxfcpp::v9::IndexedTxModelImpl::getSourcesImpl(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::IndexedTxModelTag> const &)
 static class std::unordered_set<struct dxfcpp::v9::SymbolWrapper,struct std::hash<struct dxfcpp::v9::SymbolWrapper>,struct std::equal_to<struct dxfcpp::v9::SymbolWrapper>,class std::allocator<struct dxfcpp::v9::SymbolWrapper> > dxfcpp::v9::CmdArgsUtils::parseSymbols(struct dxfcpp::v9::StringParam)
 static class std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > > dxfcpp::v9::Schedule::getTradingVenues(class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> const &)
+static class std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > > dxfcpp::v9::TapeWriter::getFieldNames(int)
+static class std::vector<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >,class std::allocator<class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > > > dxfcpp::v9::TapeWriter::getRecordNames(void)
 static class std::vector<class std::shared_ptr<struct dxfcpp::v9::EventType>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::EventType> > > dxfcpp::v9::EventMapper::fromGraalList(void *)
 static class std::vector<class std::shared_ptr<struct dxfcpp::v9::EventType>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::EventType> > > dxfcpp::v9::EventMapper::fromGraalListSkippingErrors(void *)
 static class std::vector<struct dxfcpp::v9::ErrorInfo,class std::allocator<struct dxfcpp::v9::ErrorInfo> > dxfcpp::v9::ErrorManager::getErrors(void)
 static class std::vector<struct dxfcpp::v9::EventSourceWrapper,class std::allocator<struct dxfcpp::v9::EventSourceWrapper> > dxfcpp::v9::EventSourceWrapper::ListUtils::fromGraalList(void *)
 static class std::vector<struct dxfcpp::v9::SymbolWrapper,class std::allocator<struct dxfcpp::v9::SymbolWrapper> > dxfcpp::v9::CmdArgsUtils::parseSymbolsAndSaveOrder(struct dxfcpp::v9::StringParam)
 static class std::vector<struct dxfcpp::v9::SymbolWrapper,class std::allocator<struct dxfcpp::v9::SymbolWrapper> > dxfcpp::v9::SymbolWrapper::SymbolListUtils::fromGraalList(void *)
+static class std::vector<unsigned char,class std::allocator<unsigned char> > dxfcpp::v9::InstrumentProfileWriter::writeToBytes(struct dxfcpp::v9::StringParam,class std::vector<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> > > const &)
+static class std::vector<void *,class std::allocator<void *> > dxfcpp::v9::InstrumentProfileWriter::handlesOf(class std::vector<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> > > const &)
 static double dxfcpp::v9::AdditionalUnderlyings::getSPC(struct dxfcpp::v9::StringParam,struct dxfcpp::v9::StringParam)
 static int const dxfcpp::v9::DXFeedSubscription::MAX_BATCH_LIMIT
 static int const dxfcpp::v9::DXFeedSubscription::OPTIMAL_BATCH_LIMIT
@@ -1820,6 +1864,7 @@ static int const dxfcpp::v9::TradeBase::DIRECTION_MASK
 static int const dxfcpp::v9::TradeBase::DIRECTION_SHIFT
 static int const dxfcpp::v9::TradeBase::ETH
 static int dxfcpp::v9::OrderSource::composeId(class std::basic_string_view<char,struct std::char_traits<char> >)
+static int dxfcpp::v9::TapeWriter::findRecord(struct dxfcpp::v9::StringParam)
 static struct dxfcpp::v9::AuctionType const dxfcpp::v9::AuctionType::CLOSING
 static struct dxfcpp::v9::AuctionType const dxfcpp::v9::AuctionType::OPENING
 static struct dxfcpp::v9::AuctionType const dxfcpp::v9::AuctionType::OTHER
@@ -2163,6 +2208,7 @@ static void dxfcpp::v9::Candle::freeGraalData(void *)
 static void dxfcpp::v9::CandleSymbol::freeGraal(void *)
 static void dxfcpp::v9::DXFeedSubscription::registerSubscription(class std::shared_ptr<class dxfcpp::v9::DXFeedSubscription> const &)
 static void dxfcpp::v9::DXFeedTimeSeriesSubscription::registerEntity(void)
+static void dxfcpp::v9::DailyCandle::freeGraal(void *)
 static void dxfcpp::v9::ErrorManager::clearErrors(void)
 static void dxfcpp::v9::ErrorManager::defaultHandler(struct dxfcpp::v9::ErrorInfo const &)
 static void dxfcpp::v9::ErrorManager::report(struct dxfcpp::v9::StringParam,struct dxfcpp::v9::StringParam,struct std::source_location const &)
@@ -2192,6 +2238,7 @@ static void dxfcpp::v9::IndexedTxModelImpl::closeImpl(struct dxfcpp::v9::JavaObj
 static void dxfcpp::v9::IndexedTxModelImpl::detachImpl(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::IndexedTxModelTag> const &,class std::shared_ptr<struct dxfcpp::v9::DXFeed> const &)
 static void dxfcpp::v9::IndexedTxModelImpl::setSourcesImpl(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::IndexedTxModelTag> const &,void *)
 static void dxfcpp::v9::InstrumentProfileCollector::releaseListenerHandle(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::InstrumentProfileUpdateListener> &&)
+static void dxfcpp::v9::InstrumentProfileWriter::writeToFile(struct dxfcpp::v9::StringParam,class std::vector<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> > > const &)
 static void dxfcpp::v9::JavaException::throwException(void)
 static void dxfcpp::v9::JavaException::throwIfJavaThreadExceptionExists(void)
 static void dxfcpp::v9::JavaObject::release(void *)
@@ -2506,6 +2553,7 @@ struct dxfcpp::v9::TxModelListenerTag & dxfcpp::v9::TxModelListenerTag::operator
 struct dxfcpp::v9::TxModelListenerTag & dxfcpp::v9::TxModelListenerTag::operator=(struct dxfcpp::v9::TxModelListenerTag const &)
 struct dxfcpp::v9::WildcardSymbol & dxfcpp::v9::WildcardSymbol::operator=(struct dxfcpp::v9::WildcardSymbol &&)
 struct dxfcpp::v9::WildcardSymbol & dxfcpp::v9::WildcardSymbol::operator=(struct dxfcpp::v9::WildcardSymbol const &)
+struct dxfg_v4_tape_writer_t * dxfcpp::v9::TapeWriter::handle(void)const
 unsigned __int64 dxfcpp::v9::AdditionalUnderlyings::hashCode(void)const
 unsigned __int64 dxfcpp::v9::AuthToken::hashCode(void)const
 unsigned __int64 dxfcpp::v9::CFI::Attribute::hashCode(void)const
@@ -2697,6 +2745,7 @@ virtual class std::basic_string<char,struct std::char_traits<char>,class std::al
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::DXFeedSubscription::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::DXFeedTimeSeriesSubscription::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::DXPublisher::toString(void)const
+virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::DailyCandle::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::EventQueue::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::EventType::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::Greeks::toString(void)const
@@ -2753,6 +2802,7 @@ virtual dxfcpp::v9::DXFeedSubscription::~DXFeedSubscription(void)
 virtual dxfcpp::v9::DXFeedTimeSeriesSubscription::~DXFeedTimeSeriesSubscription(void)
 virtual dxfcpp::v9::DXPublisher::~DXPublisher(void)
 virtual dxfcpp::v9::DXPublisherObservableSubscription::~DXPublisherObservableSubscription(void)
+virtual dxfcpp::v9::DailyCandle::~DailyCandle(void)
 virtual dxfcpp::v9::Entity::~Entity(void)
 virtual dxfcpp::v9::EventQueue::~EventQueue(void)
 virtual dxfcpp::v9::EventType::~EventType(void)
@@ -2844,6 +2894,7 @@ virtual unsigned __int64 dxfcpp::v9::DXPublisherObservableSubscription::addChang
 virtual void * dxfcpp::v9::AnalyticOrder::toGraal(void)const
 virtual void * dxfcpp::v9::Candle::toGraal(void)const
 virtual void * dxfcpp::v9::CandleSymbol::toGraal(void)const
+virtual void * dxfcpp::v9::DailyCandle::toGraal(void)const
 virtual void * dxfcpp::v9::Greeks::toGraal(void)const
 virtual void * dxfcpp::v9::IndexedEventSubscriptionSymbol::toGraal(void)const
 virtual void * dxfcpp::v9::MarketMaker::toGraal(void)const
@@ -3357,6 +3408,18 @@ void dxfcpp::v9::Summary::setPrevDayClosePrice(double)
 void dxfcpp::v9::Summary::setPrevDayClosePriceType(struct dxfcpp::v9::PriceType const &)
 void dxfcpp::v9::Summary::setPrevDayId(int)
 void dxfcpp::v9::Summary::setPrevDayVolume(double)
+void dxfcpp::v9::TapeWriter::__autoclassinit2(unsigned __int64)
+void dxfcpp::v9::TapeWriter::beginRecord(int,struct dxfcpp::v9::StringParam,class dxfcpp::v9::EventFlagsMask const &,__int64)
+void dxfcpp::v9::TapeWriter::check(int,char const *)const
+void dxfcpp::v9::TapeWriter::endBatch(void)
+void dxfcpp::v9::TapeWriter::endRecord(void)
+void dxfcpp::v9::TapeWriter::setDouble(int,double)
+void dxfcpp::v9::TapeWriter::setInt(int,int)
+void dxfcpp::v9::TapeWriter::setLong(int,__int64)
+void dxfcpp::v9::TapeWriter::setNullString(int)
+void dxfcpp::v9::TapeWriter::setString(int,struct dxfcpp::v9::StringParam)
+void dxfcpp::v9::TapeWriter::setWideDecimal(int,__int64)
+void dxfcpp::v9::TapeWriter::throwLastError(char const *)const
 void dxfcpp::v9::TextConfiguration::fillData(void *)
 void dxfcpp::v9::TextConfiguration::fillGraalData(void *)const
 void dxfcpp::v9::TextConfiguration::setSequence(int)
