@@ -27,7 +27,7 @@ set(DXFEED_GRAAL_NATIVE_SDK_VERSION "3.20.0" CACHE STRING "")
 # The library calls the dxfg_v4_ functions of the SDK; every way of getting the SDK (third_party, DXFG_LOCAL_ARCHIVE_PATH,
 # the stub, DXFEED_GRAAL_NATIVE_SDK_URL, the releases page) is checked here. The library checks the version of the SDK
 # library at run time as well (the creation of the isolate fails with an older one).
-set(DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION "3.19.0")
+set(DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION "3.20.0")
 if (DXFEED_GRAAL_NATIVE_SDK_VERSION VERSION_LESS DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION)
     message(FATAL_ERROR "The dxFeed Graal C++ API needs the Graal Native SDK ${DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION} or newer, not ${DXFEED_GRAAL_NATIVE_SDK_VERSION}")
 endif ()
@@ -597,6 +597,7 @@ set(dxFeedGraalCxxApi_Isolated_Sources
         src/isolated/promise/IsolatedPromise.cpp
         src/isolated/ipf/IsolatedInstrumentProfile.cpp
         src/isolated/ipf/IsolatedInstrumentProfileReader.cpp
+        src/isolated/ipf/IsolatedInstrumentProfileWriter.cpp
         src/isolated/ipf/live/IsolatedInstrumentProfileCollector.cpp
         src/isolated/ipf/live/IsolatedInstrumentProfileConnection.cpp
         src/isolated/logging/IsolatedLogging.cpp
@@ -604,6 +605,8 @@ set(dxFeedGraalCxxApi_Isolated_Sources
         src/isolated/model/IsolatedIndexedTxModel.cpp
         src/isolated/model/IsolatedIndexedEventTxModel.cpp
         src/isolated/model/IsolatedTimeSeriesTxModel.cpp
+        src/isolated/model/IsolatedObservableListModel.cpp
+        src/isolated/model/IsolatedOrderBookModel.cpp
         src/isolated/ondemand/IsolatedOnDemandService.cpp
         src/isolated/orcs/IsolatedPriceLevelService.cpp
         src/isolated/util/IsolatedTimePeriod.cpp
@@ -644,6 +647,7 @@ set(dxFeedGraalCxxApi_Ipf_Sources
         src/ipf/InstrumentProfileType.cpp
         src/ipf/InstrumentProfileField.cpp
         src/ipf/InstrumentProfileReader.cpp
+        src/ipf/InstrumentProfileWriter.cpp
         src/ipf/live/InstrumentProfileCollector.cpp
         src/ipf/live/InstrumentProfileConnection.cpp
         src/ipf/live/IterableInstrumentProfile.cpp
@@ -659,6 +663,7 @@ set(dxFeedGraalCxxApi_Model_Sources
         src/model/IndexedEventTxModel.cpp
         src/model/TimeSeriesTxModel.cpp
         src/model/MarketDepthModel.cpp
+        src/model/OrderBookModel.cpp
 )
 
 set(dxFeedGraalCxxApi_OnDemand_Sources
@@ -686,6 +691,10 @@ set(dxFeedGraalCxxApi_System_Sources
         src/system/System.cpp
 )
 
+set(dxFeedGraalCxxApi_Tape_Sources
+        src/tape/TapeWriter.cpp
+)
+
 set(dxFeedGraalCxxApi_Event_Sources
         src/event/EventTypeEnum.cpp
         src/event/IndexedEventSource.cpp
@@ -707,6 +716,7 @@ set(dxFeedGraalCxxApi_EventCandle_Sources
         src/event/candle/CandleType.cpp
         src/event/candle/CandleSession.cpp
         src/event/candle/CandleSymbol.cpp
+        src/event/candle/DailyCandle.cpp
 )
 
 set(dxFeedGraalCxxApi_EventMarket_Sources
@@ -797,6 +807,7 @@ set(dxFeedGraalCxxApi_Sources
         ${dxFeedGraalCxxApi_Promise_Sources}
         ${dxFeedGraalCxxApi_Symbols_Sources}
         ${dxFeedGraalCxxApi_System_Sources}
+        ${dxFeedGraalCxxApi_Tape_Sources}
         ${dxFeedGraalCxxApi_Event_Sources}
         ${dxFeedGraalCxxApi_EventCandle_Sources}
         ${dxFeedGraalCxxApi_EventMarket_Sources}
@@ -1233,12 +1244,15 @@ if (DXFCXX_BUILD_SAMPLES)
     add_subdirectory(samples/cpp/Console/LastEventConsoleSample)
     add_subdirectory(samples/cpp/File/ConvertTapeFileSample)
     add_subdirectory(samples/cpp/File/FileParserSample)
+    add_subdirectory(samples/cpp/File/TapeWriterSample)
     add_subdirectory(samples/cpp/File/WriteTapeFileSample)
     add_subdirectory(samples/cpp/IPF/IpfSample)
+    add_subdirectory(samples/cpp/IPF/IpfWriteSample)
     add_subdirectory(samples/cpp/IPF/IpfLiveSample)
     add_subdirectory(samples/cpp/IPF/OptionChainSample)
     add_subdirectory(samples/cpp/Model/IncOrderSnapshotSample)
     add_subdirectory(samples/cpp/Model/MultipleMarketDepthSample)
+    add_subdirectory(samples/cpp/Model/OrderBookModelSample)
     add_subdirectory(samples/cpp/Model/PriceLevelBookSample)
     add_subdirectory(samples/cpp/Model/SimpleOrderBookSample)
     add_subdirectory(samples/cpp/OnDemand/OnDemandSample)

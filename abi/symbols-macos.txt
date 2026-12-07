@@ -17,6 +17,8 @@ VTT for dxfcpp::v9::HistoryEndpoint::Builder
 VTT for dxfcpp::v9::InPlaceExecutor
 VTT for dxfcpp::v9::InstrumentProfile
 VTT for dxfcpp::v9::ObservableSubscriptionChangeListener
+VTT for dxfcpp::v9::OrderBookModel
+VTT for dxfcpp::v9::OrderBookModelListener
 VTT for dxfcpp::v9::PriceIncrements
 VTT for dxfcpp::v9::PriceLevelService
 VTT for dxfcpp::v9::SubscriptionController
@@ -39,6 +41,8 @@ construction vtable for dxfcpp::v9::RequireMakeShared<dxfcpp::v9::HistoryEndpoin
 construction vtable for dxfcpp::v9::RequireMakeShared<dxfcpp::v9::InPlaceExecutor>-in-dxfcpp::v9::InPlaceExecutor
 construction vtable for dxfcpp::v9::RequireMakeShared<dxfcpp::v9::InstrumentProfile>-in-dxfcpp::v9::InstrumentProfile
 construction vtable for dxfcpp::v9::RequireMakeShared<dxfcpp::v9::ObservableSubscriptionChangeListener>-in-dxfcpp::v9::ObservableSubscriptionChangeListener
+construction vtable for dxfcpp::v9::RequireMakeShared<dxfcpp::v9::OrderBookModel>-in-dxfcpp::v9::OrderBookModel
+construction vtable for dxfcpp::v9::RequireMakeShared<dxfcpp::v9::OrderBookModelListener>-in-dxfcpp::v9::OrderBookModelListener
 construction vtable for dxfcpp::v9::RequireMakeShared<dxfcpp::v9::PriceIncrements>-in-dxfcpp::v9::PriceIncrements
 construction vtable for dxfcpp::v9::RequireMakeShared<dxfcpp::v9::PriceLevelService>-in-dxfcpp::v9::PriceLevelService
 construction vtable for dxfcpp::v9::RequireMakeShared<dxfcpp::v9::SubscriptionController>-in-dxfcpp::v9::SubscriptionController
@@ -550,6 +554,31 @@ dxfcpp::v9::DXPublisherObservableSubscription::lastListenerId_
 dxfcpp::v9::DXPublisherObservableSubscription::releaseChangeListenerAfterClose(unsigned long)
 dxfcpp::v9::DXPublisherObservableSubscription::removeChangeListener(unsigned long)
 dxfcpp::v9::DXPublisherObservableSubscription::~DXPublisherObservableSubscription()
+dxfcpp::v9::DailyCandle::DailyCandle()
+dxfcpp::v9::DailyCandle::DailyCandle(dxfcpp::v9::CandleSymbol)
+dxfcpp::v9::DailyCandle::TYPE
+dxfcpp::v9::DailyCandle::freeGraal(void*)
+dxfcpp::v9::DailyCandle::fromGraal(void*)
+dxfcpp::v9::DailyCandle::toGraal() const
+dxfcpp::v9::DailyCandle::toString() const
+dxfcpp::v9::DailyCandle::withAskVolume(double)
+dxfcpp::v9::DailyCandle::withBidVolume(double)
+dxfcpp::v9::DailyCandle::withClose(double)
+dxfcpp::v9::DailyCandle::withCount(long long)
+dxfcpp::v9::DailyCandle::withEventFlags(dxfcpp::v9::EventFlagsMask const&)
+dxfcpp::v9::DailyCandle::withEventFlags(int)
+dxfcpp::v9::DailyCandle::withEventSymbol(dxfcpp::v9::CandleSymbol const&)
+dxfcpp::v9::DailyCandle::withEventTime(long long)
+dxfcpp::v9::DailyCandle::withHigh(double)
+dxfcpp::v9::DailyCandle::withImpVolatility(double)
+dxfcpp::v9::DailyCandle::withIndex(long long)
+dxfcpp::v9::DailyCandle::withLow(double)
+dxfcpp::v9::DailyCandle::withOpen(double)
+dxfcpp::v9::DailyCandle::withOpenInterest(double)
+dxfcpp::v9::DailyCandle::withSequence(int)
+dxfcpp::v9::DailyCandle::withTime(long long)
+dxfcpp::v9::DailyCandle::withVWAP(double)
+dxfcpp::v9::DailyCandle::withVolume(double)
 dxfcpp::v9::Day::Day(dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::Day>&&)
 dxfcpp::v9::Day::containsTime(long long) const
 dxfcpp::v9::Day::create(dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::Day>&&)
@@ -703,6 +732,7 @@ dxfcpp::v9::EventTypeEnum::ALL_BY_NAME
 dxfcpp::v9::EventTypeEnum::ANALYTIC_ORDER
 dxfcpp::v9::EventTypeEnum::CANDLE
 dxfcpp::v9::EventTypeEnum::CONFIGURATION
+dxfcpp::v9::EventTypeEnum::DAILY_CANDLE
 dxfcpp::v9::EventTypeEnum::EventTypeEnum()
 dxfcpp::v9::EventTypeEnum::GREEKS
 dxfcpp::v9::EventTypeEnum::INVALID_EVENT_TYPE
@@ -1046,6 +1076,9 @@ dxfcpp::v9::InstrumentProfileType::REMOVED
 dxfcpp::v9::InstrumentProfileType::SPREAD
 dxfcpp::v9::InstrumentProfileType::STOCK
 dxfcpp::v9::InstrumentProfileType::WARRANT
+dxfcpp::v9::InstrumentProfileWriter::handlesOf(std::__1::vector<std::__1::shared_ptr<dxfcpp::v9::InstrumentProfile>, std::__1::allocator<std::__1::shared_ptr<dxfcpp::v9::InstrumentProfile>>> const&)
+dxfcpp::v9::InstrumentProfileWriter::writeToBytes(dxfcpp::v9::StringParam, std::__1::vector<std::__1::shared_ptr<dxfcpp::v9::InstrumentProfile>, std::__1::allocator<std::__1::shared_ptr<dxfcpp::v9::InstrumentProfile>>> const&)
+dxfcpp::v9::InstrumentProfileWriter::writeToFile(dxfcpp::v9::StringParam, std::__1::vector<std::__1::shared_ptr<dxfcpp::v9::InstrumentProfile>, std::__1::allocator<std::__1::shared_ptr<dxfcpp::v9::InstrumentProfile>>> const&)
 dxfcpp::v9::InvalidArgumentException::InvalidArgumentException(dxfcpp::v9::InvalidArgumentException const&)
 dxfcpp::v9::InvalidArgumentException::InvalidArgumentException(dxfcpp::v9::StringParam, dxfcpp::v9::StringParam)
 dxfcpp::v9::IterableInstrumentProfile::IterableInstrumentProfile(void*)
@@ -1098,6 +1131,7 @@ dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::IterableInstrumentProfile>::deleter(voi
 dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::Logging::ListenerTag>::deleter(void*)
 dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::ObservableSubscriptionChangeListener>::deleter(void*)
 dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::OnDemandService>::deleter(void*)
+dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::OrderBookModelTag>::deleter(void*)
 dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::PriceIncrements>::deleter(void*)
 dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::PriceLevelService>::deleter(void*)
 dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::PromiseImpl>::deleter(void*)
@@ -1618,6 +1652,34 @@ dxfcpp::v9::OrderBase::setTimeSequence(long long)
 dxfcpp::v9::OrderBase::setTradeId(long long)
 dxfcpp::v9::OrderBase::setTradePrice(double)
 dxfcpp::v9::OrderBase::setTradeSize(double)
+dxfcpp::v9::OrderBookModel::OrderBookModel(dxfcpp::v9::RequireMakeShared<dxfcpp::v9::OrderBookModel>::LockExternalConstructionTag)
+dxfcpp::v9::OrderBookModel::addListener(std::__1::function<void (dxfcpp::v9::OrderBookModel const&)>)
+dxfcpp::v9::OrderBookModel::addListener(std::__1::shared_ptr<dxfcpp::v9::OrderBookModelListener> const&)
+dxfcpp::v9::OrderBookModel::attach(std::__1::shared_ptr<dxfcpp::v9::DXFeed> const&) const
+dxfcpp::v9::OrderBookModel::clear()
+dxfcpp::v9::OrderBookModel::close() const
+dxfcpp::v9::OrderBookModel::create()
+dxfcpp::v9::OrderBookModel::detach(std::__1::shared_ptr<dxfcpp::v9::DXFeed> const&) const
+dxfcpp::v9::OrderBookModel::getBuyOrders() const
+dxfcpp::v9::OrderBookModel::getExecutor() const
+dxfcpp::v9::OrderBookModel::getFilter() const
+dxfcpp::v9::OrderBookModel::getLotSize() const
+dxfcpp::v9::OrderBookModel::getSellOrders() const
+dxfcpp::v9::OrderBookModel::getSymbol() const
+dxfcpp::v9::OrderBookModel::removeListener(std::__1::shared_ptr<dxfcpp::v9::OrderBookModelListener> const&)
+dxfcpp::v9::OrderBookModel::setExecutor(std::nullptr_t)
+dxfcpp::v9::OrderBookModel::setExecutorImpl(void*)
+dxfcpp::v9::OrderBookModel::setFilter(dxfcpp::v9::OrderBookModelFilter)
+dxfcpp::v9::OrderBookModel::setLotSize(int)
+dxfcpp::v9::OrderBookModel::setSymbol(dxfcpp::v9::StringParam)
+dxfcpp::v9::OrderBookModel::toOrders(bool) const
+dxfcpp::v9::OrderBookModel::toString() const
+dxfcpp::v9::OrderBookModel::~OrderBookModel()
+dxfcpp::v9::OrderBookModelListener::OrderBookModelListener(dxfcpp::v9::RequireMakeShared<dxfcpp::v9::OrderBookModelListener>::LockExternalConstructionTag, std::__1::function<void (dxfcpp::v9::OrderBookModel const&)>)
+dxfcpp::v9::OrderBookModelListener::create(std::__1::function<void (dxfcpp::v9::OrderBookModel const&)>)
+dxfcpp::v9::OrderBookModelListener::modelChanged(dxfcpp::v9::OrderBookModel const&) const
+dxfcpp::v9::OrderBookModelListener::toString() const
+dxfcpp::v9::OrderBookModelListener::~OrderBookModelListener()
 dxfcpp::v9::OrderImbalance::OrderImbalance()
 dxfcpp::v9::OrderImbalance::OrderImbalance(dxfcpp::v9::StringParam)
 dxfcpp::v9::OrderImbalance::TYPE
@@ -2231,6 +2293,30 @@ dxfcpp::v9::System::getProperty(dxfcpp::v9::StringParam)
 dxfcpp::v9::System::getRuntimeStatistics()
 dxfcpp::v9::System::setIsolateArguments(std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>>>)
 dxfcpp::v9::System::setProperty(dxfcpp::v9::StringParam, dxfcpp::v9::StringParam)
+dxfcpp::v9::TapeWriter::TapeWriter(dxfcpp::v9::StringParam)
+dxfcpp::v9::TapeWriter::TapeWriter(dxfcpp::v9::TapeWriter&&)
+dxfcpp::v9::TapeWriter::beginRecord(int, dxfcpp::v9::StringParam, dxfcpp::v9::EventFlagsMask const&, long long)
+dxfcpp::v9::TapeWriter::check(int, char const*) const
+dxfcpp::v9::TapeWriter::close()
+dxfcpp::v9::TapeWriter::endBatch()
+dxfcpp::v9::TapeWriter::endRecord()
+dxfcpp::v9::TapeWriter::findField(int, dxfcpp::v9::StringParam) const
+dxfcpp::v9::TapeWriter::findFields(int, std::__1::vector<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>, std::__1::allocator<std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char>>>> const&) const
+dxfcpp::v9::TapeWriter::findRecord(dxfcpp::v9::StringParam)
+dxfcpp::v9::TapeWriter::getFieldNames(int)
+dxfcpp::v9::TapeWriter::getQdVersion()
+dxfcpp::v9::TapeWriter::getRecordNames()
+dxfcpp::v9::TapeWriter::handle() const
+dxfcpp::v9::TapeWriter::isAvailable()
+dxfcpp::v9::TapeWriter::operator=(dxfcpp::v9::TapeWriter&&)
+dxfcpp::v9::TapeWriter::setDouble(int, double)
+dxfcpp::v9::TapeWriter::setInt(int, int)
+dxfcpp::v9::TapeWriter::setLong(int, long long)
+dxfcpp::v9::TapeWriter::setNullString(int)
+dxfcpp::v9::TapeWriter::setString(int, dxfcpp::v9::StringParam)
+dxfcpp::v9::TapeWriter::setWideDecimal(int, long long)
+dxfcpp::v9::TapeWriter::throwLastError(char const*) const
+dxfcpp::v9::TapeWriter::~TapeWriter()
 dxfcpp::v9::TextConfiguration::TYPE
 dxfcpp::v9::TextConfiguration::TextConfiguration()
 dxfcpp::v9::TextConfiguration::TextConfiguration(dxfcpp::v9::StringParam)
@@ -2694,6 +2780,7 @@ typeinfo for dxfcpp::v9::DXFeedSubscription
 typeinfo for dxfcpp::v9::DXFeedTimeSeriesSubscription
 typeinfo for dxfcpp::v9::DXPublisher
 typeinfo for dxfcpp::v9::DXPublisherObservableSubscription
+typeinfo for dxfcpp::v9::DailyCandle
 typeinfo for dxfcpp::v9::EventQueue
 typeinfo for dxfcpp::v9::EventType
 typeinfo for dxfcpp::v9::Greeks
@@ -2716,6 +2803,8 @@ typeinfo for dxfcpp::v9::OnDemandService
 typeinfo for dxfcpp::v9::OptionSale
 typeinfo for dxfcpp::v9::Order
 typeinfo for dxfcpp::v9::OrderBase
+typeinfo for dxfcpp::v9::OrderBookModel
+typeinfo for dxfcpp::v9::OrderBookModelListener
 typeinfo for dxfcpp::v9::OrderImbalance
 typeinfo for dxfcpp::v9::OtcMarketsOrder
 typeinfo for dxfcpp::v9::PriceIncrements
@@ -2760,6 +2849,7 @@ typeinfo name for dxfcpp::v9::DXFeedSubscription
 typeinfo name for dxfcpp::v9::DXFeedTimeSeriesSubscription
 typeinfo name for dxfcpp::v9::DXPublisher
 typeinfo name for dxfcpp::v9::DXPublisherObservableSubscription
+typeinfo name for dxfcpp::v9::DailyCandle
 typeinfo name for dxfcpp::v9::EventQueue
 typeinfo name for dxfcpp::v9::EventType
 typeinfo name for dxfcpp::v9::Greeks
@@ -2782,6 +2872,8 @@ typeinfo name for dxfcpp::v9::OnDemandService
 typeinfo name for dxfcpp::v9::OptionSale
 typeinfo name for dxfcpp::v9::Order
 typeinfo name for dxfcpp::v9::OrderBase
+typeinfo name for dxfcpp::v9::OrderBookModel
+typeinfo name for dxfcpp::v9::OrderBookModelListener
 typeinfo name for dxfcpp::v9::OrderImbalance
 typeinfo name for dxfcpp::v9::OtcMarketsOrder
 typeinfo name for dxfcpp::v9::PriceIncrements
@@ -2829,6 +2921,10 @@ virtual thunk to dxfcpp::v9::InPlaceExecutor::~InPlaceExecutor()
 virtual thunk to dxfcpp::v9::InstrumentProfile::toString() const
 virtual thunk to dxfcpp::v9::InstrumentProfile::~InstrumentProfile()
 virtual thunk to dxfcpp::v9::ObservableSubscriptionChangeListener::~ObservableSubscriptionChangeListener()
+virtual thunk to dxfcpp::v9::OrderBookModel::toString() const
+virtual thunk to dxfcpp::v9::OrderBookModel::~OrderBookModel()
+virtual thunk to dxfcpp::v9::OrderBookModelListener::toString() const
+virtual thunk to dxfcpp::v9::OrderBookModelListener::~OrderBookModelListener()
 virtual thunk to dxfcpp::v9::PriceIncrements::toString() const
 virtual thunk to dxfcpp::v9::PriceIncrements::~PriceIncrements()
 virtual thunk to dxfcpp::v9::PriceLevelService::~PriceLevelService()
@@ -2859,6 +2955,7 @@ vtable for dxfcpp::v9::DXFeedSubscription
 vtable for dxfcpp::v9::DXFeedTimeSeriesSubscription
 vtable for dxfcpp::v9::DXPublisher
 vtable for dxfcpp::v9::DXPublisherObservableSubscription
+vtable for dxfcpp::v9::DailyCandle
 vtable for dxfcpp::v9::EventQueue
 vtable for dxfcpp::v9::EventType
 vtable for dxfcpp::v9::Greeks
@@ -2881,6 +2978,8 @@ vtable for dxfcpp::v9::OnDemandService
 vtable for dxfcpp::v9::OptionSale
 vtable for dxfcpp::v9::Order
 vtable for dxfcpp::v9::OrderBase
+vtable for dxfcpp::v9::OrderBookModel
+vtable for dxfcpp::v9::OrderBookModelListener
 vtable for dxfcpp::v9::OrderImbalance
 vtable for dxfcpp::v9::OtcMarketsOrder
 vtable for dxfcpp::v9::PriceIncrements

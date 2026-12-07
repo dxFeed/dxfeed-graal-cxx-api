@@ -61,9 +61,7 @@ struct EventMapper;
  * periods, with a set of `Candle{<attributes>}` records for popular combinations of custom candle symbol attributes
  * like CandlePrice for an efficient support of bid-ask charting.
  */
-class DXFCPP_EXPORT Candle final : public EventTypeWithSymbol<CandleSymbol>,
-                                   public TimeSeriesEvent,
-                                   public LastingEvent {
+class DXFCPP_EXPORT Candle : public EventTypeWithSymbol<CandleSymbol>, public TimeSeriesEvent, public LastingEvent {
     friend struct EventMapper;
 
     static constexpr std::uint64_t SECONDS_SHIFT = 32ULL;
@@ -101,6 +99,7 @@ class DXFCPP_EXPORT Candle final : public EventTypeWithSymbol<CandleSymbol>,
 
     Data data_{};
 
+    protected:
     void fillData(void *graalNative);
     void fillGraalData(void *graalNative) const;
     static void freeGraalData(void *graalNative) noexcept;

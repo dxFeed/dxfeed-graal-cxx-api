@@ -83,7 +83,8 @@ class DXFCPP_EXPORT EventTypeEnum {
     static const EventTypeEnum GREEKS;
     static const EventTypeEnum CANDLE;
 
-    // static const EventTypeEnum DAILY_CANDLE; // deprecated
+    /// The DailyCandle event type (deprecated in Java: use ::CANDLE).
+    static const EventTypeEnum DAILY_CANDLE;
 
     static const EventTypeEnum UNDERLYING;
     static const EventTypeEnum THEO_PRICE;
