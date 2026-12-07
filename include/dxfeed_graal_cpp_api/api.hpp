@@ -33,6 +33,8 @@ DXFCXX_DISABLE_MSC_WARNINGS_PUSH(4251 4996)
 #include "./model/IndexedTxModel.hpp"
 #include "./model/MarketDepthModel.hpp"
 #include "./model/MarketDepthModelListener.hpp"
+#include "./model/OrderBookModel.hpp"
+#include "./model/OrderBookModelFilter.hpp"
 #include "./model/TimeSeriesTxModel.hpp"
 #include "./model/TxModelListener.hpp"
 #include "./ondemand/OnDemandService.hpp"

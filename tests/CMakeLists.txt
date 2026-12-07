@@ -104,6 +104,7 @@ set(DXFC_TEST_SOURCES
         model/TimeSeriesTxModelFromTimeTest.cpp
         model/TxModelTapeTest.cpp
         model/MarketDepthModelTest.cpp
+        model/OrderBookModelTest.cpp
         ondemand/OnDemandServiceTest.cpp
         orcs/PriceLevelServiceTest.cpp
         promise/PromisesTest.cpp
@@ -439,6 +440,15 @@ if (DXFCXX_BUILD_SAMPLES)
             -DARG2=127.0.0.1:1 -DARG3=scope=nothing -DEXPECTED_EXIT=1 "-DEXPECTED_OUTPUT=Unknown scope: nothing" -P
             ${CMAKE_CURRENT_SOURCE_DIR}/tools/RunTool.cmake)
 
+    # Without an address the sample publishes orders of several scopes to a local hub and prints the book.
+    add_test(NAME dxFeedGraalCxxApi_samples_OrderBookModelSample
+            COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:OrderBookModelSample> -DEXPECTED_EXIT=0
+            "-DEXPECTED_OUTPUT=Filter COMPOSITE: 1 buy, 0 sell" -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/RunTool.cmake)
+    add_test(NAME dxFeedGraalCxxApi_samples_OrderBookModelSampleUnknownFilter
+            COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:OrderBookModelSample> -DARG0=--filter -DARG1=NOTHING
+            -DEXPECTED_EXIT=1 "-DEXPECTED_OUTPUT=Unknown filter: NOTHING" -P
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools/RunTool.cmake)
+
     # --duration without a value is rejected, not taken for the address.
     add_test(NAME dxFeedGraalCxxApi_samples_ReconnectSampleNoDuration
             COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:ReconnectSample> -DARG0=--duration -DEXPECTED_EXIT=1
@@ -448,6 +458,7 @@ if (DXFCXX_BUILD_SAMPLES)
             dxFeedGraalCxxApi_samples_ScheduleSampleUnknownSymbol dxFeedGraalCxxApi_samples_IpfLiveSample
             dxFeedGraalCxxApi_samples_ReconnectSampleCannotConnect
             dxFeedGraalCxxApi_samples_SimpleOrderBookSampleUnknownScope
+            dxFeedGraalCxxApi_samples_OrderBookModelSample dxFeedGraalCxxApi_samples_OrderBookModelSampleUnknownFilter
             dxFeedGraalCxxApi_samples_ReconnectSampleNoDuration)
 
     # Against the local server only: the tests expect the data of its tape.
