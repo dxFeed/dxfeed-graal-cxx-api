@@ -208,21 +208,26 @@ class ImPlotContextHandle final {
 /**
  * Formats a volume in the fixed-point notation with the thousands separated: 47,184,000.
  *
- * A fractional volume (of a currency or a crypto pair) keeps two decimals: 1,234.50.
+ * A fractional volume (of a currency or a crypto pair) keeps two decimals: 1,234.50; ".00" is dropped.
  *
  * @param volume The volume.
  * @return The text of the volume.
  */
 std::string formatVolume(double volume) {
     std::array<char, 64> buffer{};
-    const auto *format = std::trunc(volume) == volume ? "%.0f" : "%.2f";
-    const auto length = std::snprintf(buffer.data(), buffer.size(), format, volume);
+    const auto length = std::snprintf(buffer.data(), buffer.size(), "%.2f", volume);
 
     if (length <= 0 || static_cast<std::size_t>(length) >= buffer.size()) {
         return std::to_string(volume);
     }
 
     std::string text{buffer.data(), static_cast<std::size_t>(length)};
+
+    // The decimals are compared as text: -Wfloat-equal forbids comparing the value with its integral part.
+    if (text.ends_with(".00")) {
+        text.resize(text.size() - 3);
+    }
+
     const std::size_t digitsBegin = text.starts_with('-') ? 1U : 0U;
     const auto point = text.find('.');
 
