@@ -3,26 +3,58 @@
 
 #include <dxfeed_graal_cpp_api/api.hpp>
 
+#include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <cmath>
+#include <compare>
+#include <csignal>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <exception>
+#include <iomanip>
 #include <iostream>
+#include <map>
 #include <memory>
+#include <mutex>
+#include <random>
+#include <sstream>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
+
+#ifdef _WIN32
+#    ifndef WIN32_LEAN_AND_MEAN
+#        define WIN32_LEAN_AND_MEAN
+#    endif
+#    ifndef NOMINMAX
+#        define NOMINMAX
+#    endif
+#    include <io.h>
+#    include <windows.h>
+#else
+#    include <unistd.h>
+#endif
 
 using namespace dxfcpp;
 using namespace std::literals;
 
 /*
- * Prints the order book of a symbol that OrderBookModel builds: the composite, regional, aggregate and individual
- * orders that a filter chooses, with the lot size applied.
+ * Shows the order book of a symbol that OrderBookModel builds: the buy orders (BID) and the sell orders (ASK) side by
+ * side, the best prices on top, redrawn in place on each change of the model.
  *
- * Without an address the sample publishes the orders of several scopes to a local hub and prints the book with the
- * filter COMPOSITE and then with the filter of the arguments, so it runs offline and exits with 0. With an address it
- * prints the best orders of the book on each change until it is stopped or --duration has passed.
+ * Without an address the sample publishes a small book to a local hub and keeps changing it (sizes, new and removed
+ * orders, moving prices), so it runs offline. With an address it shows the book of the feed. The sample runs until
+ * Ctrl+C or until --duration has passed.
+ *
+ * In a terminal the book is redrawn in place with ANSI escape sequences. When the output is not a terminal (a file, a
+ * pipe), the sample prints the book as plain text at most once per second.
+ *
+ * OrderBookModel is used in runOnline and runOffline; BookSimulation and BookPublisher only feed the offline mode.
  */
 
 void printUsage() {
@@ -32,20 +64,19 @@ OrderBookModelSample [<address>] [--symbol <symbol>] [--filter <filter>] [--lot-
                      [--duration <seconds>]
 
 Where:
-    address  - The address to connect to (e.g. "demo.dxfeed.com:7300"). Without it the sample publishes orders to a
-               local hub and prints the book.
+    address  - The address to connect to (e.g. "demo.dxfeed.com:7300"). Without it the sample publishes a changing
+               book to a local hub.
     symbol   - The symbol of the book. The default is BOOK-SAMPLE (the symbol of the local hub).
     filter   - COMPOSITE, REGIONAL, AGGREGATE, ORDER, COMPOSITE_REGIONAL, COMPOSITE_REGIONAL_AGGREGATE or ALL
                (the default).
     lot-size - The multiplier of the sizes of the composite, regional and aggregate orders. The default is 1.
-    depth    - How many orders of each side to print. The default is 10.
-    duration - With an address: run for the given number of seconds and exit. Without it the sample runs until it is
-               stopped.
+    depth    - How many rows of each side to show. The default is 10.
+    duration - Run for the given number of seconds and exit. Without it the sample runs until Ctrl+C.
 
 Examples:
     OrderBookModelSample
-    OrderBookModelSample --filter COMPOSITE_REGIONAL --lot-size 100
-    OrderBookModelSample demo.dxfeed.com:7300 --symbol AAPL --filter COMPOSITE_REGIONAL --depth 5 --duration 10)";
+    OrderBookModelSample --filter COMPOSITE_REGIONAL --lot-size 100 --duration 10
+    OrderBookModelSample demo.dxfeed.com:7300 --symbol AAPL --filter ORDER --depth 15)";
 
     std::cout << usageString << std::endl;
 }
@@ -105,100 +136,627 @@ Options parseOptions(int argc, char **argv) {
     return options;
 }
 
-void printSide(const char *name, const std::vector<std::shared_ptr<Order>> &orders, std::size_t depth) {
-    for (std::size_t i = 0; i < orders.size() && i < depth; i++) {
-        const auto &order = orders[i];
+// Ctrl+C (SIGINT) and SIGTERM stop the sample: the handler only sets the flag, the main thread polls it.
+std::atomic<bool> stopRequested{false};
 
-        std::cout << "  " << name << " " << order->getPrice() << " x " << order->getSize() << " ("
-                  << order->getScope().toString() << ", " << order->getSource().name() << ")\n";
+extern "C" void onStopSignal(int) {
+    stopRequested = true;
+}
+
+/*
+ * The output of the book. In a terminal it redraws the book in place: it moves the cursor home, overwrites the lines,
+ * and erases what is left of the previous frame. Otherwise it prints each frame as plain text.
+ */
+class Screen {
+    bool interactive_{};
+
+    static bool isTerminal() {
+#ifdef _WIN32
+        return _isatty(_fileno(stdout)) != 0;
+#else
+        return isatty(fileno(stdout)) != 0;
+#endif
     }
+
+    // Windows Terminal handles the escape sequences anyway; the classic console needs the virtual terminal mode.
+    static bool enableEscapeSequences() {
+#ifdef _WIN32
+        const auto handle = GetStdHandle(STD_OUTPUT_HANDLE);
+        DWORD mode = 0;
+
+        if (handle == INVALID_HANDLE_VALUE || !GetConsoleMode(handle, &mode)) {
+            return false;
+        }
+
+        return (mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0 ||
+               SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0;
+#else
+        return true;
+#endif
+    }
+
+    public:
+    Screen() : interactive_(isTerminal() && enableEscapeSequences()) {
+        if (interactive_) {
+            // Clear the screen and hide the cursor.
+            std::cout << "\x1b[2J\x1b[H\x1b[?25l" << std::flush;
+        }
+    }
+
+    ~Screen() {
+        if (interactive_) {
+            // Show the cursor again; the last frame stays on the screen.
+            std::cout << "\x1b[?25h" << std::flush;
+        }
+    }
+
+    Screen(const Screen &) = delete;
+    Screen &operator=(const Screen &) = delete;
+
+    bool isInteractive() const {
+        return interactive_;
+    }
+
+    void draw(const std::vector<std::string> &lines) const {
+        std::string frame{};
+
+        if (interactive_) {
+            frame += "\x1b[H";
+
+            for (const auto &line : lines) {
+                frame += line + "\x1b[K\n";
+            }
+
+            frame += "\x1b[J";
+        } else {
+            for (const auto &line : lines) {
+                frame += line + "\n";
+            }
+
+            frame += "\n";
+        }
+
+        std::cout << frame << std::flush;
+    }
+};
+
+// What the screen shows: the copies of the top orders of each side, taken by the listener of the model.
+struct BookView {
+    std::vector<std::shared_ptr<Order>> buy{};
+    std::vector<std::shared_ptr<Order>> sell{};
+    std::size_t buyCount{};
+    std::size_t sellCount{};
+    std::uint64_t updates{};
+};
+
+// The book shared between the listener of the model (the executor of the feed) and the main thread that draws it.
+class SharedBook {
+    mutable std::mutex mutex_{};
+    BookView view_{};
+
+    public:
+    // Called by the listener of the model: the model can be read only there.
+    void update(const OrderBookModel &model, std::size_t depth) {
+        auto buy = model.getBuyOrders();
+        auto sell = model.getSellOrders();
+        std::lock_guard lock(mutex_);
+
+        view_.buyCount = buy.size();
+        view_.sellCount = sell.size();
+        buy.resize(std::min(buy.size(), depth));
+        sell.resize(std::min(sell.size(), depth));
+        view_.buy = std::move(buy);
+        view_.sell = std::move(sell);
+        view_.updates++;
+    }
+
+    BookView get() const {
+        std::lock_guard lock(mutex_);
+
+        return view_;
+    }
+};
+
+// A size or a price: an integer without a fraction, other numbers with up to 10 significant digits.
+std::string formatNumber(double value) {
+    if (std::isnan(value)) {
+        return "NaN";
+    }
+
+    std::ostringstream out{};
+
+    if (std::abs(value) < 1e15 && std::abs(value - std::round(value)) < 1e-9) {
+        out << static_cast<std::int64_t>(std::round(value));
+    } else {
+        out << std::setprecision(10) << value;
+    }
+
+    return out.str();
 }
 
-void printBook(const OrderBookModel &model, std::size_t depth) {
-    const auto buy = model.getBuyOrders();
-    const auto sell = model.getSellOrders();
-
-    std::cout << "Filter " << toString(model.getFilter()) << ": " << buy.size() << " buy, " << sell.size() << " sell\n";
-    printSide("Buy", buy, depth);
-    printSide("Sell", sell, depth);
-    std::cout << std::flush;
+// The exchange code as one printable character; the composite and aggregate orders have none.
+char exchangeChar(std::int16_t exchangeCode) {
+    return exchangeCode > 32 && exchangeCode < 127 ? static_cast<char>(exchangeCode) : ' ';
 }
 
-std::shared_ptr<Order> makeOrder(const Options &options, std::int64_t index, const Scope &scope, const Side &side,
-                                 double price, double size, bool first, bool last) {
-    auto order = std::make_shared<Order>(options.symbol);
-
-    order->setIndex(index);
-    order->setSource(OrderSource::DEFAULT);
-    order->setScope(scope);
-    order->setOrderSide(side);
-    order->setPrice(price);
-    order->setSize(size);
-    order->setEventFlags(static_cast<std::int32_t>((first ? EventFlag::SNAPSHOT_BEGIN.getFlag() : 0U) |
-                                                   (last ? EventFlag::SNAPSHOT_END.getFlag() : 0U)));
-
-    return order;
+// The scope as one letter: C - composite, R - regional, A - aggregate, O - order.
+char scopeChar(const Scope &scope) {
+    return scope.toString().empty() ? '?' : scope.toString().front();
 }
 
-// Publishes the orders of several scopes to a local hub and prints the book with the filter COMPOSITE and with the
-// filter of the options.
+std::string fit(const std::string &text, std::size_t width, bool right) {
+    const auto cut = text.substr(0, width);
+    const auto padding = std::string(width - cut.size(), ' ');
+
+    return right ? padding + cut : cut + padding;
+}
+
+// The columns of one side: source, exchange (2), scope (1), size and price; both sides fit into 80 columns. The bid
+// side is mirrored so that both prices are next to the middle line.
+constexpr std::size_t SOURCE_COLUMN = 13;
+constexpr std::size_t SIZE_COLUMN = 8;
+constexpr std::size_t PRICE_COLUMN = 10;
+constexpr std::size_t SIDE_COLUMN = SOURCE_COLUMN + 1 + 2 + 1 + 1 + 1 + SIZE_COLUMN + 1 + PRICE_COLUMN;
+constexpr auto MIDDLE = " | ";
+
+// How many decimals the prices of the rows need (at most 8), so that all of them are printed with the same number of
+// decimals and their decimal points line up.
+int priceDecimals(const BookView &view) {
+    int decimals = 0;
+
+    for (const auto *side : {&view.buy, &view.sell}) {
+        for (const auto &order : *side) {
+            const auto text = formatNumber(order->getPrice());
+            const auto point = text.find('.');
+
+            if (point != std::string::npos && text.find('e') == std::string::npos) {
+                decimals = std::max(decimals, static_cast<int>(text.size() - point - 1));
+            }
+        }
+    }
+
+    return std::min(decimals, 8);
+}
+
+std::string formatPrice(double price, int decimals) {
+    if (std::isnan(price)) {
+        return "NaN";
+    }
+
+    std::ostringstream out{};
+
+    out << std::fixed << std::setprecision(decimals) << price;
+
+    return out.str();
+}
+
+std::string formatBid(const Order *order, int decimals) {
+    if (order == nullptr) {
+        return std::string(SIDE_COLUMN, ' ');
+    }
+
+    return fit(order->getSource().name(), SOURCE_COLUMN, false) + " " +
+           fit(std::string(1, exchangeChar(order->getExchangeCode())), 2, true) + " " + scopeChar(order->getScope()) +
+           " " + fit(formatNumber(order->getSize()), SIZE_COLUMN, true) + " " +
+           fit(formatPrice(order->getPrice(), decimals), PRICE_COLUMN, true);
+}
+
+std::string formatAsk(const Order *order, int decimals) {
+    if (order == nullptr) {
+        return "";
+    }
+
+    return fit(formatPrice(order->getPrice(), decimals), PRICE_COLUMN, false) + " " +
+           fit(formatNumber(order->getSize()), SIZE_COLUMN, true) + " " + scopeChar(order->getScope()) + " " +
+           fit(std::string(1, exchangeChar(order->getExchangeCode())), 2, false) + " " + order->getSource().name();
+}
+
+std::vector<std::string> formatBook(const BookView &view, const Options &options, const std::string &feedName) {
+    const auto rule = std::string(SIDE_COLUMN * 2 + 3, '-');
+    std::vector<std::string> lines{};
+
+    lines.push_back("Order book of " + options.symbol + " from " + feedName + ": filter " + toString(options.filter) +
+                    ", lot size " + std::to_string(options.lotSize));
+    lines.push_back(std::to_string(view.buyCount) + " buy and " + std::to_string(view.sellCount) + " sell orders, " +
+                    std::to_string(view.updates) + " updates. Ctrl+C to exit.");
+    lines.push_back(rule);
+    lines.push_back(fit("BID", SIDE_COLUMN, true) + MIDDLE + "ASK");
+    lines.push_back(fit("Source", SOURCE_COLUMN, false) + " EX S " + fit("Size", SIZE_COLUMN, true) + " " +
+                    fit("Price", PRICE_COLUMN, true) + MIDDLE + fit("Price", PRICE_COLUMN, false) + " " +
+                    fit("Size", SIZE_COLUMN, true) + " S EX Source");
+    lines.push_back(rule);
+
+    const auto decimals = priceDecimals(view);
+
+    for (std::size_t i = 0; i < options.depth; i++) {
+        const auto *bid = i < view.buy.size() ? view.buy[i].get() : nullptr;
+        const auto *ask = i < view.sell.size() ? view.sell[i].get() : nullptr;
+
+        lines.push_back(formatBid(bid, decimals) + MIDDLE + formatAsk(ask, decimals));
+    }
+
+    lines.push_back(rule);
+
+    std::string spread = "-";
+
+    if (!view.buy.empty() && !view.sell.empty()) {
+        spread = formatPrice(view.sell.front()->getPrice() - view.buy.front()->getPrice(), decimals);
+    }
+
+    lines.push_back("Spread: " + spread + ". Scope (S): C composite, R regional, A aggregate, O order.");
+
+    return lines;
+}
+
+/*
+ * Draws the book on the screen while the sample runs: in a terminal at most every 50 ms when the book has changed,
+ * otherwise at most once per second.
+ */
+class BookPrinter {
+    const Screen &screen_;
+    const Options &options_;
+    std::string feedName_;
+    std::uint64_t drawnUpdates_{};
+    std::chrono::steady_clock::time_point lastDraw_{};
+
+    public:
+    BookPrinter(const Screen &screen, const Options &options, std::string feedName)
+        : screen_(screen), options_(options), feedName_(std::move(feedName)) {
+    }
+
+    void draw(const BookView &view, bool force = false) {
+        const auto now = std::chrono::steady_clock::now();
+
+        if (!force && (view.updates == drawnUpdates_ || (!screen_.isInteractive() && now - lastDraw_ < 1s))) {
+            return;
+        }
+
+        screen_.draw(formatBook(view, options_, feedName_));
+        drawnUpdates_ = view.updates;
+        lastDraw_ = now;
+    }
+};
+
+// Whether the sample should go on: no Ctrl+C, and the --duration has not passed.
+class RunTime {
+    std::chrono::steady_clock::time_point deadline_{};
+    bool limited_{};
+
+    public:
+    explicit RunTime(std::int64_t durationSeconds)
+        : deadline_(std::chrono::steady_clock::now() + std::chrono::seconds(durationSeconds)),
+          limited_(durationSeconds > 0) {
+    }
+
+    bool goesOn() const {
+        return !stopRequested && (!limited_ || std::chrono::steady_clock::now() < deadline_);
+    }
+};
+
+/*
+ * A small book that changes over time: individual orders on three exchanges, a few price levels per side. Each step
+ * changes sizes, adds and removes orders and sometimes moves the best price. The generator has a fixed seed and the
+ * steps do not depend on the time, so the sequence of the books is the same in each run.
+ */
+class BookSimulation {
+    public:
+    struct SimOrder {
+        std::int64_t id{};
+        std::int64_t ticks{}; // The price in cents.
+        std::int64_t size{};
+        char exchange{};
+    };
+
+    private:
+    static constexpr std::size_t MIN_ORDERS = 4;
+    static constexpr std::size_t MAX_ORDERS = 14;
+    static constexpr std::string_view EXCHANGES = "QNZ";
+
+    std::mt19937 random_{20260743};
+    std::vector<SimOrder> buy_{};
+    std::vector<SimOrder> sell_{};
+    std::int64_t nextId_{1};
+
+    std::uint32_t next(std::uint32_t bound) {
+        return static_cast<std::uint32_t>(random_() % bound);
+    }
+
+    void add(bool buy, std::int64_t ticks) {
+        (buy ? buy_ : sell_).push_back({nextId_++, ticks, (1 + next(20)) * 100LL, EXCHANGES[next(3)]});
+    }
+
+    std::int64_t best(bool buy) const {
+        const auto &orders = buy ? buy_ : sell_;
+
+        return std::ranges::max(orders, {},
+                                [buy](const SimOrder &o) {
+                                    return buy ? o.ticks : -o.ticks;
+                                })
+            .ticks;
+    }
+
+    public:
+    BookSimulation() {
+        for (std::int64_t level = 0; level < 5; level++) {
+            for (auto count = 1 + next(2); count > 0; count--) {
+                add(true, 9999 - level);
+                add(false, 10001 + level);
+            }
+        }
+    }
+
+    const std::vector<SimOrder> &orders(bool buy) const {
+        return buy ? buy_ : sell_;
+    }
+
+    void step() {
+        for (auto changes = 1 + next(3); changes > 0; changes--) {
+            const bool buy = next(2) == 0;
+            auto &orders = buy ? buy_ : sell_;
+            const auto action = next(100);
+
+            if (action < 50) {
+                // A new size of an order.
+                orders[next(static_cast<std::uint32_t>(orders.size()))].size = (1 + next(20)) * 100LL;
+            } else if (action < 75 && orders.size() < MAX_ORDERS) {
+                // A new order: a better price inside the spread now and then, otherwise at or behind the best price.
+                const auto bestBid = best(true);
+                const auto bestAsk = best(false);
+
+                if (next(4) == 0 && bestAsk - bestBid > 1) {
+                    add(buy, buy ? bestBid + 1 : bestAsk - 1);
+                } else {
+                    const auto offset = static_cast<std::int64_t>(next(6));
+
+                    add(buy, buy ? bestBid - offset : bestAsk + offset);
+                }
+            } else if (orders.size() > MIN_ORDERS) {
+                // A removed order: the best one now and then (it is filled, and the price moves), otherwise any.
+                const auto it = action >= 90 ? std::ranges::find(orders, best(buy), &SimOrder::ticks)
+                                             : orders.begin() + next(static_cast<std::uint32_t>(orders.size()));
+
+                orders.erase(it);
+            }
+        }
+    }
+};
+
+/*
+ * Publishes a BookSimulation as Order events of all scopes, as a feed does: the individual orders (scope ORDER, source
+ * NTV), the price levels (AGGREGATE, source ntv), the best price of each exchange (REGIONAL) and the best price of all
+ * the exchanges (COMPOSITE, both with source DEFAULT). The first publication is a snapshot of each source, the next
+ * ones publish only the changed and the removed orders, one transaction per source.
+ */
+class BookPublisher {
+    struct Key {
+        std::int32_t source{};
+        std::int64_t index{};
+
+        auto operator<=>(const Key &) const = default;
+    };
+
+    struct Value {
+        const OrderSource *source{};
+        const Scope *scope{};
+        bool buy{};
+        std::int64_t ticks{};
+        std::int64_t size{};
+        char exchange{};
+
+        bool operator==(const Value &) const = default;
+    };
+
+    // setSource keeps only the low 32 bits of the index and puts the source id above them: the side marker stays below.
+    static constexpr std::int64_t SELL_INDEX = 1LL << 30;
+
+    std::shared_ptr<DXPublisher> publisher_;
+    std::string symbol_;
+    std::map<Key, Value> published_{};
+    bool snapshotSent_{};
+
+    static std::map<Key, Value> toOrders(const BookSimulation &book) {
+        std::map<Key, Value> result{};
+
+        for (const bool buy : {true, false}) {
+            const auto sideIndex = buy ? 0 : SELL_INDEX;
+            const auto &orders = book.orders(buy);
+            // Price -> size of the level; exchange -> the best price of the exchange and its size.
+            std::map<std::int64_t, std::int64_t> levels{};
+            std::map<char, std::pair<std::int64_t, std::int64_t>> regions{};
+
+            for (const auto &o : orders) {
+                result[{OrderSource::NTV.id(), sideIndex + o.id}] = {&OrderSource::NTV, &Scope::ORDER, buy,
+                                                                     o.ticks,           o.size,        o.exchange};
+                levels[o.ticks] += o.size;
+
+                auto [it, inserted] = regions.try_emplace(o.exchange, o.ticks, o.size);
+
+                if (!inserted) {
+                    auto &[ticks, size] = it->second;
+
+                    if (o.ticks == ticks) {
+                        size += o.size;
+                    } else if (buy ? o.ticks > ticks : o.ticks < ticks) {
+                        ticks = o.ticks;
+                        size = o.size;
+                    }
+                }
+            }
+
+            for (const auto &[ticks, size] : levels) {
+                result[{OrderSource::ntv.id(), sideIndex + ticks}] = {
+                    &OrderSource::ntv, &Scope::AGGREGATE, buy, ticks, size, '\0'};
+            }
+
+            for (const auto &[exchange, level] : regions) {
+                result[{OrderSource::DEFAULT.id(), sideIndex + 0x100 + exchange}] = {
+                    &OrderSource::DEFAULT, &Scope::REGIONAL, buy, level.first, level.second, exchange};
+            }
+
+            if (!levels.empty()) {
+                const auto &[ticks, size] = buy ? *levels.rbegin() : *levels.begin();
+
+                result[{OrderSource::DEFAULT.id(), sideIndex + 1}] = {
+                    &OrderSource::DEFAULT, &Scope::COMPOSITE, buy, ticks, size, '\0'};
+            }
+        }
+
+        return result;
+    }
+
+    std::shared_ptr<Order> makeOrder(std::int64_t index, const Value &value, std::int32_t flags) const {
+        auto order = std::make_shared<Order>(symbol_);
+
+        order->setIndex(index);
+        order->setSource(*value.source);
+        order->setScope(*value.scope);
+        order->setOrderSide(value.buy ? Side::BUY : Side::SELL);
+        order->setPrice(static_cast<double>(value.ticks) / 100.0);
+        order->setSize(static_cast<double>(value.size));
+
+        if (value.exchange != '\0') {
+            order->setExchangeCode(value.exchange);
+        }
+
+        order->setEventFlags(flags);
+
+        return order;
+    }
+
+    public:
+    BookPublisher(std::shared_ptr<DXPublisher> publisher, std::string symbol)
+        : publisher_(std::move(publisher)), symbol_(std::move(symbol)) {
+    }
+
+    void publish(const BookSimulation &book) {
+        const auto orders = toOrders(book);
+        // The events of each source, in the order of publication.
+        std::map<std::int32_t, std::vector<std::shared_ptr<Order>>> events{};
+
+        if (!snapshotSent_) {
+            // A snapshot of each source: from the greatest index down, the first event begins it, and a removed event
+            // with index 0 ends it.
+            for (auto it = orders.rbegin(); it != orders.rend(); ++it) {
+                auto &list = events[it->first.source];
+                const auto flags = list.empty() ? EventFlag::SNAPSHOT_BEGIN.getFlag() : 0U;
+
+                list.push_back(makeOrder(it->first.index, it->second, static_cast<std::int32_t>(flags)));
+            }
+
+            for (const auto *source : {&OrderSource::DEFAULT, &OrderSource::NTV, &OrderSource::ntv}) {
+                auto &list = events[source->id()];
+                const auto flags = (list.empty() ? EventFlag::SNAPSHOT_BEGIN.getFlag() : 0U) |
+                                   EventFlag::SNAPSHOT_END.getFlag() | EventFlag::REMOVE_EVENT.getFlag();
+
+                list.push_back(
+                    makeOrder(0, {source, &Scope::ORDER, true, 0, 0, '\0'}, static_cast<std::int32_t>(flags)));
+            }
+
+            snapshotSent_ = true;
+        } else {
+            for (const auto &[key, value] : orders) {
+                const auto it = published_.find(key);
+
+                if (it == published_.end() || !(it->second == value)) {
+                    events[key.source].push_back(makeOrder(key.index, value, 0));
+                }
+            }
+
+            for (const auto &[key, value] : published_) {
+                if (!orders.contains(key)) {
+                    auto removed =
+                        makeOrder(key.index, value, static_cast<std::int32_t>(EventFlag::REMOVE_EVENT.getFlag()));
+
+                    removed->setSize(0);
+                    events[key.source].push_back(std::move(removed));
+                }
+            }
+
+            // One transaction per source: all the events but the last are pending.
+            for (auto &[source, list] : events) {
+                for (std::size_t i = 0; i + 1 < list.size(); i++) {
+                    list[i]->setEventFlags(list[i]->getEventFlags() |
+                                           static_cast<std::int32_t>(EventFlag::TX_PENDING.getFlag()));
+                }
+            }
+        }
+
+        for (const auto &[source, list] : events) {
+            publisher_->publishEvents(list);
+        }
+
+        published_ = orders;
+    }
+};
+
+// Publishes a changing book to a local hub and shows it until Ctrl+C or --duration.
 int runOffline(const Options &options) {
     const auto executor = InPlaceExecutor::create();
     const auto hub = DXEndpoint::newBuilder()->withRole(DXEndpoint::Role::LOCAL_HUB)->withExecutor(executor)->build();
     const auto model = OrderBookModel::create();
+    const auto book = std::make_shared<SharedBook>();
+    const auto depth = options.depth;
+    const Screen screen{};
+    BookPrinter printer{screen, options, "a local hub"};
+    BookSimulation simulation{};
+    BookPublisher publisher{hub->getPublisher(), options.symbol};
+    const RunTime runTime{options.durationSeconds};
 
-    model->setFilter(OrderBookModelFilter::COMPOSITE);
+    model->setFilter(options.filter);
     model->setLotSize(options.lotSize);
     model->setSymbol(options.symbol);
+    // The listener runs on the executor of the hub, in this thread (processAllPendingTasks below).
+    model->addListener([book, depth](const OrderBookModel &m) {
+        book->update(m, depth);
+    });
     model->attach(hub->getFeed());
 
-    // One snapshot of the orders of all the scopes: the model keeps all of them, and the filter chooses the ones to show.
-    hub->getPublisher()->publishEvents(std::vector{
-        makeOrder(options, 1, Scope::ORDER, Side::BUY, 100, 10, true, false),
-        makeOrder(options, 2, Scope::ORDER, Side::BUY, 101, 5, false, false),
-        makeOrder(options, 3, Scope::ORDER, Side::SELL, 102, 7, false, false),
-        makeOrder(options, 4, Scope::COMPOSITE, Side::BUY, 99, 2, false, false),
-        // The order that ends a snapshot has index 0.
-        makeOrder(options, 0, Scope::REGIONAL, Side::SELL, 103, 3, false, true),
-    });
-    executor->processAllPendingTasks();
+    for (auto nextStep = std::chrono::steady_clock::now(); runTime.goesOn();) {
+        if (std::chrono::steady_clock::now() >= nextStep) {
+            publisher.publish(simulation);
+            simulation.step();
+            nextStep += 300ms;
+        }
 
-    printBook(*model, options.depth);
+        executor->processAllPendingTasks();
+        printer.draw(book->get());
+        std::this_thread::sleep_for(50ms);
+    }
 
-    // The filter is changed without a new publication; the book changes at once.
-    model->setFilter(options.filter);
-    printBook(*model, options.depth);
-
+    printer.draw(book->get(), true);
     model->close();
     hub->close();
 
     return 0;
 }
 
-// Prints the best orders of the book on each change.
+// Shows the book of the feed until Ctrl+C or --duration.
 int runOnline(const Options &options) {
     const auto endpoint = DXEndpoint::newBuilder()->withRole(DXEndpoint::Role::FEED)->build();
     const auto model = OrderBookModel::create();
+    const auto book = std::make_shared<SharedBook>();
     const auto depth = options.depth;
+    const Screen screen{};
+    BookPrinter printer{screen, options, options.address};
+    const RunTime runTime{options.durationSeconds};
 
     model->setFilter(options.filter);
     model->setLotSize(options.lotSize);
     model->setSymbol(options.symbol);
     // The listener runs on the executor of the endpoint; it reads the model there, as the model requires.
-    model->addListener([depth](const OrderBookModel &m) {
-        printBook(m, depth);
+    model->addListener([book, depth](const OrderBookModel &m) {
+        book->update(m, depth);
     });
     model->attach(endpoint->getFeed());
     endpoint->connect(options.address);
+    printer.draw(book->get(), true);
 
-    if (options.durationSeconds > 0) {
-        std::this_thread::sleep_for(std::chrono::seconds(options.durationSeconds));
-    } else {
-        for (;;) {
-            std::this_thread::sleep_for(1h);
-        }
+    while (runTime.goesOn()) {
+        printer.draw(book->get());
+        std::this_thread::sleep_for(50ms);
     }
 
+    printer.draw(book->get(), true);
     model->close();
     endpoint->close();
 
@@ -206,6 +764,9 @@ int runOnline(const Options &options) {
 }
 
 int main(int argc, char **argv) {
+    std::signal(SIGINT, onStopSignal);
+    std::signal(SIGTERM, onStopSignal);
+
     try {
         const auto options = parseOptions(argc, argv);
 

@@ -4,7 +4,9 @@
       detailed one), applies the lot size, and returns the buy and sell orders as copies.
     * `OrderBookModelListener` is called by the executor of the model after each change; `setExecutor` and
       `getExecutor` choose the executor (for example, `InPlaceExecutor`); errors of the listener go to `ErrorManager`.
-    * `OrderBookModelSample` prints the book: without an address it publishes the orders of several scopes to
-      `LOCAL_HUB`, with an address it prints the best orders on every change.
+    * `OrderBookModelSample` shows the book as two columns, BID and ASK (price, size, scope, exchange and source),
+      the best prices on top, redrawn in place in a terminal on every change and printed as plain text otherwise.
+      Without an address it keeps publishing a changing book of all scopes to `LOCAL_HUB`; it runs until Ctrl+C or
+      `--duration`.
     * The difference from `MarketDepthModel` is described in the documentation of both classes. The change is
       additive.

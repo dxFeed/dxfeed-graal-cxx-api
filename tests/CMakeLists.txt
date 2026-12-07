@@ -442,10 +442,12 @@ if (DXFCXX_BUILD_SAMPLES)
             -DARG2=127.0.0.1:1 -DARG3=scope=nothing -DEXPECTED_EXIT=1 "-DEXPECTED_OUTPUT=Unknown scope: nothing" -P
             ${CMAKE_CURRENT_SOURCE_DIR}/tools/RunTool.cmake)
 
-    # Without an address the sample publishes orders of several scopes to a local hub and prints the book.
+    # Without an address the sample publishes a changing book to a local hub and prints it (plain text in a pipe).
     add_test(NAME dxFeedGraalCxxApi_samples_OrderBookModelSample
-            COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:OrderBookModelSample> -DEXPECTED_EXIT=0
-            "-DEXPECTED_OUTPUT=Filter COMPOSITE: 1 buy, 0 sell" -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/RunTool.cmake)
+            COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:OrderBookModelSample> -DARG0=--duration -DARG1=3
+            -DEXPECTED_EXIT=0
+            "-DEXPECTED_OUTPUT=[1-9][0-9]* buy and [1-9][0-9]* sell orders, ([2-9]|[1-9][0-9]+) updates" -P
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools/RunTool.cmake)
     add_test(NAME dxFeedGraalCxxApi_samples_OrderBookModelSampleUnknownFilter
             COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:OrderBookModelSample> -DARG0=--filter -DARG1=NOTHING
             -DEXPECTED_EXIT=1 "-DEXPECTED_OUTPUT=Unknown filter: NOTHING" -P
