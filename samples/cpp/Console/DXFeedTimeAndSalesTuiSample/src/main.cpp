@@ -290,10 +290,13 @@ class Presentation final {
         status_.text() = dxfeed::tui::clean(line);
     }
 
-    /// Puts the applied values into the models of the fields, and so into the fields.
+    /// Puts the applied values into the models of the fields, and so into the fields. The inputs get them at once as
+    /// well: the observers deliver the new values one by one, and apply() must not mix a new value with an old one.
     void showFields() {
-        (void)symbolText_.set(symbol_);
-        (void)hoursText_.set(std::to_string(history_.count()));
+        symbolInput_ = symbol_;
+        hoursInput_ = std::to_string(history_.count());
+        (void)symbolText_.set(symbolInput_);
+        (void)hoursText_.set(hoursInput_);
     }
 
     /// Subscribes to what the fields published; an invalid input is reported in the status line and changes nothing.
@@ -318,9 +321,11 @@ class Presentation final {
                 symbol_ = symbol;
                 history_ = *hours;
                 controller_->subscribe(symbol_, history_);
-                showFields();
                 focusTable_ = true;
             }
+
+            // The fields show what is applied: " AAPL" becomes AAPL, 02 becomes 2.
+            showFields();
         }
 
         showStatus();

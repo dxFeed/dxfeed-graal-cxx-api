@@ -481,10 +481,13 @@ class Presentation final {
                            dxfeed::tui::number(last.close), dxfeed::tui::volume(last.volume));
     }
 
-    /// Puts the applied values into the models of the fields, and so into the fields.
+    /// Puts the applied values into the models of the fields, and so into the fields. The inputs get them at once as
+    /// well: the observers deliver the new values one by one, and apply() must not mix a new value with an old one.
     void showFields() {
-        (void)symbolText_.set(symbol_);
-        (void)periodText_.set(std::string{PERIODS.at(periodIndex_).label});
+        symbolInput_ = symbol_;
+        periodInput_ = std::string{PERIODS.at(periodIndex_).label};
+        (void)symbolText_.set(symbolInput_);
+        (void)periodText_.set(periodInput_);
     }
 
     /// Subscribes to what the fields published; an invalid input is reported in the status line and changes nothing.
@@ -510,9 +513,11 @@ class Presentation final {
                 symbol_ = parts.symbol;
                 periodIndex_ = *index;
                 controller_->subscribe(symbol_, periodIndex_);
-                showFields();
                 focusCharts_ = true;
             }
+
+            // The fields show what is applied: AAPL{=1m} becomes AAPL and 1m, " 1h" becomes 1h.
+            showFields();
         }
 
         showStatus();
@@ -634,18 +639,13 @@ class Presentation final {
         // A volume bar is a candle from zero to the volume, so that the chart draws a filled column.
         ChartOptions volumeOptions = priceOptions;
         volumeOptions.rising = CellStyle{RgbColor{90, 130, 210}, {}, false, false, false};
-        // The bars of MACD (from zero) and RSI (from 50) are drawn in the same way, the colour of a bar is its side.
-        ChartOptions macdOptions = priceOptions;
-        ChartOptions rsiOptions = priceOptions;
 
+        // The bars of RSI (from 50) and MACD (from zero) are candles as well and take the options of the prices: the
+        // colour of a bar is its side.
         ui::ChartConfig<CandleView> priceConfig;
         priceConfig.options = priceOptions;
         ui::ChartConfig<CandleView> volumeConfig;
         volumeConfig.options = volumeOptions;
-        ui::ChartConfig<CandleView> macdConfig;
-        macdConfig.options = macdOptions;
-        ui::ChartConfig<CandleView> rsiConfig;
-        rsiConfig.options = rsiOptions;
 
         // clang-format off
         return ui::vbox(LinearOptions{.padding = {.left = 1, .right = 1}},
@@ -673,10 +673,10 @@ class Presentation final {
                                    volumeConfig)).flexY(1),
                 ui::vbox(rsiPanel_, LinearOptions{},
                     ui::label(rsiCaption_, "", dxfeed::tui::dimStyle()),
-                    ui::vbox(ui::chart(model_, rsiBar, rsiConfig)).flexY(1)).flexY(1).visible(false),
+                    ui::vbox(ui::chart(model_, rsiBar, priceConfig)).flexY(1)).flexY(1).visible(false),
                 ui::vbox(macdPanel_, LinearOptions{},
                     ui::label(macdCaption_, "", dxfeed::tui::dimStyle()),
-                    ui::vbox(ui::chart(model_, histogramBar, macdConfig)).flexY(1)).flexY(1).visible(false)).flexY(1),
+                    ui::vbox(ui::chart(model_, histogramBar, priceConfig)).flexY(1)).flexY(1).visible(false)).flexY(1),
             ui::label(scale_, "", dxfeed::tui::dimStyle()));
         // clang-format on
     }
