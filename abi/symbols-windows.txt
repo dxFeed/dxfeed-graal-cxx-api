@@ -57,6 +57,7 @@ __int64 dxfcpp::v9::TimePeriod::getNanos(void)const
 __int64 dxfcpp::v9::TimePeriod::getTime(void)const
 __int64 dxfcpp::v9::TimePeriodInfo::getMax(void)const
 __int64 dxfcpp::v9::TimePeriodInfo::getMin(void)const
+__int64 dxfcpp::v9::TimeSeriesEventModelImpl::getFromTimeImpl(void)const
 __int64 dxfcpp::v9::TimeSeriesSubscriptionSymbol::getFromTime(void)const
 __int64 dxfcpp::v9::TradeBase::getTime(void)const
 __int64 dxfcpp::v9::TradeBase::getTimeNanos(void)const
@@ -111,6 +112,7 @@ bool dxfcpp::v9::EventTypeEnum::operator<(class dxfcpp::v9::EventTypeEnum const 
 bool dxfcpp::v9::EventTypeEnum::operator<(class std::reference_wrapper<class dxfcpp::v9::EventTypeEnum const > const &)const
 bool dxfcpp::v9::EventTypeEnum::operator==(class dxfcpp::v9::EventTypeEnum const &)const
 bool dxfcpp::v9::EventTypeEnum::operator==(class std::reference_wrapper<class dxfcpp::v9::EventTypeEnum const > const &)const
+bool dxfcpp::v9::IndexedEventModelImpl::addListenerImpl(void const *,class std::function<void (void)>)const
 bool dxfcpp::v9::IndexedEventSource::operator<(class dxfcpp::v9::IndexedEventSource const &)const
 bool dxfcpp::v9::IndexedEventSource::operator==(class dxfcpp::v9::IndexedEventSource const &)const
 bool dxfcpp::v9::IndexedEventSubscriptionSymbol::operator<(class dxfcpp::v9::IndexedEventSubscriptionSymbol const &)const
@@ -172,6 +174,7 @@ bool dxfcpp::v9::TimeAndSale::isSpreadLeg(void)const
 bool dxfcpp::v9::TimeAndSale::isValidTick(void)const
 bool dxfcpp::v9::TimePeriodInfo::isUnknown(void)const
 bool dxfcpp::v9::TimePeriodInfo::operator==(struct dxfcpp::v9::TimePeriodInfo const &)const
+bool dxfcpp::v9::TimeSeriesEventModelImpl::addListenerImpl(void const *,class std::function<void (void)>)const
 bool dxfcpp::v9::TimeSeriesSubscriptionSymbol::operator<(class dxfcpp::v9::TimeSeriesSubscriptionSymbol const &)const
 bool dxfcpp::v9::TimeSeriesSubscriptionSymbol::operator==(class dxfcpp::v9::TimeSeriesSubscriptionSymbol const &)const
 bool dxfcpp::v9::Timer::isRunning(void)
@@ -513,6 +516,7 @@ class std::basic_string<char,struct std::char_traits<char>,class std::allocator<
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::EventSourceWrapper::toStringUnderlying(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::EventTypeEnum::getClassName(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::EventTypeEnum::getName(void)const
+class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::IndexedEventModelImpl::toStringImpl(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::IndexedEventSource::name(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::IndexedEventSource::toString(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::InstrumentProfile::getAdditionalUnderlyings(void)const
@@ -569,6 +573,7 @@ class std::basic_string<char,struct std::char_traits<char>,class std::allocator<
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::TimeAndSale::getExchangeCodeString(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::TimeFormat::format(__int64)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::TimePeriodInfo::toString(void)const
+class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::TimeSeriesEventModelImpl::toStringImpl(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::TradeBase::baseFieldsToString(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::TradeBase::getExchangeCodeString(void)const
 class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::WildcardSymbol::getSymbol(void)const
@@ -611,6 +616,8 @@ class std::optional<struct dxfcpp::v9::CandleSession> const & dxfcpp::v9::Candle
 class std::optional<struct dxfcpp::v9::CandleSymbol> dxfcpp::v9::SymbolWrapper::asCandleSymbol(void)const
 class std::optional<struct dxfcpp::v9::ConnectionError> dxfcpp::v9::DXEndpoint::getLastConnectionError(void)const
 class std::optional<struct dxfcpp::v9::SessionType> const & dxfcpp::v9::SessionFilter::getType(void)const&
+class std::optional<struct dxfcpp::v9::SymbolWrapper> dxfcpp::v9::IndexedEventModelImpl::getSymbolImpl(void)const
+class std::optional<struct dxfcpp::v9::SymbolWrapper> dxfcpp::v9::TimeSeriesEventModelImpl::getSymbolImpl(void)const
 class std::optional<struct dxfcpp::v9::TimePeriod> dxfcpp::v9::DXEndpoint::getRequestedAggregationPeriod(void)const
 class std::optional<struct dxfcpp::v9::WildcardSymbol> dxfcpp::v9::SymbolWrapper::asWildcardSymbol(void)const
 class std::shared_ptr<class dxfcpp::v9::DXEndpoint::Builder> dxfcpp::v9::DXEndpoint::Builder::withName(struct dxfcpp::v9::StringParam)
@@ -691,6 +698,8 @@ class std::vector<class std::shared_ptr<struct dxfcpp::v9::EventType>,class std:
 class std::vector<class std::shared_ptr<struct dxfcpp::v9::EventType>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::EventType> > > dxfcpp::v9::DXFeed::getTimeSeriesIfSubscribedImpl(class dxfcpp::v9::EventTypeEnum const &,struct dxfcpp::v9::SymbolWrapper const &,__int64,__int64)const
 class std::vector<class std::shared_ptr<struct dxfcpp::v9::EventType>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::EventType> > > dxfcpp::v9::EventsPromiseImpl::getResult(void)const
 class std::vector<class std::shared_ptr<struct dxfcpp::v9::EventType>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::EventType> > > dxfcpp::v9::HistoryEndpoint::getTimeSeriesImpl(class dxfcpp::v9::EventTypeEnum const &,struct dxfcpp::v9::SymbolWrapper const &,__int64,__int64)const
+class std::vector<class std::shared_ptr<struct dxfcpp::v9::EventType>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::EventType> > > dxfcpp::v9::IndexedEventModelImpl::getEventsListImpl(void)const
+class std::vector<class std::shared_ptr<struct dxfcpp::v9::EventType>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::EventType> > > dxfcpp::v9::TimeSeriesEventModelImpl::getEventsListImpl(void)const
 class std::vector<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> > > dxfcpp::v9::InstrumentProfileReader::readFromFile(struct dxfcpp::v9::StringParam)const
 class std::vector<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> > > dxfcpp::v9::InstrumentProfileReader::readFromFile(struct dxfcpp::v9::StringParam,struct dxfcpp::v9::AuthToken const &)const
 class std::vector<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile>,class std::allocator<class std::shared_ptr<struct dxfcpp::v9::InstrumentProfile> > > dxfcpp::v9::InstrumentProfileReader::readFromFile(struct dxfcpp::v9::StringParam,struct dxfcpp::v9::StringParam,struct dxfcpp::v9::StringParam)const
@@ -1108,6 +1117,8 @@ dxfcpp::v9::HistoryEndpoint::HistoryEndpoint(struct dxfcpp::v9::RequireMakeShare
 dxfcpp::v9::InPlaceExecutor::InPlaceExecutor(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::InPlaceExecutor>::LockExternalConstructionTag)
 dxfcpp::v9::IndexedEvent::IndexedEvent(struct dxfcpp::v9::IndexedEvent const &)
 dxfcpp::v9::IndexedEvent::IndexedEvent(void)
+dxfcpp::v9::IndexedEventModelImpl::IndexedEventModelImpl(void)
+dxfcpp::v9::IndexedEventModelImpl::~IndexedEventModelImpl(void)
 dxfcpp::v9::IndexedEventSource::IndexedEventSource(class dxfcpp::v9::IndexedEventSource const &)
 dxfcpp::v9::IndexedEventSource::IndexedEventSource(class dxfcpp::v9::IndexedEventSource const &,bool)
 dxfcpp::v9::IndexedEventSource::IndexedEventSource(int,struct dxfcpp::v9::ConstString::Literal,bool)
@@ -1336,6 +1347,8 @@ dxfcpp::v9::TimePeriodInfo::TimePeriodInfo(__int64,__int64)
 dxfcpp::v9::TimeSeriesEvent::TimeSeriesEvent(struct dxfcpp::v9::TimeSeriesEvent &&)
 dxfcpp::v9::TimeSeriesEvent::TimeSeriesEvent(struct dxfcpp::v9::TimeSeriesEvent const &)
 dxfcpp::v9::TimeSeriesEvent::TimeSeriesEvent(void)
+dxfcpp::v9::TimeSeriesEventModelImpl::TimeSeriesEventModelImpl(void)
+dxfcpp::v9::TimeSeriesEventModelImpl::~TimeSeriesEventModelImpl(void)
 dxfcpp::v9::TimeSeriesSubscriptionSymbol::TimeSeriesSubscriptionSymbol(class dxfcpp::v9::TimeSeriesSubscriptionSymbol &&)
 dxfcpp::v9::TimeSeriesSubscriptionSymbol::TimeSeriesSubscriptionSymbol(class dxfcpp::v9::TimeSeriesSubscriptionSymbol const &)
 dxfcpp::v9::TimeSeriesSubscriptionSymbol::TimeSeriesSubscriptionSymbol(struct dxfcpp::v9::SymbolWrapper const &,__int64)
@@ -1387,6 +1400,7 @@ int dxfcpp::v9::Day::getMonthOfYear(void)const
 int dxfcpp::v9::Day::getYear(void)const
 int dxfcpp::v9::Day::getYearMonthDay(void)const
 int dxfcpp::v9::Greeks::getSequence(void)const
+int dxfcpp::v9::IndexedEventModelImpl::getSizeLimitImpl(void)const
 int dxfcpp::v9::IndexedEventSource::id(void)const
 int dxfcpp::v9::InstrumentProfile::getDateField(struct dxfcpp::v9::StringParam)const
 int dxfcpp::v9::InstrumentProfile::getExpiration(void)const
@@ -1426,6 +1440,7 @@ int dxfcpp::v9::TheoPrice::getSequence(void)const
 int dxfcpp::v9::TimeAndSale::getSequence(void)const
 int dxfcpp::v9::TimeAndSale::getTimeNanoPart(void)const
 int dxfcpp::v9::TimePeriod::getSeconds(void)const
+int dxfcpp::v9::TimeSeriesEventModelImpl::getSizeLimitImpl(void)const
 int dxfcpp::v9::TradeBase::getDayId(void)const
 int dxfcpp::v9::TradeBase::getSequence(void)const
 int dxfcpp::v9::TradeBase::getTimeNanoPart(void)const
@@ -2270,6 +2285,7 @@ static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::EventQueue>::deleter
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::EventsPromiseImpl>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ExecutorTag>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::HistoryEndpoint>::deleter(void *)
+static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::IndexedEventModelTag>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::IndexedEventTxModelBuilderTag>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::IndexedEventTxModelListenerTag>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::IndexedEventTxModelTag>::deleter(void *)
@@ -2294,6 +2310,7 @@ static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::SessionFilter>::dele
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::SubscriptionController>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::TimeFormat>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::TimePeriod>::deleter(void *)
+static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::TimeSeriesEventModelTag>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::TimeSeriesTxModelBuilderTag>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::TimeSeriesTxModelTag>::deleter(void *)
 static void dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::TxModelListenerTag>::deleter(void *)
@@ -2402,6 +2419,8 @@ struct dxfcpp::v9::GraalException & dxfcpp::v9::GraalException::operator=(struct
 struct dxfcpp::v9::IcebergType const & dxfcpp::v9::AnalyticOrder::getIcebergType(void)const&
 struct dxfcpp::v9::ImbalanceSide const & dxfcpp::v9::OrderImbalance::getImbalanceSide(void)const&
 struct dxfcpp::v9::IndexedEvent & dxfcpp::v9::IndexedEvent::operator=(struct dxfcpp::v9::IndexedEvent const &)
+struct dxfcpp::v9::IndexedEventModelTag & dxfcpp::v9::IndexedEventModelTag::operator=(struct dxfcpp::v9::IndexedEventModelTag &&)
+struct dxfcpp::v9::IndexedEventModelTag & dxfcpp::v9::IndexedEventModelTag::operator=(struct dxfcpp::v9::IndexedEventModelTag const &)
 struct dxfcpp::v9::IndexedEventTxModelBuilderTag & dxfcpp::v9::IndexedEventTxModelBuilderTag::operator=(struct dxfcpp::v9::IndexedEventTxModelBuilderTag &&)
 struct dxfcpp::v9::IndexedEventTxModelBuilderTag & dxfcpp::v9::IndexedEventTxModelBuilderTag::operator=(struct dxfcpp::v9::IndexedEventTxModelBuilderTag const &)
 struct dxfcpp::v9::IndexedEventTxModelImpl & dxfcpp::v9::IndexedEventTxModelImpl::operator=(struct dxfcpp::v9::IndexedEventTxModelImpl &&)
@@ -2429,7 +2448,9 @@ struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::AuthToken> const & dxfcpp
 struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::CFI> const & dxfcpp::v9::CFI::getHandle(void)const
 struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::DayFilter> const & dxfcpp::v9::DayFilter::getHandle(void)const&
 struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ExecutorTag> const & dxfcpp::v9::InPlaceExecutor::getHandle(void)const
+struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ExecutorTag> dxfcpp::v9::IndexedEventModelImpl::getExecutorImpl(void)const
 struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ExecutorTag> dxfcpp::v9::OrderBookModel::getExecutor(void)const
+struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ExecutorTag> dxfcpp::v9::TimeSeriesEventModelImpl::getExecutorImpl(void)const
 struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::ObservableSubscriptionChangeListener> const & dxfcpp::v9::ObservableSubscriptionChangeListener::getHandle(class dxfcpp::v9::ObservableSubscriptionChangeListener::Key)const
 struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::PriceIncrements> const & dxfcpp::v9::PriceIncrements::getHandle(void)const
 struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::SessionFilter> const & dxfcpp::v9::SessionFilter::getHandle(void)const&
@@ -2540,6 +2561,8 @@ struct dxfcpp::v9::TimePeriodInfo dxfcpp::v9::DXEndpoint::getAggregationPeriodIn
 struct dxfcpp::v9::TimePeriodInfo dxfcpp::v9::DXFeedSubscription::getAggregationPeriodInfo(void)const
 struct dxfcpp::v9::TimeSeriesEvent & dxfcpp::v9::TimeSeriesEvent::operator=(struct dxfcpp::v9::TimeSeriesEvent &&)
 struct dxfcpp::v9::TimeSeriesEvent & dxfcpp::v9::TimeSeriesEvent::operator=(struct dxfcpp::v9::TimeSeriesEvent const &)
+struct dxfcpp::v9::TimeSeriesEventModelTag & dxfcpp::v9::TimeSeriesEventModelTag::operator=(struct dxfcpp::v9::TimeSeriesEventModelTag &&)
+struct dxfcpp::v9::TimeSeriesEventModelTag & dxfcpp::v9::TimeSeriesEventModelTag::operator=(struct dxfcpp::v9::TimeSeriesEventModelTag const &)
 struct dxfcpp::v9::TimeSeriesTxModelBuilderTag & dxfcpp::v9::TimeSeriesTxModelBuilderTag::operator=(struct dxfcpp::v9::TimeSeriesTxModelBuilderTag &&)
 struct dxfcpp::v9::TimeSeriesTxModelBuilderTag & dxfcpp::v9::TimeSeriesTxModelBuilderTag::operator=(struct dxfcpp::v9::TimeSeriesTxModelBuilderTag const &)
 struct dxfcpp::v9::TimeSeriesTxModelImpl & dxfcpp::v9::TimeSeriesTxModelImpl::operator=(struct dxfcpp::v9::TimeSeriesTxModelImpl &&)
@@ -3143,6 +3166,15 @@ void dxfcpp::v9::HistoryEndpoint::Builder::`vbase destructor'(void)
 void dxfcpp::v9::HistoryEndpoint::`vbase destructor'(void)
 void dxfcpp::v9::InPlaceExecutor::`vbase destructor'(void)
 void dxfcpp::v9::InPlaceExecutor::processAllPendingTasks(void)const
+void dxfcpp::v9::IndexedEventModelImpl::attachImpl(class std::shared_ptr<struct dxfcpp::v9::DXFeed> const &)const
+void dxfcpp::v9::IndexedEventModelImpl::clearImpl(void)const
+void dxfcpp::v9::IndexedEventModelImpl::closeImpl(void)const
+void dxfcpp::v9::IndexedEventModelImpl::createImpl(class dxfcpp::v9::EventTypeEnum const &)
+void dxfcpp::v9::IndexedEventModelImpl::detachImpl(class std::shared_ptr<struct dxfcpp::v9::DXFeed> const &)const
+void dxfcpp::v9::IndexedEventModelImpl::removeListenerImpl(void const *)const
+void dxfcpp::v9::IndexedEventModelImpl::setExecutorImpl(void *)const
+void dxfcpp::v9::IndexedEventModelImpl::setSizeLimitImpl(int)const
+void dxfcpp::v9::IndexedEventModelImpl::setSymbolImpl(struct dxfcpp::v9::SymbolWrapper const &)const
 void dxfcpp::v9::IndexedEventSubscriptionSymbol::__autoclassinit2(unsigned __int64)
 void dxfcpp::v9::InstrumentProfile::`vbase destructor'(void)
 void dxfcpp::v9::InstrumentProfile::setAdditionalUnderlyings(struct dxfcpp::v9::StringParam)const
@@ -3461,6 +3493,16 @@ void dxfcpp::v9::TimeAndSale::setTradeId(__int64)
 void dxfcpp::v9::TimeAndSale::setTradeThroughExempt(char)
 void dxfcpp::v9::TimeAndSale::setType(struct dxfcpp::v9::TimeAndSaleType const &)
 void dxfcpp::v9::TimeAndSale::setValidTick(bool)
+void dxfcpp::v9::TimeSeriesEventModelImpl::attachImpl(class std::shared_ptr<struct dxfcpp::v9::DXFeed> const &)const
+void dxfcpp::v9::TimeSeriesEventModelImpl::clearImpl(void)const
+void dxfcpp::v9::TimeSeriesEventModelImpl::closeImpl(void)const
+void dxfcpp::v9::TimeSeriesEventModelImpl::createImpl(class dxfcpp::v9::EventTypeEnum const &)
+void dxfcpp::v9::TimeSeriesEventModelImpl::detachImpl(class std::shared_ptr<struct dxfcpp::v9::DXFeed> const &)const
+void dxfcpp::v9::TimeSeriesEventModelImpl::removeListenerImpl(void const *)const
+void dxfcpp::v9::TimeSeriesEventModelImpl::setExecutorImpl(void *)const
+void dxfcpp::v9::TimeSeriesEventModelImpl::setFromTimeImpl(__int64)const
+void dxfcpp::v9::TimeSeriesEventModelImpl::setSizeLimitImpl(int)const
+void dxfcpp::v9::TimeSeriesEventModelImpl::setSymbolImpl(struct dxfcpp::v9::SymbolWrapper const &)const
 void dxfcpp::v9::TimeSeriesSubscriptionSymbol::__autoclassinit2(unsigned __int64)
 void dxfcpp::v9::Timer::interruptableSleep(class std::chrono::duration<__int64,struct std::ratio<1,1000> >)const
 void dxfcpp::v9::Timer::interruptableSleep(unsigned __int64)const

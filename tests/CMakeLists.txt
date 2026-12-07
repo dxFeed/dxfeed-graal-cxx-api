@@ -105,6 +105,8 @@ set(DXFC_TEST_SOURCES
         model/TxModelTapeTest.cpp
         model/MarketDepthModelTest.cpp
         model/OrderBookModelTest.cpp
+        model/IndexedEventModelTest.cpp
+        model/TimeSeriesEventModelTest.cpp
         ondemand/OnDemandServiceTest.cpp
         orcs/PriceLevelServiceTest.cpp
         promise/PromisesTest.cpp

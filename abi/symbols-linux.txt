@@ -827,6 +827,23 @@ dxfcpp::v9::IndexedEvent::SNAPSHOT_MODE
 dxfcpp::v9::IndexedEvent::SNAPSHOT_SNIP
 dxfcpp::v9::IndexedEvent::TX_PENDING
 dxfcpp::v9::IndexedEvent::~IndexedEvent()
+dxfcpp::v9::IndexedEventModelImpl::IndexedEventModelImpl()
+dxfcpp::v9::IndexedEventModelImpl::addListenerImpl(void const*, std::function<void ()>) const
+dxfcpp::v9::IndexedEventModelImpl::attachImpl(std::shared_ptr<dxfcpp::v9::DXFeed> const&) const
+dxfcpp::v9::IndexedEventModelImpl::clearImpl() const
+dxfcpp::v9::IndexedEventModelImpl::closeImpl() const
+dxfcpp::v9::IndexedEventModelImpl::createImpl(dxfcpp::v9::EventTypeEnum const&)
+dxfcpp::v9::IndexedEventModelImpl::detachImpl(std::shared_ptr<dxfcpp::v9::DXFeed> const&) const
+dxfcpp::v9::IndexedEventModelImpl::getEventsListImpl() const
+dxfcpp::v9::IndexedEventModelImpl::getExecutorImpl() const
+dxfcpp::v9::IndexedEventModelImpl::getSizeLimitImpl() const
+dxfcpp::v9::IndexedEventModelImpl::getSymbolImpl() const
+dxfcpp::v9::IndexedEventModelImpl::removeListenerImpl(void const*) const
+dxfcpp::v9::IndexedEventModelImpl::setExecutorImpl(void*) const
+dxfcpp::v9::IndexedEventModelImpl::setSizeLimitImpl(int) const
+dxfcpp::v9::IndexedEventModelImpl::setSymbolImpl(dxfcpp::v9::SymbolWrapper const&) const
+dxfcpp::v9::IndexedEventModelImpl::toStringImpl[abi:cxx11]() const
+dxfcpp::v9::IndexedEventModelImpl::~IndexedEventModelImpl()
 dxfcpp::v9::IndexedEventSource::DEFAULT
 dxfcpp::v9::IndexedEventSource::IndexedEventSource()
 dxfcpp::v9::IndexedEventSource::IndexedEventSource(dxfcpp::v9::IndexedEventSource const&)
@@ -2450,6 +2467,25 @@ dxfcpp::v9::TimePeriodInfo::valueOf(long, long)
 dxfcpp::v9::TimeSeriesEvent::getEventId() const
 dxfcpp::v9::TimeSeriesEvent::getIndex() const
 dxfcpp::v9::TimeSeriesEvent::getSource() const &
+dxfcpp::v9::TimeSeriesEventModelImpl::TimeSeriesEventModelImpl()
+dxfcpp::v9::TimeSeriesEventModelImpl::addListenerImpl(void const*, std::function<void ()>) const
+dxfcpp::v9::TimeSeriesEventModelImpl::attachImpl(std::shared_ptr<dxfcpp::v9::DXFeed> const&) const
+dxfcpp::v9::TimeSeriesEventModelImpl::clearImpl() const
+dxfcpp::v9::TimeSeriesEventModelImpl::closeImpl() const
+dxfcpp::v9::TimeSeriesEventModelImpl::createImpl(dxfcpp::v9::EventTypeEnum const&)
+dxfcpp::v9::TimeSeriesEventModelImpl::detachImpl(std::shared_ptr<dxfcpp::v9::DXFeed> const&) const
+dxfcpp::v9::TimeSeriesEventModelImpl::getEventsListImpl() const
+dxfcpp::v9::TimeSeriesEventModelImpl::getExecutorImpl() const
+dxfcpp::v9::TimeSeriesEventModelImpl::getFromTimeImpl() const
+dxfcpp::v9::TimeSeriesEventModelImpl::getSizeLimitImpl() const
+dxfcpp::v9::TimeSeriesEventModelImpl::getSymbolImpl() const
+dxfcpp::v9::TimeSeriesEventModelImpl::removeListenerImpl(void const*) const
+dxfcpp::v9::TimeSeriesEventModelImpl::setExecutorImpl(void*) const
+dxfcpp::v9::TimeSeriesEventModelImpl::setFromTimeImpl(long) const
+dxfcpp::v9::TimeSeriesEventModelImpl::setSizeLimitImpl(int) const
+dxfcpp::v9::TimeSeriesEventModelImpl::setSymbolImpl(dxfcpp::v9::SymbolWrapper const&) const
+dxfcpp::v9::TimeSeriesEventModelImpl::toStringImpl[abi:cxx11]() const
+dxfcpp::v9::TimeSeriesEventModelImpl::~TimeSeriesEventModelImpl()
 dxfcpp::v9::TimeSeriesSubscriptionSymbol::TimeSeriesSubscriptionSymbol()
 dxfcpp::v9::TimeSeriesSubscriptionSymbol::TimeSeriesSubscriptionSymbol(dxfcpp::v9::SymbolWrapper const&, long)
 dxfcpp::v9::TimeSeriesSubscriptionSymbol::TimeSeriesSubscriptionSymbol(dxfcpp::v9::TimeSeriesSubscriptionSymbol const&)

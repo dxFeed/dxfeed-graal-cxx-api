@@ -605,6 +605,8 @@ set(dxFeedGraalCxxApi_Isolated_Sources
         src/isolated/model/IsolatedTimeSeriesTxModel.cpp
         src/isolated/model/IsolatedObservableListModel.cpp
         src/isolated/model/IsolatedOrderBookModel.cpp
+        src/isolated/model/IsolatedIndexedEventModel.cpp
+        src/isolated/model/IsolatedTimeSeriesEventModel.cpp
         src/isolated/ondemand/IsolatedOnDemandService.cpp
         src/isolated/orcs/IsolatedPriceLevelService.cpp
         src/isolated/util/IsolatedTimePeriod.cpp
@@ -662,6 +664,8 @@ set(dxFeedGraalCxxApi_Model_Sources
         src/model/TimeSeriesTxModel.cpp
         src/model/MarketDepthModel.cpp
         src/model/OrderBookModel.cpp
+        src/model/IndexedEventModel.cpp
+        src/model/TimeSeriesEventModel.cpp
 )
 
 set(dxFeedGraalCxxApi_OnDemand_Sources

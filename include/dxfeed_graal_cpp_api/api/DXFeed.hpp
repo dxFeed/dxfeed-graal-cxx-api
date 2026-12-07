@@ -151,6 +151,8 @@ struct DXFCPP_EXPORT DXFeed : SharedEntity {
     friend struct IndexedTxModelImpl;
     friend struct IndexedEventTxModelImpl;
     friend struct OrderBookModel;
+    friend struct IndexedEventModelImpl;
+    friend struct TimeSeriesEventModelImpl;
     friend struct SubscriptionController;
     friend class DXFeedSubscription;
 
