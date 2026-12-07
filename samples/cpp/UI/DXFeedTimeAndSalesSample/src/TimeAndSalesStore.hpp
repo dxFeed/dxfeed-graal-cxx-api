@@ -36,7 +36,7 @@ struct TimeAndSaleRow {
 };
 
 /**
- * Accumulates IndexedTxModel transactions into a bounded, presentation-ready snapshot.
+ * Accumulates TimeSeriesTxModel transactions into a bounded, presentation-ready snapshot.
  *
  * Rows are keyed by TimeAndSale index, so later events replace earlier versions and REMOVE events erase the
  * corresponding row. A snapshot transaction clears the previously accumulated state before its events are applied.
@@ -69,7 +69,7 @@ class TimeAndSalesStore final {
     }
 
     /**
-     * Applies one complete transaction delivered by IndexedTxModel.
+     * Applies one complete transaction delivered by TimeSeriesTxModel.
      *
      * @param events Rows belonging to the transaction. Rows marked as REMOVE erase their matching indexes.
      * @param isSnapshot Whether the transaction represents a complete snapshot and must replace existing state.
