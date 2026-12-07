@@ -400,13 +400,54 @@ std::string formatPrice(double price, int decimals) {
 
 constexpr std::size_t BOOK_WIDTH = SIDE_COLUMN * 2 + 3;
 
+// A color of the palette (24 bits).
+struct Rgb {
+    int r{};
+    int g{};
+    int b{};
+};
+
 /*
- * The colors of the book in a terminal (SGR escape sequences); without a terminal all of them are empty and the book is
- * plain text. A row may have a background: the colored parts inside it reset only the foreground, and each line ends
- * with a full reset.
+ * A muted dark palette: the base colors are those of the "modern" theme of the Portals terminal UI library (the
+ * background, the text, the muted text, the accent and the selection), the colors of the sides and the scopes are
+ * toned down to match them.
+ */
+namespace palette {
+constexpr Rgb PANEL{24, 28, 36};     // The background of the book.
+constexpr Rgb STRIPE{31, 36, 46};    // Every other row.
+constexpr Rgb BAR{37, 43, 55};       // The column header and the status line.
+constexpr Rgb TITLE{45, 75, 110};    // The title.
+constexpr Rgb TEXT{220, 225, 232};   // The text.
+constexpr Rgb MUTED{125, 130, 140};  // Headers, separators and the legend.
+constexpr Rgb STATUS{170, 176, 186}; // The text of the status line.
+constexpr Rgb ACCENT{75, 180, 220};  // Regional orders.
+constexpr Rgb VIOLET{170, 150, 210}; // Composite orders.
+constexpr Rgb AMBER{205, 172, 110};  // Aggregate orders and crossed prices.
+constexpr Rgb BUY{126, 186, 140};    // Bid prices.
+constexpr Rgb SELL{214, 125, 125};   // Ask prices.
+constexpr Rgb BUY_BAR{36, 58, 46};   // The header of the bid side.
+constexpr Rgb SELL_BAR{66, 38, 42};  // The header of the ask side.
+} // namespace palette
+
+/*
+ * The colors of the book in a terminal (SGR escape sequences with 24-bit colors); without a terminal all of them are
+ * empty and the book is plain text. Each row has a background: the colored parts inside it change only the
+ * foreground and return to the color of the text, and each line ends with a full reset.
  */
 class Style {
     bool on_{};
+
+    static std::string sgr(const std::string &codes) {
+        return "\x1b[" + codes + "m";
+    }
+
+    static std::string fg(Rgb color) {
+        return "38;2;" + std::to_string(color.r) + ";" + std::to_string(color.g) + ";" + std::to_string(color.b);
+    }
+
+    static std::string bg(Rgb color) {
+        return "48;2;" + std::to_string(color.r) + ";" + std::to_string(color.g) + ";" + std::to_string(color.b);
+    }
 
     public:
     explicit Style(bool on) : on_(on) {
@@ -416,42 +457,45 @@ class Style {
         return on_;
     }
 
-    // The text in the given foreground (and intensity); the background of the row stays.
-    std::string paint(std::string_view codes, const std::string &text) const {
-        return on_ ? "\x1b[" + std::string(codes) + "m" + text + "\x1b[22;39m" : text;
+    // The text in the given color; then the color of the text (or the given one) again, the background stays.
+    std::string paint(Rgb color, const std::string &text, Rgb back = palette::TEXT) const {
+        return on_ ? sgr(fg(color)) + text + sgr(fg(back)) : text;
     }
 
-    // A bar: the text padded to the width, in the given colors and background.
-    std::string bar(std::string_view codes, const std::string &text, std::size_t width) const {
-        return on_ ? "\x1b[" + std::string(codes) + "m" + fit(text, width, false) + "\x1b[0m" : text;
+    // A bar: the text padded to the width, in the given colors.
+    std::string bar(Rgb color, Rgb background, const std::string &text, std::size_t width, bool bold = false) const {
+        return on_ ? sgr(std::string(bold ? "0;1;" : "0;") + fg(color) + ";" + bg(background)) +
+                         fit(text, width, false) + sgr("0")
+                   : text;
     }
 
-    // The start of a row with a background: every other row is a little lighter, so that a row is easy to follow.
-    std::string rowStart(std::size_t row) const {
-        return on_ && row % 2 == 1 ? "\x1b[48;5;236m" : "";
+    // The start of a row: the text color on the background of the book; every other row is a little lighter, so that
+    // a row is easy to follow.
+    std::string rowStart(std::size_t row, Rgb color = palette::TEXT) const {
+        return on_ ? sgr("0;" + fg(color) + ";" + bg(row % 2 == 1 ? palette::STRIPE : palette::PANEL)) : "";
     }
 
     std::string rowEnd() const {
-        return on_ ? "\x1b[0m" : "";
+        return on_ ? sgr("0") : "";
     }
 
-    // A price that crosses the other side: black on yellow, then the background of the row again.
-    std::string crossed(const std::string &text, std::size_t row) const {
-        return on_ ? "\x1b[30;43m" + text + "\x1b[39;49m" + rowStart(row) : text;
+    // A price that crosses the other side: dark on amber, then the colors of the row again.
+    std::string crossed(const std::string &text, std::size_t row, Rgb color = palette::TEXT) const {
+        return on_ ? sgr(fg(palette::PANEL) + ";" + bg(palette::AMBER)) + text + rowStart(row, color) : text;
     }
 };
 
 // The color of a scope, the same for the source name and the scope letter: composite, regional, aggregate, order.
-std::string_view scopeColor(const Scope &scope) {
+Rgb scopeColor(const Scope &scope) {
     switch (scopeChar(scope)) {
     case 'C':
-        return "35";
+        return palette::VIOLET;
     case 'R':
-        return "36";
+        return palette::ACCENT;
     case 'A':
-        return "33";
+        return palette::AMBER;
     default:
-        return "39";
+        return palette::TEXT;
     }
 }
 
@@ -467,7 +511,7 @@ std::string formatBid(const Order *order, int decimals, bool crosses, std::size_
            fit(std::string(1, exchangeChar(order->getExchangeCode())), 2, true) + " " +
            style.paint(color, std::string(1, scopeChar(order->getScope()))) + " " +
            fit(formatNumber(order->getSize()), SIZE_COLUMN, true) + " " +
-           (crosses ? style.crossed(price, row) : style.paint("1;32", price));
+           (crosses ? style.crossed(price, row) : style.paint(palette::BUY, price));
 }
 
 std::string formatAsk(const Order *order, int decimals, bool crosses, std::size_t row, const Style &style) {
@@ -478,7 +522,7 @@ std::string formatAsk(const Order *order, int decimals, bool crosses, std::size_
     const auto color = scopeColor(order->getScope());
     const auto price = fit(formatPrice(order->getPrice(), decimals), PRICE_COLUMN, false);
 
-    return (crosses ? style.crossed(price, row) : style.paint("1;31", price)) + " " +
+    return (crosses ? style.crossed(price, row) : style.paint(palette::SELL, price)) + " " +
            fit(formatNumber(order->getSize()), SIZE_COLUMN, true) + " " +
            style.paint(color, std::string(1, scopeChar(order->getScope()))) + " " +
            fit(std::string(1, exchangeChar(order->getExchangeCode())), 2, false) + " " +
@@ -498,12 +542,15 @@ std::string bookState(const BookView &view) {
     return bid > ask ? "CROSSED" : !(bid < ask) ? "LOCKED" : "LIVE";
 }
 
-std::string_view stateColor(const std::string &state) {
-    return state == "LIVE" ? "1;97;42" : state == "WAITING" ? "1;97;100" : "1;30;43";
+// The background of the state badge: green for a normal book, gray while waiting, amber for crossed or locked prices.
+Rgb stateColor(const std::string &state) {
+    return state == "LIVE" ? palette::BUY : state == "WAITING" ? palette::MUTED : palette::AMBER;
 }
 
 std::vector<std::string> formatBook(const BookView &view, const Options &options, const std::string &feedName,
                                     double updatesPerSecond, const Style &style) {
+    using namespace palette;
+
     const auto rule = std::string(BOOK_WIDTH, '-');
     std::vector<std::string> lines{};
 
@@ -516,16 +563,16 @@ std::vector<std::string> formatBook(const BookView &view, const Options &options
     // In a terminal the bars start with a space; the plain text starts at the first column.
     const std::string indent = style.isOn() ? " " : "";
 
-    lines.push_back(style.bar("1;97;44",
+    lines.push_back(style.bar(TEXT, TITLE,
                               indent + "Order book of " + options.symbol + " from " + feedName + ": filter " +
                                   toString(options.filter) +
                                   (options.sources.empty() ? "" : ", sources " + joinSources(options.sources)) +
                                   ", lot size " + std::to_string(options.lotSize),
-                              BOOK_WIDTH));
+                              BOOK_WIDTH, true));
     addRule();
-    lines.push_back(style.bar("1;97;42", fit("BID ", SIDE_COLUMN, true), SIDE_COLUMN) +
-                    style.bar("1;97;100", MIDDLE, 3) + style.bar("1;97;41", " ASK", SIDE_COLUMN));
-    lines.push_back(style.bar("1;97;100",
+    lines.push_back(style.bar(BUY, BUY_BAR, fit("BID ", SIDE_COLUMN, true), SIDE_COLUMN, true) +
+                    style.bar(MUTED, BAR, MIDDLE, 3) + style.bar(SELL, SELL_BAR, " ASK", SIDE_COLUMN, true));
+    lines.push_back(style.bar(MUTED, BAR,
                               fit("Source", SOURCE_COLUMN, false) + " EX S " + fit("Size", SIZE_COLUMN, true) + " " +
                                   fit("Price", PRICE_COLUMN, true) + MIDDLE + fit("Price", PRICE_COLUMN, false) + " " +
                                   fit("Size", SIZE_COLUMN, true) + " S EX Source",
@@ -543,8 +590,8 @@ std::vector<std::string> formatBook(const BookView &view, const Options &options
         const auto bidCrosses = bid != nullptr && bid->getPrice() >= bestAsk;
         const auto askCrosses = ask != nullptr && ask->getPrice() <= bestBid;
 
-        lines.push_back(style.rowStart(i) + formatBid(bid, decimals, bidCrosses, i, style) + MIDDLE +
-                        formatAsk(ask, decimals, askCrosses, i, style) + style.rowEnd());
+        lines.push_back(style.rowStart(i) + formatBid(bid, decimals, bidCrosses, i, style) +
+                        style.paint(MUTED, MIDDLE) + formatAsk(ask, decimals, askCrosses, i, style) + style.rowEnd());
     }
 
     addRule();
@@ -556,18 +603,24 @@ std::vector<std::string> formatBook(const BookView &view, const Options &options
 
     rate << std::fixed << std::setprecision(0) << updatesPerSecond;
 
-    lines.push_back((style.isOn() ? style.bar(stateColor(state), " " + state, 9) : state + ":") +
-                    style.bar("30;47",
+    lines.push_back((style.isOn() ? style.bar(PANEL, stateColor(state), " " + state, 9, true) : state + ":") +
+                    style.bar(STATUS, BAR,
                               " " + std::to_string(view.buyCount) + " buy and " + std::to_string(view.sellCount) +
                                   " sell orders, " + std::to_string(view.updates) + " updates (" + rate.str() +
                                   "/s), spread " + spread,
                               BOOK_WIDTH - 9));
-    // The legend of the scope column (S) and of the highlighted prices.
-    lines.push_back(style.paint(scopeColor(Scope::COMPOSITE), "C composite") + ", " +
-                    style.paint(scopeColor(Scope::REGIONAL), "R regional") + ", " +
-                    style.paint(scopeColor(Scope::AGGREGATE), "A aggregate") + ", " +
-                    style.paint(scopeColor(Scope::ORDER), "O order") +
-                    (style.isOn() ? ", " + style.crossed("crossed price", 0) : "") + ". Ctrl+C to exit.");
+
+    // The legend of the scope column (S) and of the highlighted prices, in the muted color on the background of the
+    // book.
+    const std::string legend = "C composite, R regional, A aggregate, O order" +
+                               std::string(style.isOn() ? ", crossed price" : "") + ". Ctrl+C to exit.";
+
+    lines.push_back(style.rowStart(0, MUTED) + style.paint(VIOLET, "C composite", MUTED) + ", " +
+                    style.paint(ACCENT, "R regional", MUTED) + ", " + style.paint(AMBER, "A aggregate", MUTED) + ", " +
+                    style.paint(TEXT, "O order", MUTED) +
+                    (style.isOn() ? ", " + style.crossed("crossed price", 0, MUTED) : "") + ". Ctrl+C to exit." +
+                    (style.isOn() ? std::string(BOOK_WIDTH - std::min(legend.size(), BOOK_WIDTH), ' ') : "") +
+                    style.rowEnd());
 
     return lines;
 }
