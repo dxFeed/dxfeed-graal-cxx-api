@@ -737,9 +737,6 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
   the keys 1-6 change the period; quit with q, Esc or Ctrl+C. Built on Windows and Linux with C++23.
 - [ ] MarketDepthModelSample
   demonstrates how to draw a Market Depth.
-- [ ] PriceLevelBookSample
-  demonstrates how to compile a price level book (market by price) that aggregates individual orders
-  (market by order)
 
 On macOS, it might be required to remove the quarantine attribute to run certain samples:
 ```shell
