@@ -68,14 +68,15 @@ of the composite, regional and aggregate orders) change the book at once. For `A
 and `Profile` uses the composite symbol `AAPL`.
 
 `OrderBookModel` is not thread-safe, so the sample gives it an `InPlaceExecutor` and runs it from the render loop: the
-model and its listener work on the UI thread, as the Swing sample does with its Swing executor. The listener copies the
-book into a synchronized mailbox together with the `Profile` description, and the window reads the newest copy on each
-frame. Each side keeps at most 1000 orders.
+model and its listener work on the UI thread, as the Swing sample does with its Swing executor. The listener only marks
+the book as changed; the render loop copies it into a synchronized mailbox once per frame. The `Profile` description
+comes to the same mailbox from a dxFeed thread, and the window reads the newest copy on each frame. Each side keeps at
+most 1000 orders.
 
 The mailbox and the number formatting can be tested without a display or network connection:
 
 ```shell
-ctest --test-dir <build-directory> -R DXFeedMarketDepthStoreTest --output-on-failure
+ctest --test-dir <build-directory> -R DXFeedMarketDepthMailboxTest --output-on-failure
 ```
 
 ## Terminal samples: DXFeedTimeAndSalesTuiSample and DXFeedCandleChartTuiSample

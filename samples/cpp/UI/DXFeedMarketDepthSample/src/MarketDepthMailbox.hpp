@@ -23,9 +23,9 @@ struct ViewState {
 /**
  * Synchronizes the data of the feed with the UI thread.
  *
- * The book is published by the listener of OrderBookModel (the sample runs it on the UI thread, see
- * FeedController in main.cpp), the instrument description by the Profile subscription from a dxFeed thread. The render
- * loop takes a detached ViewState when anything has changed. The hand-over itself is the shared
+ * The book is published on the UI thread once per frame after the listener of OrderBookModel has marked it as changed
+ * (see FeedController in main.cpp), the instrument description by the Profile subscription from a dxFeed thread. The
+ * render loop takes a detached ViewState when anything has changed. The hand-over itself is the shared
  * dxfeed::ui::UiMailbox.
  */
 class MarketDepthMailbox final {

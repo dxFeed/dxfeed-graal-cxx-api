@@ -93,9 +93,9 @@ inline std::string formatPrice(double price) {
     return formatNumber(price, 2, 6);
 }
 
-/// Formats the size of an order: whole numbers without decimals, a fractional size (a crypto pair) up to 2 decimals.
+/// Formats the size of an order: whole numbers without decimals, a fractional size (a crypto pair) up to 8 decimals.
 inline std::string formatSize(double size) {
-    return formatNumber(size, 0, 2);
+    return formatNumber(size, 0, 8);
 }
 
 /// Formats the exchange code of an order: the character of the code, or an empty string when the order has none.

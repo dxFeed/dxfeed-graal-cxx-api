@@ -74,7 +74,8 @@ std::vector<OrderRow> toRows(const std::vector<std::shared_ptr<Order>> &orders) 
  *
  * OrderBookModel is not thread-safe: its setters and getters must be called from the thread of the executor that calls
  * its listeners. The sample gives the model an InPlaceExecutor and runs it from the render loop (processEvents()),
- * so the listener, the setters and the getters all run on the UI thread, as the Swing sample does with its Swing executor.
+ * so the listener, the setters and the getters all run on the UI thread, as the Swing sample does with its Swing
+ * executor.
  * The Profile subscription calls its listener from a dxFeed thread and writes to the synchronized mailbox.
  */
 class FeedController final {
@@ -128,8 +129,8 @@ class FeedController final {
      * Switches the book to a new symbol; the filter and the lot size stay.
      *
      * @param symbol The symbol entered by the user; the whitespace around it is removed. An empty symbol clears the
-     *               book. A regional symbol such as AAPL&Q is used as it is for the book, its base symbol AAPL for Profile
-     *               (Profile exists only for composite symbols).
+     *               book. A regional symbol such as AAPL&Q is used as it is for the book, its base symbol AAPL for
+     *               Profile (Profile exists only for composite symbols).
      */
     void subscribe(std::string symbol) {
         symbol = dxfeed::ui::trim(std::move(symbol));
@@ -263,8 +264,8 @@ int runUi(const std::string &symbol) {
         window.beginFrame();
         controller.processEvents();
 
-        if (const auto changed = controller.takeViewIfChanged()) {
-            view = *changed;
+        if (auto changed = controller.takeViewIfChanged()) {
+            view = std::move(*changed);
         }
 
         dxfeed::ui::UiWindow::beginFullWindow("DXFeed Market Depth");

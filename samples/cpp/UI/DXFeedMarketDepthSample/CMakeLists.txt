@@ -24,5 +24,5 @@ dxfcxx_ui_add_sample(
         NAME ${PROJECT_NAME}
         SOURCES src/main.cpp src/MarketDepthMailbox.hpp src/MarketDepthRows.hpp
         LIBRARIES fmt::fmt-header-only
-        TEST_NAME DXFeedMarketDepthStoreTest
-        TEST_SOURCES tests/MarketDepthStoreTest.cpp)
+        TEST_NAME DXFeedMarketDepthMailboxTest
+        TEST_SOURCES tests/MarketDepthMailboxTest.cpp)

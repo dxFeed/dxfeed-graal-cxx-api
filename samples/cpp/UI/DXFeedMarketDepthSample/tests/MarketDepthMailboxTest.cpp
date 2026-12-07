@@ -41,6 +41,7 @@ TEST_CASE("prices keep two decimals and sizes drop the empty ones") {
     CHECK(formatPrice(189.123456789) == "189.123457");
     CHECK(formatSize(100.0) == "100");
     CHECK(formatSize(1500.25) == "1,500.25");
+    CHECK(formatSize(0.0013) == "0.0013");
 }
 
 TEST_CASE("a number that is not finite has no text") {
