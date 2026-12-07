@@ -82,9 +82,63 @@ inline auto textCell(portals::WidthPolicy policy) {
     };
 }
 
+/// The style of a label: the same colours whether it has the focus or not.
+inline portals::ControlStyle labelStyle(portals::CellStyle cell) {
+    portals::ControlStyle style;
+    style.normal = cell;
+    style.focused = cell;
+
+    return style;
+}
+
+/// The title bar: light bold text on dark blue.
+inline portals::ControlStyle titleStyle() {
+    return labelStyle(
+        portals::CellStyle{portals::RgbColor{235, 238, 245}, portals::RgbColor{30, 60, 120}, true, false, false});
+}
+
+/// The status line: the connection, the symbol and the totals.
+inline portals::ControlStyle statusStyle() {
+    return labelStyle(portals::CellStyle{portals::RgbColor{110, 200, 220}, {}, false, false, false});
+}
+
+/// The latest values, such as the last candle.
+inline portals::ControlStyle accentStyle() {
+    return labelStyle(portals::CellStyle{portals::RgbColor{235, 190, 90}, {}, false, false, false});
+}
+
+/// Secondary text: captions and scales.
+inline portals::ControlStyle dimStyle() {
+    return labelStyle(portals::CellStyle{portals::RgbColor{140, 145, 155}, {}, false, false, false});
+}
+
+/// The headings of a table: light bold text on slate.
+inline portals::CellStyle headingStyle() {
+    return portals::CellStyle{portals::RgbColor{235, 238, 245}, portals::RgbColor{60, 66, 80}, true, false, false};
+}
+
 /// A price, a size or a volume: up to 6 significant digits, "-" for NaN and infinity.
 inline std::string number(double value) {
     return std::isfinite(value) ? std::format("{:.6g}", value) : std::string{"-"};
+}
+
+/// A volume in the fixed-point notation with the thousands separated (47,184,000); a fractional one keeps two
+/// decimals (1,234.50); "-" for NaN and infinity.
+inline std::string volume(double value) {
+    if (!std::isfinite(value)) {
+        return "-";
+    }
+
+    auto text = std::trunc(value) == value ? std::format("{:.0f}", value) : std::format("{:.2f}", value);
+    const std::size_t digitsBegin = text.starts_with('-') ? 1U : 0U;
+    const auto point = text.find('.');
+
+    for (auto position = point == std::string::npos ? text.size() : point; position > digitsBegin + 3;
+         position -= 3) {
+        text.insert(position - 3, 1, ',');
+    }
+
+    return text;
 }
 
 /// The local time of day with milliseconds: HH:MM:SS.mmm.
@@ -115,6 +169,16 @@ inline std::string dateTime(std::int64_t milliseconds) {
 
     return std::format("{:04}-{:02}-{:02} {:02}:{:02}", localTime.tm_year + 1900, localTime.tm_mon + 1,
                        localTime.tm_mday, localTime.tm_hour, localTime.tm_min);
+}
+
+/// The date in UTC: YYYY-MM-DD. Daily candles start at midnight UTC, so their local date can be the day before.
+inline std::string utcDate(std::int64_t milliseconds) {
+    const auto days = std::chrono::floor<std::chrono::days>(
+        std::chrono::sys_time<std::chrono::milliseconds>{std::chrono::milliseconds{milliseconds}});
+    const std::chrono::year_month_day date{days};
+
+    return std::format("{:04}-{:02}-{:02}", static_cast<int>(date.year()), static_cast<unsigned>(date.month()),
+                       static_cast<unsigned>(date.day()));
 }
 
 /**

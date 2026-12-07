@@ -219,9 +219,10 @@ class Presentation final {
         std::vector<portals::ModelRow<TradeRow>> rows;
         rows.reserve(view->rows.size());
 
-        // The newest trade is the first row, so the table needs no scrolling.
+        // The newest trade is the first row, so the table needs no scrolling. The id of a row is its position: the table
+        // keeps the row of its first line by id, and the ids of the trades would move the view down as new trades come.
         for (const auto &row : std::views::reverse(view->rows)) {
-            rows.push_back({{static_cast<std::uint64_t>(row.index) + 1, 1}, toTradeRow(row)});
+            rows.push_back({{static_cast<std::uint64_t>(rows.size()) + 1, 1}, toTradeRow(row)});
         }
 
         feeder_.publish(std::move(rows));
@@ -267,11 +268,14 @@ class Presentation final {
                          tableColumn("SC", &TradeRow::conditions, cell, 8)),
             "make the columns");
 
+        ui::VirtualTableConfig<TradeRow> tableConfig;
+        tableConfig.options.header = dxfeed::tui::headingStyle();
+
         // clang-format off
         return ui::vbox(LinearOptions{.padding = {.left = 1, .right = 1}},
-            ui::label(title_, "DXFeed Time & Sales | q, Esc or Ctrl+C: quit"),
-            ui::label(status_, "Starting..."),
-            ui::virtualTable(table_, model_, columns, ui::VirtualTableConfig<TradeRow>{}).flexY());
+            ui::label(title_, "DXFeed Time & Sales | q, Esc or Ctrl+C: quit", dxfeed::tui::titleStyle()),
+            ui::label(status_, "Starting...", dxfeed::tui::statusStyle()),
+            ui::virtualTable(table_, model_, columns, std::move(tableConfig)).flexY());
         // clang-format on
     }
 

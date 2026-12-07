@@ -67,6 +67,7 @@ DXFeedCandleChartTuiSample [symbol] [period] [--ascii]
 The symbol is `AAPL` by default. TimeAndSale is a time series, so the trades are requested for the last hour (`hours` sets
 another period); a symbol without trades in that time shows an empty table. The period of the candles is `1m`, `5m`, `15m`, `1h`, `1D` (by default) or `1W`; it can
 be a part of the symbol (`AAPL{=1m}`), and the keys 1-6 change it while the sample runs. `--ascii` draws the candles with
-ASCII characters. The endpoint is set by `dxfeed.system.properties` of the working directory, as for the UI samples.
+ASCII characters. A line above the chart shows the last candle; a time scale under it shows the start of every few
+candles (the local time for a period shorter than a day, the date in UTC otherwise). The endpoint is set by `dxfeed.system.properties` of the working directory, as for the UI samples.
 Quit with q, Esc or Ctrl+C. Feed callbacks change a synchronized mailbox, and a timer of the Portals scheduler takes the
 newest view ten times a second, so the samples sleep between the changes.

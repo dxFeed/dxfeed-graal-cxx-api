@@ -27,6 +27,7 @@
 #include <memory>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -164,9 +165,44 @@ CandleView toView(const CandleRow &row) {
 }
 
 /**
- * The scene: a title, a status line, the candles and the volume bars under them. The feed threads change the mailbox; a
- * timer of the UI scheduler takes the view when it has changed (or the terminal was resized), cuts the newest candles
- * that fit the width of the chart and publishes them as a new snapshot of the model.
+ * The time scale under the charts: the start time of every few candles, written from the column of its candle.
+ *
+ * @param candles The candles shown, the oldest first; the candle k is in the column k * (CANDLE_GAP + 1).
+ * @param width The width of the charts in cells.
+ * @param intraday Whether the period is shorter than a day: MM-DD HH:MM then, YYYY-MM-DD in UTC otherwise.
+ * @return The scale, exactly as wide as the charts.
+ */
+std::string timeScale(std::span<const CandleRow> candles, std::int32_t width, bool intraday) {
+    const auto columns = static_cast<std::size_t>(std::max(width, 0));
+    std::string scale(columns, ' ');
+    std::size_t nextFree = 0; // The first column that the next time may take: three spaces between the times.
+
+    for (std::size_t k = 0; k < candles.size(); ++k) {
+        const auto column = k * static_cast<std::size_t>(CANDLE_GAP + 1);
+
+        if (column < nextFree) {
+            continue;
+        }
+
+        // MM-DD HH:MM of the local time, or YYYY-MM-DD in UTC.
+        const auto text =
+            intraday ? dxfeed::tui::dateTime(candles[k].time).substr(5) : dxfeed::tui::utcDate(candles[k].time);
+
+        if (column + text.size() > columns) {
+            break;
+        }
+
+        scale.replace(column, text.size(), text);
+        nextFree = column + text.size() + 3;
+    }
+
+    return scale;
+}
+
+/**
+ * The scene: a title, a status line, the last candle, the candles, the volume bars under them and the time scale. The
+ * feed threads change the mailbox; a timer of the UI scheduler takes the view when it has changed (or the terminal was
+ * resized), cuts the newest candles that fit the width of the chart and publishes them as a new snapshot of the model.
  */
 class Presentation final {
     std::string symbol_;
@@ -176,8 +212,10 @@ class Presentation final {
     portals::ManagedModel<CandleView> model_{};
     portals::ui::Ref<portals::Label> title_{};
     portals::ui::Ref<portals::Label> status_{};
+    portals::ui::Ref<portals::Label> last_{};
     portals::ui::Ref<portals::Chart<CandleView>> prices_{};
     portals::ui::Ref<portals::Chart<CandleView>> volumes_{};
+    portals::ui::Ref<portals::Label> scale_{};
     portals::Application *app_{};
     std::unique_ptr<FeedController> controller_{};
     std::unique_ptr<dxfeed::tui::PeriodicTask> task_{};
@@ -236,6 +274,14 @@ class Presentation final {
 
         feeder_.publish(std::move(rows));
         status_.text() = dxfeed::tui::clean(statusLine(low, high));
+        last_.text() = dxfeed::tui::clean(lastLine());
+
+        scale_.text() = timeScale(std::span{candles}.subspan(first), width, intraday());
+    }
+
+    /// Whether the period is shorter than a day: the times of the candles matter then, not only the dates.
+    bool intraday() const {
+        return PERIODS.at(periodIndex_).period.getPeriodIntervalMillis() < 24 * 60 * 60 * 1000;
     }
 
     std::string statusLine(double low, double high) const {
@@ -251,13 +297,22 @@ class Presentation final {
             return std::format("{}. Waiting for the candles of {}...", view_.connection, view_.symbol);
         }
 
-        const auto &last = view_.candles.back();
+        return std::format("{}. {}: {} candles, shown {} .. {}", view_.connection, view_.symbol, view_.candles.size(),
+                           dxfeed::tui::number(low), dxfeed::tui::number(high));
+    }
 
-        return std::format("{}. {}: {} candles, shown {} .. {} | {} O {} H {} L {} C {} V {}", view_.connection,
-                           view_.symbol, view_.candles.size(), dxfeed::tui::number(low), dxfeed::tui::number(high),
-                           dxfeed::tui::dateTime(last.time), dxfeed::tui::number(last.open),
+    /// The last candle, or an empty line while there are none.
+    std::string lastLine() const {
+        if (!view_.error.empty() || view_.candles.empty()) {
+            return {};
+        }
+
+        const auto &last = view_.candles.back();
+        const auto time = intraday() ? dxfeed::tui::dateTime(last.time) : dxfeed::tui::utcDate(last.time);
+
+        return std::format("Last {}  O {}  H {}  L {}  C {}  V {}", time, dxfeed::tui::number(last.open),
                            dxfeed::tui::number(last.high), dxfeed::tui::number(last.low),
-                           dxfeed::tui::number(last.close), dxfeed::tui::number(last.volume));
+                           dxfeed::tui::number(last.close), dxfeed::tui::volume(last.volume));
     }
 
     public:
@@ -290,20 +345,23 @@ class Presentation final {
 
         // clang-format off
         return ui::vbox(LinearOptions{.padding = {.left = 1, .right = 1}},
-            ui::label(title_, "DXFeed Candle Chart | 1-6: period (1m 5m 15m 1h 1D 1W) | q, Esc or Ctrl+C: quit"),
-            ui::label(status_, "Starting..."),
+            ui::label(title_, "DXFeed Candle Chart | 1-6: period (1m 5m 15m 1h 1D 1W) | q, Esc or Ctrl+C: quit",
+                      dxfeed::tui::titleStyle()),
+            ui::label(status_, "Starting...", dxfeed::tui::statusStyle()),
+            ui::label(last_, "", dxfeed::tui::accentStyle()),
             ui::vbox(ui::chart(prices_, model_,
                                [](const CandleView &view) {
                                    return view.prices;
                                },
                                priceConfig)).flexY(3),
-            ui::label("Volume"),
+            ui::label("Volume", dxfeed::tui::dimStyle()),
             ui::vbox(ui::chart(volumes_, model_,
                                [](const CandleView &view) {
                                    return view.prices ? std::optional{Ohlc{0.0, view.volume, 0.0, view.volume}}
                                                       : std::nullopt;
                                },
-                               volumeConfig)).flexY(1));
+                               volumeConfig)).flexY(1),
+            ui::label(scale_, "", dxfeed::tui::dimStyle()));
         // clang-format on
     }
 
