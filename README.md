@@ -38,6 +38,7 @@ the [Overview](#overview) section.<br>
 - [Usage](#usage)
   * [How to connect to QD endpoint](#how-to-connect-to-qd-endpoint)
   * [How to connect to dxLink](#how-to-connect-to-dxlink)
+  * [Authentication](#authentication)
   * [Versions and addresses in the log](#versions-and-addresses-in-the-log)
 - [Tools](#tools)
 - [Samples](#samples)
@@ -472,6 +473,35 @@ Quote{AAPL, eventTime=0, time=20231130-152903.000, timeNanoPart=0, sequence=0, b
 
 To familiarize with the dxLink protocol, please click [here](https://demo.dxfeed.com/market-data/dxlink-ws/debug/#/protocol).
 
+### Authentication
+
+A token or a user and a password can be part of the address: `host:port[login=entitle:<token>]` or
+`host:port[user=<user>,password=<password>]`. To renew a token without a restart, connect through a `LoginHandler` (an experimental API):
+a named source of the tokens that answers the login requests of the servers from a C++ function. The function runs on
+the thread that reads the connection and must not block, so a token that takes time is fetched on another thread,
+which then answers the request:
+
+```cpp
+auto handler = LoginHandler::create([](const std::shared_ptr<LoginRequest> &request, const std::string &reason) {
+    std::thread([request] {
+        request->complete(AuthToken::createBearerToken(fetchToken())); // the token service of the application
+    }).detach();
+});
+auto endpoint = DXEndpoint::create();
+
+// host:port[login=callback:<the name of the handler>]; a dxLink address works the same way.
+endpoint->connect(handler->address("demo.dxfeed.com:7300"));
+
+// Later, before the token expires: the next login sends the new token, reconnect() switches to it at once.
+handler->setToken(AuthToken::createBearerToken(fetchToken()));
+endpoint->reconnect();
+```
+
+Keep the handler while an endpoint is connected through it: close the endpoint first, then destroy the handler.
+Since SDK 3.20 the value `callback:<name>` of the `login` property always selects the handler with that name, and
+connect() throws an exception if there is none; before, it was a basic login of the user `callback`.
+See [LoginHandlerSample](samples/cpp/API/LoginHandlerSample/src/main.cpp).
+
 ### Versions and addresses in the log
 
 When there is no data, start with the [Diagnose](#tools) command of the Tools: it checks the way to the data step by
@@ -594,6 +624,9 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
   subscribe to market data events, and handle periodic token updates
 - [x] [ConnectSample](samples/cpp/API/ConnectSample/src/main.cpp)
   demonstrates how to connect to the endpoint and subscribe to various market events
+- [x] [LoginHandlerSample](samples/cpp/API/LoginHandlerSample/src/main.cpp)
+  demonstrates how to connect through a login handler that fetches the token on another thread when the server asks
+  for a login, and renews the token without a restart
 - [x] [PrintQuoteEventsSample](samples/cpp/API/PrintQuoteEventsSample/src/main.cpp)
   is a simple demonstration of how to subscribe to the `Quote` event, using a `DxFeed` instance singleton
   and `dxfeed.properties` file
@@ -682,10 +715,12 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
 - [x] [DXFeedTimeAndSalesSample](samples/cpp/UI/DXFeedTimeAndSalesSample/src/main.cpp)
   displays the latest 30 `TimeAndSale` events and the instrument description in a cross-platform Dear ImGui window.
   It accumulates the trades of the last hour received from `TimeSeriesTxModel`; the endpoint is configured in
-  `dxfeed.system.properties`. Enter a symbol and press Enter (or **Subscribe**) to change the subscription.
+  `dxfeed.system.properties`. It opens with `AAPL` (or the symbol of its first argument); enter a symbol and press
+  Enter (or **Subscribe**) to change the subscription.
 - [x] [DXFeedCandleChartSample](samples/cpp/UI/DXFeedCandleChartSample/src/main.cpp)
   draws the candles and the volume of a symbol in a cross-platform Dear ImGui and ImPlot window.
-  It reads `Candle` events from `TimeSeriesTxModel`; the endpoint is configured in `dxfeed.system.properties`.
+  It reads `Candle` events from `TimeSeriesTxModel` and opens with `AAPL` (or the symbol of its first argument);
+  the endpoint is configured in `dxfeed.system.properties`.
   Enter a symbol and choose a period (1m, 5m, 15m, 1h, 1D, 1W) to change the subscription.
 - [x] [DXFeedTimeAndSalesTuiSample](samples/cpp/Console/DXFeedTimeAndSalesTuiSample/src/main.cpp)
   the terminal twin of `DXFeedTimeAndSalesSample` on Portals: a table of the latest 30 `TimeAndSale` events, the newest
