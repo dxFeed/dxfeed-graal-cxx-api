@@ -85,7 +85,7 @@ TimeAndSaleRow toRow(const std::shared_ptr<TimeAndSale> &event) {
     };
 }
 
-// TODO: MDAPI-749 share FeedController with DXFeedTimeAndSalesSample once that sample uses TimeSeriesTxModel too.
+// TODO: MDAPI-749 share FeedController with DXFeedTimeAndSalesSample: both use TimeSeriesTxModel now.
 /**
  * Owns the dxFeed subscriptions and converts their callbacks into updates of the mailbox (see FeedController of
  * DXFeedTimeAndSalesSample, which this one repeats without the window).
