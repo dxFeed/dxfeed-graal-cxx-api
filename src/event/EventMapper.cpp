@@ -5,6 +5,7 @@
 
 #include "../../include/dxfeed_graal_cpp_api/event/EventType.hpp"
 #include "../../include/dxfeed_graal_cpp_api/event/candle/Candle.hpp"
+#include "../../include/dxfeed_graal_cpp_api/event/candle/DailyCandle.hpp"
 #include "../../include/dxfeed_graal_cpp_api/event/custom/NuamOrder.hpp"
 #include "../../include/dxfeed_graal_cpp_api/event/custom/NuamTimeAndSale.hpp"
 #include "../../include/dxfeed_graal_cpp_api/event/custom/NuamTrade.hpp"
@@ -103,7 +104,7 @@ std::shared_ptr<EventType> EventMapper::fromGraal(void *graalNativeEvent) {
     case DXFG_EVENT_CANDLE:
         return Candle::fromGraal(e);
     case DXFG_EVENT_DAILY_CANDLE:
-        throw InvalidArgumentException("Not implemented event type: " + std::to_string(eventClass(e)));
+        return DailyCandle::fromGraal(e);
     case DXFG_EVENT_UNDERLYING:
         return Underlying::fromGraal(e);
     case DXFG_EVENT_THEO_PRICE:
@@ -249,8 +250,9 @@ void EventMapper::freeGraal(void *graalNativeEvent) {
 
         break;
     case DXFG_EVENT_DAILY_CANDLE:
-        throw InvalidArgumentException("Not implemented event type: " + std::to_string(eventClass(e)));
+        DailyCandle::freeGraal(e);
 
+        break;
     case DXFG_EVENT_UNDERLYING:
         Underlying::freeGraal(e);
 
@@ -468,7 +470,8 @@ bool isLibraryEventClass(const EventType &event, const std::type_info *&lastFoun
         &typeid(Trade),           &typeid(TradeETH),        &typeid(Quote),       &typeid(Profile),
         &typeid(Summary),         &typeid(TimeAndSale),     &typeid(Order),       &typeid(SpreadOrder),
         &typeid(AnalyticOrder),   &typeid(OtcMarketsOrder), &typeid(MarketMaker), &typeid(OptionSale),
-        &typeid(OrderImbalance),  &typeid(Candle),          &typeid(Greeks),      &typeid(Series),
+        &typeid(OrderImbalance),  &typeid(Candle),          &typeid(DailyCandle), &typeid(Greeks),
+        &typeid(Series),
         &typeid(TheoPrice),       &typeid(Underlying),      &typeid(Message),     &typeid(TextMessage),
         &typeid(TextConfiguration), &typeid(NuamOrder),     &typeid(NuamTrade),   &typeid(NuamTimeAndSale),
     };

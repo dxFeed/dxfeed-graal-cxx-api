@@ -42,6 +42,7 @@ set(DXFC_TEST_SOURCES
         api/CandleSymbolHintsLimitTest.cpp
         api/CandleSymbolHintsTest.cpp
         api/CandleSymbolTest.cpp
+        api/DailyCandleTest.cpp
         api/DataIntegrityTest.cpp
         api/DXFeedTest.cpp
         api/DXEndpointTest.cpp

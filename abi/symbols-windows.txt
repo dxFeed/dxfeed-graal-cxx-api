@@ -219,6 +219,26 @@ class dxfcpp::v9::Candle & dxfcpp::v9::Candle::withVWAP(double)
 class dxfcpp::v9::Candle & dxfcpp::v9::Candle::withVolume(double)
 class dxfcpp::v9::Configuration & dxfcpp::v9::Configuration::operator=(class dxfcpp::v9::Configuration &&)
 class dxfcpp::v9::Configuration & dxfcpp::v9::Configuration::operator=(class dxfcpp::v9::Configuration const &)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::operator=(class dxfcpp::v9::DailyCandle &&)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::operator=(class dxfcpp::v9::DailyCandle const &)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withAskVolume(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withBidVolume(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withClose(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withCount(__int64)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withEventFlags(class dxfcpp::v9::EventFlagsMask const &)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withEventFlags(int)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withEventSymbol(struct dxfcpp::v9::CandleSymbol const &)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withEventTime(__int64)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withHigh(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withImpVolatility(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withIndex(__int64)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withLow(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withOpen(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withOpenInterest(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withSequence(int)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withTime(__int64)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withVWAP(double)
+class dxfcpp::v9::DailyCandle & dxfcpp::v9::DailyCandle::withVolume(double)
 class dxfcpp::v9::EventFlag & dxfcpp::v9::EventFlag::operator=(class dxfcpp::v9::EventFlag &&)
 class dxfcpp::v9::EventFlag & dxfcpp::v9::EventFlag::operator=(class dxfcpp::v9::EventFlag const &)
 class dxfcpp::v9::EventFlagsMask & dxfcpp::v9::EventFlagsMask::operator=(class dxfcpp::v9::EventFlagsMask &&)
@@ -713,6 +733,8 @@ const dxfcpp::v9::DXPublisher::`vftable'
 const dxfcpp::v9::DXPublisherObservableSubscription::`vbtable'
 const dxfcpp::v9::DXPublisherObservableSubscription::`vftable'{for `dxfcpp::v9::ObservableSubscription'}
 const dxfcpp::v9::DXPublisherObservableSubscription::`vftable'{for `dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>'}
+const dxfcpp::v9::DailyCandle::`vftable'{for `dxfcpp::v9::EventTypeWithSymbol<struct dxfcpp::v9::CandleSymbol>'}
+const dxfcpp::v9::DailyCandle::`vftable'{for `dxfcpp::v9::TimeSeriesEvent'}
 const dxfcpp::v9::Entity::`vftable'
 const dxfcpp::v9::EventQueue::`vbtable'
 const dxfcpp::v9::EventQueue::`vftable'
@@ -1018,6 +1040,10 @@ dxfcpp::v9::DXFeedTimeSeriesSubscription::DXFeedTimeSeriesSubscription(struct dx
 dxfcpp::v9::DXFeedTimeSeriesSubscription::DXFeedTimeSeriesSubscription(struct dxfcpp::v9::RequireMakeShared<class dxfcpp::v9::DXFeedTimeSeriesSubscription>::LockExternalConstructionTag,class std::initializer_list<class dxfcpp::v9::EventTypeEnum>,struct dxfcpp::v9::JavaObjectHandle<class dxfcpp::v9::DXFeedSubscription> &&)
 dxfcpp::v9::DXPublisher::DXPublisher(void)
 dxfcpp::v9::DXPublisherObservableSubscription::DXPublisherObservableSubscription(struct dxfcpp::v9::RequireMakeShared<struct dxfcpp::v9::DXPublisherObservableSubscription>::LockExternalConstructionTag,struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::DXPublisherObservableSubscription> &&)
+dxfcpp::v9::DailyCandle::DailyCandle(class dxfcpp::v9::DailyCandle &&)
+dxfcpp::v9::DailyCandle::DailyCandle(class dxfcpp::v9::DailyCandle const &)
+dxfcpp::v9::DailyCandle::DailyCandle(struct dxfcpp::v9::CandleSymbol)
+dxfcpp::v9::DailyCandle::DailyCandle(void)
 dxfcpp::v9::Day::Day(struct dxfcpp::v9::Day &&)
 dxfcpp::v9::Day::Day(struct dxfcpp::v9::JavaObjectHandle<struct dxfcpp::v9::Day> &&)
 dxfcpp::v9::Day::~Day(void)
@@ -1481,6 +1507,7 @@ static class dxfcpp::v9::EventFlag const dxfcpp::v9::IndexedEvent::SNAPSHOT_SNIP
 static class dxfcpp::v9::EventFlag const dxfcpp::v9::IndexedEvent::TX_PENDING
 static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::AnalyticOrder::TYPE
 static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::Candle::TYPE
+static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::DailyCandle::TYPE
 static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::Greeks::TYPE
 static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::MarketMaker::TYPE
 static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::Message::TYPE
@@ -1506,6 +1533,7 @@ static class dxfcpp::v9::EventTypeEnum const & const dxfcpp::v9::Underlying::TYP
 static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::ANALYTIC_ORDER
 static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::CANDLE
 static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::CONFIGURATION
+static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::DAILY_CANDLE
 static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::GREEKS
 static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::INVALID_EVENT_TYPE
 static class dxfcpp::v9::EventTypeEnum const dxfcpp::v9::EventTypeEnum::MARKET_MAKER
@@ -1682,6 +1710,7 @@ static class std::shared_ptr<class dxfcpp::v9::DXEndpoint::Builder> dxfcpp::v9::
 static class std::shared_ptr<class dxfcpp::v9::DXEndpoint::Builder> dxfcpp::v9::DXEndpoint::newBuilder(void)
 static class std::shared_ptr<class dxfcpp::v9::DXFeedSubscription> dxfcpp::v9::DXFeedSubscription::create(class dxfcpp::v9::EventTypeEnum const &)
 static class std::shared_ptr<class dxfcpp::v9::DXFeedSubscription> dxfcpp::v9::DXFeedSubscription::create(class std::initializer_list<class dxfcpp::v9::EventTypeEnum>)
+static class std::shared_ptr<class dxfcpp::v9::DailyCandle> dxfcpp::v9::DailyCandle::fromGraal(void *)
 static class std::shared_ptr<class dxfcpp::v9::Greeks> dxfcpp::v9::Greeks::fromGraal(void *)
 static class std::shared_ptr<class dxfcpp::v9::HistoryEndpoint::Builder> dxfcpp::v9::HistoryEndpoint::newBuilder(void)
 static class std::shared_ptr<class dxfcpp::v9::InstrumentProfileCollector> dxfcpp::v9::InstrumentProfileCollector::create(void)
@@ -2143,6 +2172,7 @@ static void dxfcpp::v9::Candle::freeGraalData(void *)
 static void dxfcpp::v9::CandleSymbol::freeGraal(void *)
 static void dxfcpp::v9::DXFeedSubscription::registerSubscription(class std::shared_ptr<class dxfcpp::v9::DXFeedSubscription> const &)
 static void dxfcpp::v9::DXFeedTimeSeriesSubscription::registerEntity(void)
+static void dxfcpp::v9::DailyCandle::freeGraal(void *)
 static void dxfcpp::v9::ErrorManager::clearErrors(void)
 static void dxfcpp::v9::ErrorManager::defaultHandler(struct dxfcpp::v9::ErrorInfo const &)
 static void dxfcpp::v9::ErrorManager::report(struct dxfcpp::v9::StringParam,struct dxfcpp::v9::StringParam,struct std::source_location const &)
@@ -2666,6 +2696,7 @@ virtual class std::basic_string<char,struct std::char_traits<char>,class std::al
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::DXFeedSubscription::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::DXFeedTimeSeriesSubscription::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::DXPublisher::toString(void)const
+virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::DailyCandle::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::EventQueue::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::EventType::toString(void)const
 virtual class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::Greeks::toString(void)const
@@ -2720,6 +2751,7 @@ virtual dxfcpp::v9::DXFeedSubscription::~DXFeedSubscription(void)
 virtual dxfcpp::v9::DXFeedTimeSeriesSubscription::~DXFeedTimeSeriesSubscription(void)
 virtual dxfcpp::v9::DXPublisher::~DXPublisher(void)
 virtual dxfcpp::v9::DXPublisherObservableSubscription::~DXPublisherObservableSubscription(void)
+virtual dxfcpp::v9::DailyCandle::~DailyCandle(void)
 virtual dxfcpp::v9::Entity::~Entity(void)
 virtual dxfcpp::v9::EventQueue::~EventQueue(void)
 virtual dxfcpp::v9::EventType::~EventType(void)
@@ -2807,6 +2839,7 @@ virtual unsigned __int64 dxfcpp::v9::DXPublisherObservableSubscription::addChang
 virtual void * dxfcpp::v9::AnalyticOrder::toGraal(void)const
 virtual void * dxfcpp::v9::Candle::toGraal(void)const
 virtual void * dxfcpp::v9::CandleSymbol::toGraal(void)const
+virtual void * dxfcpp::v9::DailyCandle::toGraal(void)const
 virtual void * dxfcpp::v9::Greeks::toGraal(void)const
 virtual void * dxfcpp::v9::IndexedEventSubscriptionSymbol::toGraal(void)const
 virtual void * dxfcpp::v9::MarketMaker::toGraal(void)const

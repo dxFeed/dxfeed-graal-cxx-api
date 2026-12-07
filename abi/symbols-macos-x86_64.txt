@@ -1,6 +1,6 @@
 # Exported symbols of the shared library (macos), made by scripts/symbols.py compare --update.
 # Own symbols one per line; the std:: instantiations only as their number.
-std-total: 195
+std-total: 197
 VTT for dxfcpp::v9::AdditionalUnderlyings
 VTT for dxfcpp::v9::AuthOrderSource
 VTT for dxfcpp::v9::CFI
@@ -550,6 +550,31 @@ dxfcpp::v9::DXPublisherObservableSubscription::lastListenerId_
 dxfcpp::v9::DXPublisherObservableSubscription::releaseChangeListenerAfterClose(unsigned long)
 dxfcpp::v9::DXPublisherObservableSubscription::removeChangeListener(unsigned long)
 dxfcpp::v9::DXPublisherObservableSubscription::~DXPublisherObservableSubscription()
+dxfcpp::v9::DailyCandle::DailyCandle()
+dxfcpp::v9::DailyCandle::DailyCandle(dxfcpp::v9::CandleSymbol)
+dxfcpp::v9::DailyCandle::TYPE
+dxfcpp::v9::DailyCandle::freeGraal(void*)
+dxfcpp::v9::DailyCandle::fromGraal(void*)
+dxfcpp::v9::DailyCandle::toGraal() const
+dxfcpp::v9::DailyCandle::toString() const
+dxfcpp::v9::DailyCandle::withAskVolume(double)
+dxfcpp::v9::DailyCandle::withBidVolume(double)
+dxfcpp::v9::DailyCandle::withClose(double)
+dxfcpp::v9::DailyCandle::withCount(long long)
+dxfcpp::v9::DailyCandle::withEventFlags(dxfcpp::v9::EventFlagsMask const&)
+dxfcpp::v9::DailyCandle::withEventFlags(int)
+dxfcpp::v9::DailyCandle::withEventSymbol(dxfcpp::v9::CandleSymbol const&)
+dxfcpp::v9::DailyCandle::withEventTime(long long)
+dxfcpp::v9::DailyCandle::withHigh(double)
+dxfcpp::v9::DailyCandle::withImpVolatility(double)
+dxfcpp::v9::DailyCandle::withIndex(long long)
+dxfcpp::v9::DailyCandle::withLow(double)
+dxfcpp::v9::DailyCandle::withOpen(double)
+dxfcpp::v9::DailyCandle::withOpenInterest(double)
+dxfcpp::v9::DailyCandle::withSequence(int)
+dxfcpp::v9::DailyCandle::withTime(long long)
+dxfcpp::v9::DailyCandle::withVWAP(double)
+dxfcpp::v9::DailyCandle::withVolume(double)
 dxfcpp::v9::Day::Day(dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::Day>&&)
 dxfcpp::v9::Day::containsTime(long long) const
 dxfcpp::v9::Day::create(dxfcpp::v9::JavaObjectHandle<dxfcpp::v9::Day>&&)
@@ -703,6 +728,7 @@ dxfcpp::v9::EventTypeEnum::ALL_BY_NAME
 dxfcpp::v9::EventTypeEnum::ANALYTIC_ORDER
 dxfcpp::v9::EventTypeEnum::CANDLE
 dxfcpp::v9::EventTypeEnum::CONFIGURATION
+dxfcpp::v9::EventTypeEnum::DAILY_CANDLE
 dxfcpp::v9::EventTypeEnum::EventTypeEnum()
 dxfcpp::v9::EventTypeEnum::GREEKS
 dxfcpp::v9::EventTypeEnum::INVALID_EVENT_TYPE
@@ -2698,6 +2724,7 @@ typeinfo for dxfcpp::v9::DXFeedSubscription
 typeinfo for dxfcpp::v9::DXFeedTimeSeriesSubscription
 typeinfo for dxfcpp::v9::DXPublisher
 typeinfo for dxfcpp::v9::DXPublisherObservableSubscription
+typeinfo for dxfcpp::v9::DailyCandle
 typeinfo for dxfcpp::v9::Entity
 typeinfo for dxfcpp::v9::EventQueue
 typeinfo for dxfcpp::v9::EventType
@@ -2775,6 +2802,7 @@ typeinfo name for dxfcpp::v9::DXFeedSubscription
 typeinfo name for dxfcpp::v9::DXFeedTimeSeriesSubscription
 typeinfo name for dxfcpp::v9::DXPublisher
 typeinfo name for dxfcpp::v9::DXPublisherObservableSubscription
+typeinfo name for dxfcpp::v9::DailyCandle
 typeinfo name for dxfcpp::v9::Entity
 typeinfo name for dxfcpp::v9::EventQueue
 typeinfo name for dxfcpp::v9::EventType
@@ -2884,6 +2912,7 @@ vtable for dxfcpp::v9::DXFeedSubscription
 vtable for dxfcpp::v9::DXFeedTimeSeriesSubscription
 vtable for dxfcpp::v9::DXPublisher
 vtable for dxfcpp::v9::DXPublisherObservableSubscription
+vtable for dxfcpp::v9::DailyCandle
 vtable for dxfcpp::v9::EventQueue
 vtable for dxfcpp::v9::EventType
 vtable for dxfcpp::v9::Greeks

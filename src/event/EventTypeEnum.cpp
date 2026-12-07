@@ -23,8 +23,8 @@ constinit const EventTypeEnum EventTypeEnum::SUMMARY{DXFG_EVENT_SUMMARY, "SUMMAR
 constinit const EventTypeEnum EventTypeEnum::GREEKS{DXFG_EVENT_GREEKS, "GREEKS", "Greeks", true, true, true};
 constinit const EventTypeEnum EventTypeEnum::CANDLE{DXFG_EVENT_CANDLE, "CANDLE", "Candle", true, true, true, false};
 
-// const EventTypeEnum EventTypeEnum::DAILY_CANDLE{DXFG_EVENT_DAILY_CANDLE, "DAILY_CANDLE", "DailyCandle", true, true,
-// true, false};
+constinit const EventTypeEnum EventTypeEnum::DAILY_CANDLE{
+    DXFG_EVENT_DAILY_CANDLE, "DAILY_CANDLE", "DailyCandle", true, true, true, false};
 
 constinit const EventTypeEnum EventTypeEnum::UNDERLYING{
     DXFG_EVENT_UNDERLYING, "UNDERLYING", "Underlying", true, true, true};
@@ -72,6 +72,7 @@ constinit const std::array ALL_EVENT_TYPES{
     std::cref(EventTypeEnum::SUMMARY),
     std::cref(EventTypeEnum::GREEKS),
     std::cref(EventTypeEnum::CANDLE),
+    std::cref(EventTypeEnum::DAILY_CANDLE),
     std::cref(EventTypeEnum::UNDERLYING),
     std::cref(EventTypeEnum::THEO_PRICE),
     std::cref(EventTypeEnum::TRADE),
@@ -109,6 +110,7 @@ constexpr auto ALL_EVENT_TYPES_BY_NAME = ConstantMap<std::string_view, EventType
     {"SUMMARY", EventTypeEnum::SUMMARY},
     {"GREEKS", EventTypeEnum::GREEKS},
     {"CANDLE", EventTypeEnum::CANDLE},
+    {"DAILY_CANDLE", EventTypeEnum::DAILY_CANDLE},
     {"UNDERLYING", EventTypeEnum::UNDERLYING},
     {"THEO_PRICE", EventTypeEnum::THEO_PRICE},
     {"TRADE", EventTypeEnum::TRADE},
@@ -136,6 +138,7 @@ constexpr auto ALL_EVENT_TYPES_BY_CLASS_NAME = ConstantMap<std::string_view, Eve
     {"Summary", EventTypeEnum::SUMMARY},
     {"Greeks", EventTypeEnum::GREEKS},
     {"Candle", EventTypeEnum::CANDLE},
+    {"DailyCandle", EventTypeEnum::DAILY_CANDLE},
     {"Underlying", EventTypeEnum::UNDERLYING},
     {"TheoPrice", EventTypeEnum::THEO_PRICE},
     {"Trade", EventTypeEnum::TRADE},
@@ -163,6 +166,7 @@ constexpr auto ALL_EVENT_TYPES_BY_ID = ConstantMap<std::uint32_t, EventTypeEnum>
     {DXFG_EVENT_SUMMARY, EventTypeEnum::SUMMARY},
     {DXFG_EVENT_GREEKS, EventTypeEnum::GREEKS},
     {DXFG_EVENT_CANDLE, EventTypeEnum::CANDLE},
+    {DXFG_EVENT_DAILY_CANDLE, EventTypeEnum::DAILY_CANDLE},
     {DXFG_EVENT_UNDERLYING, EventTypeEnum::UNDERLYING},
     {DXFG_EVENT_THEO_PRICE, EventTypeEnum::THEO_PRICE},
     {DXFG_EVENT_TRADE, EventTypeEnum::TRADE},

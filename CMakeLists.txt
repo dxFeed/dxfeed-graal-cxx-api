@@ -707,6 +707,7 @@ set(dxFeedGraalCxxApi_EventCandle_Sources
         src/event/candle/CandleType.cpp
         src/event/candle/CandleSession.cpp
         src/event/candle/CandleSymbol.cpp
+        src/event/candle/DailyCandle.cpp
 )
 
 set(dxFeedGraalCxxApi_EventMarket_Sources
