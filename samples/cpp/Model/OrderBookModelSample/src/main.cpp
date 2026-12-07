@@ -49,7 +49,8 @@ using namespace std::literals;
  *
  * Without an address the sample publishes a small book to a local hub and keeps changing it (sizes, new and removed
  * orders, moving prices), so it runs offline. With an address it shows the book of the feed. The sample runs until
- * Ctrl+C or until --duration has passed.
+ * Ctrl+C or until --duration has passed. With the filter ALL the book mixes the sources; --source shows only some of
+ * them (the model keeps all, the sample drops the rest before drawing).
  *
  * In a terminal the book is redrawn in place with ANSI escape sequences, in colors, with a status line: the state of
  * the book (crossed or locked prices are possible when it mixes sources), the order counts, the updates per second and
@@ -62,8 +63,8 @@ using namespace std::literals;
 void printUsage() {
     const auto usageString = R"(
 Usage:
-OrderBookModelSample [<address>] [--symbol <symbol>] [--filter <filter>] [--lot-size <n>] [--depth <n>]
-                     [--duration <seconds>]
+OrderBookModelSample [<address>] [--symbol <symbol>] [--filter <filter>] [--source <sources>] [--lot-size <n>]
+                     [--depth <n>] [--duration <seconds>]
 
 Where:
     address  - The address to connect to (e.g. "demo.dxfeed.com:7300"). Without it the sample publishes a changing
@@ -71,6 +72,11 @@ Where:
     symbol   - The symbol of the book. The default is BOOK-SAMPLE (the symbol of the local hub).
     filter   - COMPOSITE, REGIONAL, AGGREGATE, ORDER, COMPOSITE_REGIONAL, COMPOSITE_REGIONAL_AGGREGATE or ALL
                (the default).
+    sources  - The sources to show, separated by commas (e.g. "ntv" or "NTV,ntv"); all of them by default. A name
+               without the _BID or _ASK suffix matches both sides: REGIONAL matches REGIONAL_BID and REGIONAL_ASK.
+               The model keeps the orders of all sources; the sample shows only these. The filter applies first:
+               with ALL the more detailed orders may hide the composite and regional ones (source DEFAULT offline),
+               so use --filter COMPOSITE_REGIONAL to see them.
     lot-size - The multiplier of the sizes of the composite, regional and aggregate orders. The default is 1.
     depth    - How many rows of each side to show. The default is 10.
     duration - Run for the given number of seconds and exit. Without it the sample runs until Ctrl+C.
@@ -78,7 +84,8 @@ Where:
 Examples:
     OrderBookModelSample
     OrderBookModelSample --filter COMPOSITE_REGIONAL --lot-size 100 --duration 10
-    OrderBookModelSample demo.dxfeed.com:7300 --symbol AAPL --filter ORDER --depth 15)";
+    OrderBookModelSample demo.dxfeed.com:7300 --symbol AAPL --filter ORDER --depth 15
+    OrderBookModelSample demo.dxfeed.com:7300 --symbol AAPL --source ntv)";
 
     std::cout << usageString << std::endl;
 }
@@ -87,6 +94,7 @@ struct Options {
     std::string address{};
     std::string symbol{"BOOK-SAMPLE"};
     OrderBookModelFilter filter{OrderBookModelFilter::ALL};
+    std::vector<std::string> sources{};
     std::int32_t lotSize{1};
     std::size_t depth{10};
     std::int64_t durationSeconds{0};
@@ -103,6 +111,54 @@ OrderBookModelFilter parseFilter(const std::string &name) {
     }
 
     throw std::invalid_argument("Unknown filter: " + name);
+}
+
+std::vector<std::string> parseSources(const std::string &list) {
+    std::vector<std::string> sources{};
+    std::size_t start = 0;
+
+    while (true) {
+        const auto end = list.find(',', start);
+        auto name = list.substr(start, end == std::string::npos ? std::string::npos : end - start);
+
+        if (name.empty()) {
+            throw std::invalid_argument("Empty source name in: " + list);
+        }
+
+        sources.push_back(std::move(name));
+
+        if (end == std::string::npos) {
+            return sources;
+        }
+
+        start = end + 1;
+    }
+}
+
+// Whether the sample shows the orders of the source: --source is not given, or a name in it is the name of the source
+// as it is or without the _BID or _ASK suffix.
+bool showsSource(const std::vector<std::string> &sources, const OrderSource &source) {
+    if (sources.empty()) {
+        return true;
+    }
+
+    const auto name = source.name();
+    const std::string_view sv = name;
+    const auto base = sv.ends_with("_BID") || sv.ends_with("_ASK") ? sv.substr(0, sv.size() - 4) : sv;
+
+    return std::ranges::any_of(sources, [&](const std::string &wanted) {
+        return wanted == sv || wanted == base;
+    });
+}
+
+std::string joinSources(const std::vector<std::string> &sources) {
+    std::string result{};
+
+    for (const auto &source : sources) {
+        result += (result.empty() ? "" : ",") + source;
+    }
+
+    return result;
 }
 
 Options parseOptions(int argc, char **argv) {
@@ -122,6 +178,8 @@ Options parseOptions(int argc, char **argv) {
             options.symbol = value();
         } else if (arg == "--filter") {
             options.filter = parseFilter(value());
+        } else if (arg == "--source") {
+            options.sources = parseSources(value());
         } else if (arg == "--lot-size") {
             options.lotSize = std::stoi(value());
         } else if (arg == "--depth") {
@@ -238,10 +296,17 @@ class SharedBook {
     BookView view_{};
 
     public:
-    // Called by the listener of the model: the model can be read only there.
-    void update(const OrderBookModel &model, std::size_t depth) {
+    // Called by the listener of the model: the model can be read only there. Keeps the orders of the given sources.
+    void update(const OrderBookModel &model, std::size_t depth, const std::vector<std::string> &sources) {
         auto buy = model.getBuyOrders();
         auto sell = model.getSellOrders();
+        const auto hidden = [&sources](const std::shared_ptr<Order> &order) {
+            return !showsSource(sources, order->getSource());
+        };
+
+        std::erase_if(buy, hidden);
+        std::erase_if(sell, hidden);
+
         std::lock_guard lock(mutex_);
 
         view_.buyCount = buy.size();
@@ -453,7 +518,9 @@ std::vector<std::string> formatBook(const BookView &view, const Options &options
 
     lines.push_back(style.bar("1;97;44",
                               indent + "Order book of " + options.symbol + " from " + feedName + ": filter " +
-                                  toString(options.filter) + ", lot size " + std::to_string(options.lotSize),
+                                  toString(options.filter) +
+                                  (options.sources.empty() ? "" : ", sources " + joinSources(options.sources)) +
+                                  ", lot size " + std::to_string(options.lotSize),
                               BOOK_WIDTH));
     addRule();
     lines.push_back(style.bar("1;97;42", fit("BID ", SIDE_COLUMN, true), SIDE_COLUMN) +
@@ -840,8 +907,8 @@ int runOffline(const Options &options) {
     model->setLotSize(options.lotSize);
     model->setSymbol(options.symbol);
     // The listener runs on the executor of the hub, in this thread (processAllPendingTasks below).
-    model->addListener([book, depth](const OrderBookModel &m) {
-        book->update(m, depth);
+    model->addListener([book, depth, sources = options.sources](const OrderBookModel &m) {
+        book->update(m, depth, sources);
     });
     model->attach(hub->getFeed());
 
@@ -878,8 +945,8 @@ int runOnline(const Options &options) {
     model->setLotSize(options.lotSize);
     model->setSymbol(options.symbol);
     // The listener runs on the executor of the endpoint; it reads the model there, as the model requires.
-    model->addListener([book, depth](const OrderBookModel &m) {
-        book->update(m, depth);
+    model->addListener([book, depth, sources = options.sources](const OrderBookModel &m) {
+        book->update(m, depth, sources);
     });
     model->attach(endpoint->getFeed());
     endpoint->connect(options.address);

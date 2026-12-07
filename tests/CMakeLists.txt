@@ -448,6 +448,17 @@ if (DXFCXX_BUILD_SAMPLES)
             -DEXPECTED_EXIT=0
             "-DEXPECTED_OUTPUT=[1-9][0-9]* buy and [1-9][0-9]* sell orders, ([2-9]|[1-9][0-9]+) updates" -P
             ${CMAKE_CURRENT_SOURCE_DIR}/tools/RunTool.cmake)
+    # --source ntv shows only the aggregate orders of ntv: the orders of NTV are not printed.
+    add_test(NAME dxFeedGraalCxxApi_samples_OrderBookModelSampleSource
+            COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:OrderBookModelSample> -DARG0=--source -DARG1=ntv
+            -DARG2=--duration -DARG3=2 -DEXPECTED_EXIT=0
+            "-DEXPECTED_OUTPUT=sources ntv.*[1-9][0-9]* buy and [1-9][0-9]* sell orders" -P
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools/RunTool.cmake)
+    set_tests_properties(dxFeedGraalCxxApi_samples_OrderBookModelSampleSource PROPERTIES FAIL_REGULAR_EXPRESSION "NTV")
+    add_test(NAME dxFeedGraalCxxApi_samples_OrderBookModelSampleEmptySource
+            COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:OrderBookModelSample> -DARG0=--source -DARG1=ntv,
+            -DEXPECTED_EXIT=1 "-DEXPECTED_OUTPUT=Empty source name in: ntv," -P
+            ${CMAKE_CURRENT_SOURCE_DIR}/tools/RunTool.cmake)
     add_test(NAME dxFeedGraalCxxApi_samples_OrderBookModelSampleUnknownFilter
             COMMAND ${CMAKE_COMMAND} -DTOOL=$<TARGET_FILE:OrderBookModelSample> -DARG0=--filter -DARG1=NOTHING
             -DEXPECTED_EXIT=1 "-DEXPECTED_OUTPUT=Unknown filter: NOTHING" -P
@@ -462,7 +473,9 @@ if (DXFCXX_BUILD_SAMPLES)
             dxFeedGraalCxxApi_samples_ScheduleSampleUnknownSymbol dxFeedGraalCxxApi_samples_IpfLiveSample
             dxFeedGraalCxxApi_samples_ReconnectSampleCannotConnect
             dxFeedGraalCxxApi_samples_SimpleOrderBookSampleUnknownScope
-            dxFeedGraalCxxApi_samples_OrderBookModelSample dxFeedGraalCxxApi_samples_OrderBookModelSampleUnknownFilter
+            dxFeedGraalCxxApi_samples_OrderBookModelSample dxFeedGraalCxxApi_samples_OrderBookModelSampleSource
+            dxFeedGraalCxxApi_samples_OrderBookModelSampleEmptySource
+            dxFeedGraalCxxApi_samples_OrderBookModelSampleUnknownFilter
             dxFeedGraalCxxApi_samples_ReconnectSampleNoDuration)
 
     # Against the local server only: the tests expect the data of its tape.

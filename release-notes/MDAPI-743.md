@@ -7,8 +7,8 @@
     * `OrderBookModelSample` shows the book as two columns, BID and ASK (price, size, scope, exchange and source),
       the best prices on top, redrawn in place in a terminal on every change (in colors, with a status line: the state
       of the book, crossed prices highlighted, the order counts, the updates per second and the spread) and printed as
-      plain text otherwise.
-      Without an address it keeps publishing a changing book of all scopes to `LOCAL_HUB`; it runs until Ctrl+C or
-      `--duration`.
+      plain text otherwise. `--source` shows only the orders of the given sources (`REGIONAL` matches both
+      `REGIONAL_BID` and `REGIONAL_ASK`). Without an address it keeps publishing a changing book of all scopes to
+      `LOCAL_HUB`; it runs until Ctrl+C or `--duration`.
     * The difference from `MarketDepthModel` is described in the documentation of both classes. The change is
       additive.

@@ -659,8 +659,8 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
   demonstrates how to use the `MarketDepthModel`
 - [x] [OrderBookModelSample](samples/cpp/Model/OrderBookModelSample/src/main.cpp)
   demonstrates how to use the `OrderBookModel`: the orders of all scopes, a filter by scope and a lot size; it shows
-  the book as two columns, BID and ASK, redrawn in place, and without an address it publishes a changing book to a
-  local hub
+  the book as two columns, BID and ASK, redrawn in place, optionally only of the given sources (`--source`), and
+  without an address it publishes a changing book to a local hub
 
 ### Schedule
 
