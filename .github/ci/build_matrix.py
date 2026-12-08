@@ -2,12 +2,14 @@
 # Copyright (c) 2026 Devexperts LLC.
 # SPDX-License-Identifier: MPL-2.0
 
-"""Prints the `include` list of the `build` job of build.yml as JSON.
+"""Prints the matrices of build.yml as one JSON object.
 
-Usage: build_matrix.py <full|pr> [matrix file]
+Usage: build_matrix.py <full|pr> [--without-macos] [matrix file]
 
-`full` is every config x build type x sanitizer combination without the excluded ones; `pr` is the `pullRequest`
-subset of it. Every `pullRequest` row must name a combination of the full matrix by all of its keys.
+`build` is the `include` list of the `build` job: `full` is every config x build type x sanitizer combination without
+the excluded ones, `pr` is the `pullRequest` subset of it. Every `pullRequest` row must name a combination of the full
+matrix by all of its keys. `symbols`, `headers` and `dynamicLinkTests` are the `config` lists of those jobs (`jobs` of
+the matrix file), the same for both modes. `--without-macos` drops the macOS rows of all four.
 """
 
 import json
@@ -15,6 +17,7 @@ import pathlib
 import sys
 
 KEYS = ("name", "buildType", "sanitizers")
+JOBS = ("symbols", "headers", "dynamicLinkTests")
 
 
 def matches(row, combination):
@@ -51,12 +54,26 @@ def build(matrix, full):
     ]
 
 
+def matrices(matrix, full, without_macos):
+    result = {"build": build(matrix, full)} | {job: matrix["jobs"][job] for job in JOBS}
+
+    if without_macos:
+        result["build"] = [row for row in result["build"] if row["config"]["os"] != "macos"]
+        result |= {job: [config for config in result[job] if config["os"] != "macos"] for job in JOBS}
+
+    return result
+
+
 def main():
-    if len(sys.argv) not in (2, 3) or sys.argv[1] not in ("full", "pr"):
+    args = sys.argv[1:]
+    without_macos = "--without-macos" in args
+    args = [arg for arg in args if arg != "--without-macos"]
+
+    if len(args) not in (1, 2) or args[0] not in ("full", "pr"):
         raise SystemExit(__doc__)
 
-    path = pathlib.Path(sys.argv[2]) if len(sys.argv) == 3 else pathlib.Path(__file__).with_name("build-matrix.json")
-    print(json.dumps(build(json.loads(path.read_text(encoding="utf-8")), sys.argv[1] == "full")))
+    path = pathlib.Path(args[1]) if len(args) == 2 else pathlib.Path(__file__).with_name("build-matrix.json")
+    print(json.dumps(matrices(json.loads(path.read_text(encoding="utf-8")), args[0] == "full", without_macos)))
 
 
 if __name__ == "__main__":
