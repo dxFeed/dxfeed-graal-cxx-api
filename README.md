@@ -691,7 +691,9 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
 - [x] [MarketDepthModelSample](samples/cpp/Model/MarketDepthModelSample/src/main.cpp)
   demonstrates how to use the `MarketDepthModel`
 - [x] [OrderBookModelSample](samples/cpp/Model/OrderBookModelSample/src/main.cpp)
-  demonstrates how to use the `OrderBookModel`: the orders of all scopes, a filter by scope and a lot size
+  demonstrates how to use the `OrderBookModel`: the orders of all scopes, a filter by scope and a lot size; it shows
+  the book as two columns, BID and ASK, redrawn in place, optionally only of the given sources (`--source`), and
+  without an address it publishes a changing book to a local hub
 
 ### Schedule
 
@@ -722,6 +724,11 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
   It reads `Candle` events from `TimeSeriesTxModel` and opens with `AAPL` (or the symbol of its first argument);
   the endpoint is configured in `dxfeed.system.properties`.
   Enter a symbol and choose a period (1m, 5m, 15m, 1h, 1D, 1W) to change the subscription.
+- [x] [DXFeedMarketDepthSample](samples/cpp/UI/DXFeedMarketDepthSample/src/main.cpp)
+  shows the order book of a symbol from `OrderBookModel` in a cross-platform Dear ImGui window: the bid and the ask
+  orders with the exchange, the market maker, the price, the size, the scope, the source and the time, and the
+  instrument description from `Profile`. It opens with `AAPL` (or the symbol of its first argument); the symbol, the
+  filter and the lot size can be changed in the window.
 - [x] [DXFeedPriceLevelBookSample](samples/cpp/UI/DXFeedPriceLevelBookSample/src/main.cpp)
   shows the price level book (market by price) of a symbol in a cross-platform Dear ImGui window: the bid and the ask
   levels with the total size, from the `PriceLevelBook` of the console `PriceLevelBookSample`. It opens with `AAPL` and
@@ -735,8 +742,6 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
   the terminal twin of `DXFeedCandleChartSample` on Portals: the candles and the volume of a symbol from the same
   store. The optional arguments are the symbol (`AAPL` by default) and the period (`1m`, `5m`, `15m`, `1h`, `1D`, `1W`);
   the keys 1-6 change the period; quit with q, Esc or Ctrl+C. Built on Windows and Linux with C++23.
-- [ ] MarketDepthModelSample
-  demonstrates how to draw a Market Depth.
 
 On macOS, it might be required to remove the quarantine attribute to run certain samples:
 ```shell

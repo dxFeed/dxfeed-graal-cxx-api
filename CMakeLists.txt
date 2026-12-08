@@ -1284,6 +1284,7 @@ if (DXFCXX_BUILD_SAMPLES)
         # GLFW, Dear ImGui and the scaffold shared by the UI samples (the target dxfcxx_ui_common).
         add_subdirectory(samples/cpp/UI/common)
         add_subdirectory(samples/cpp/UI/DXFeedCandleChartSample)
+        add_subdirectory(samples/cpp/UI/DXFeedMarketDepthSample)
         add_subdirectory(samples/cpp/UI/DXFeedTimeAndSalesSample)
         add_subdirectory(samples/cpp/UI/DXFeedPriceLevelBookSample)
     endif ()

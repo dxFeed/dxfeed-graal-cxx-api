@@ -26,8 +26,7 @@ build copies the sample's file next to the executable.
 The sample is built when its dependencies are found (on Linux, the OpenGL and the X11 or Wayland development
 packages); see `DXFCXX_BUILD_UI_SAMPLES` in [How To Build](../HOW_TO_BUILD.md#ui-samples).
 
-Build and run the `DXFeedTimeAndSalesSample` target: it subscribes to `AAPL` at once, or to the symbol of its first
-argument (`DXFeedTimeAndSalesSample MSFT`). To change the symbol, enter another one and press Enter or **Subscribe**.
+Build and run the `DXFeedTimeAndSalesSample` target, enter a symbol such as `AAPL`, then press Enter or **Subscribe**.
 The table keeps the latest 30 trades of the last hour. Feed callbacks accumulate `TimeSeriesTxModel` transactions in a
 synchronized mailbox; the window reads the newest immutable view on each frame, so dxFeed does not need a UI-specific
 executor.
@@ -52,6 +51,32 @@ For an integration smoke test, run the application against the demo endpoint, su
 description appears and the table stays at 30 rows or fewer, then switch to `AAPL&Q`. Verify that regional trades are
 shown, the composite `AAPL` profile still supplies the description, and rows from the previous subscription are
 cleared.
+
+## DXFeedMarketDepthSample
+
+The UI sample in `cpp/UI/DXFeedMarketDepthSample` is the twin of the Swing `DXFeedMarketDepth` of dxFeed Java API. It is
+built with the other UI samples (Dear ImGui, GLFW and OpenGL, see above) and reads the endpoint from the
+`dxfeed.system.properties` file next to the executable.
+
+Run the `DXFeedMarketDepthSample` target: it shows the book of `AAPL` at once, or of the symbol of its first argument
+(`DXFeedMarketDepthSample MSFT`). To change the symbol, enter another one and press Enter or **Subscribe**. The window
+shows the description of the instrument from `Profile` and two tables, **Bid** (buy) and **Ask** (sell), the best price
+first, with the exchange, the market maker, the price, the size, the scope, the source and the time of each order.
+The filter (which scopes of orders are shown, see `OrderBookModelFilter`) and the lot size (the multiplier of the sizes
+of the composite, regional and aggregate orders) change the book at once. For `AAPL&Q` the book is built for `AAPL&Q`,
+and `Profile` uses the composite symbol `AAPL`.
+
+`OrderBookModel` is not thread-safe, so the sample gives it an `InPlaceExecutor` and runs it from the render loop: the
+model and its listener work on the UI thread, as the Swing sample does with its Swing executor. The listener only marks
+the book as changed; the render loop copies it into a synchronized mailbox once per frame. The `Profile` description
+comes to the same mailbox from a dxFeed thread, and the window reads the newest copy on each frame. Each side keeps at
+most 1000 orders.
+
+The mailbox and the number formatting can be tested without a display or network connection:
+
+```shell
+ctest --test-dir <build-directory> -R DXFeedMarketDepthMailboxTest --output-on-failure
+```
 
 ## DXFeedPriceLevelBookSample
 
@@ -85,10 +110,31 @@ DXFeedTimeAndSalesTuiSample [symbol [hours]]
 DXFeedCandleChartTuiSample [symbol] [period] [--ascii]
 ```
 
-The symbol is `AAPL` by default. TimeAndSale is a time series, so the trades are requested for the last hour (`hours` sets
-another period); a symbol without trades in that time shows an empty table. The period of the candles is `1m`, `5m`, `15m`, `1h`, `1D` (by default) or `1W`; it can
-be a part of the symbol (`AAPL{=1m}`), and the keys 1-6 change it while the sample runs. `--ascii` draws the candles with
-ASCII characters. A line above the chart shows the last candle; a time scale under it shows the start of every few
-candles (the local time for a period shorter than a day, the date in UTC otherwise). The endpoint is set by `dxfeed.system.properties` of the working directory, as for the UI samples.
-Quit with q, Esc or Ctrl+C. Feed callbacks change a synchronized mailbox, and a timer of the Portals scheduler takes the
+The symbol is `AAPL` by default. TimeAndSale is a time series, so the trades are requested for the last hour
+(`hours` sets another period); a symbol without trades in that time shows an empty table. The period of the
+candles is `1m`, `5m`, `15m`, `1h`, `1D` (by default) or `1W`; it can be a part of the symbol (`AAPL{=1m}`).
+`--ascii` draws the candles with ASCII characters. A line above the chart shows the last candle; a time scale
+under it shows the start of every few candles (the local time for a period shorter than a day, the date in UTC
+otherwise). The endpoint is set by `dxfeed.system.properties` of the working directory, as for the UI samples.
+
+Both samples have input fields for their parameters: Symbol and Hours (the trades), Symbol and Period (the
+candles; the symbol may carry the period, `AAPL{=1m}`, and then it wins). Tab and Shift+Tab move the focus between
+the table or the charts and the fields. A field keeps what is typed until Enter (Portals `EditMode::EXPLICIT`):
+Enter publishes the text to the model of the field, and the sample applies it and returns the focus. Esc in an
+edited field brings the applied value back, Esc in a field that shows it returns the focus. An
+invalid input (an empty symbol, hours that are not a whole positive number, an unknown period) is reported in the
+status line and leaves the subscription as it was. Portals offers a typed character to the scene before the
+focused field, so the scene keys work only while no field has the focus: q or Esc quit, and in the candle sample
+1-6 change the period (the Period field shows it) and `r` and `m` switch the indicators. Ctrl+C and F10 quit
+wherever the focus is.
+
+The candle sample has two indicators, both off at first, each in its own panel under the volume, under the same
+candles: RSI(14) of the closes (the smoothing of Wilder) as bars from 50, green above it and red below, and the
+histogram of MACD(12,26,9) (the line minus the signal) as bars from zero. A panel is scaled to the values on the
+screen, so a caption over it shows the newest values: RSI with its zone (above 70 overbought, below 30 oversold) and
+the range on the screen; the line, the signal and the histogram of MACD and the side of the line. They are
+computed over all the candles the sample holds, so the first columns are not empty when the history is long
+enough. The functions are in `Indicators.hpp` next to the sample and have a unit test.
+
+Feed callbacks change a synchronized mailbox, and a timer of the Portals scheduler takes the
 newest view ten times a second, so the samples sleep between the changes.
