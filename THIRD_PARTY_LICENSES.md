@@ -36,3 +36,5 @@
     SPDX-License-Identifier: BSL-1.0
 16. Doxygen Awesome (the theme of the documentation) - https://github.com/jothepro/doxygen-awesome-css/blob/v2.5.0/LICENSE  
     SPDX-License-Identifier: MIT
+17. ImPlot - https://github.com/epezent/implot/blob/v1.1/LICENSE  
+    SPDX-License-Identifier: MIT

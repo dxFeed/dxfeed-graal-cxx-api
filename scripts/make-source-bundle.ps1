@@ -28,8 +28,9 @@ else
     $graalNativeSdkVer = $deps."graal-native-sdk"
     $glfwVer = $deps.glfw
     $imguiVer = $deps.imgui
+    $implotVer = $deps.implot
 
-    foreach ($dependency in @("graal-native-sdk", "glfw", "imgui"))
+    foreach ($dependency in @("graal-native-sdk", "glfw", "imgui", "implot"))
     {
         if ([string]::IsNullOrWhiteSpace([string] $deps.$dependency))
         {
@@ -81,10 +82,12 @@ else
 
     $glfwSha256 = Get-CMakeValue -Variable "GLFW_SHA256" -Pattern "[0-9a-f]{64}"
     $imguiSha256 = Get-CMakeValue -Variable "IMGUI_SHA256" -Pattern "[0-9a-f]{64}"
+    $implotSha256 = Get-CMakeValue -Variable "IMPLOT_SHA256" -Pattern "[0-9a-f]{64}"
 
     Write-Host "dxFeed Graal Native SDK: $graalNativeSdkVer"
     Write-Host "GLFW: $glfwVer"
     Write-Host "Dear ImGui: $imguiVer"
+    Write-Host "ImPlot: $implotVer"
 
     $downloadPath = "$buildBundleDir/download"
 
@@ -213,6 +216,7 @@ else
 
         Add-GitHubArchiveToBundle -BundlePath $bundlePath -Repository "glfw/glfw" -Tag $glfwVer -ExpectedDirectory "glfw-$glfwVer" -Sha256 $glfwSha256
         Add-GitHubArchiveToBundle -BundlePath $bundlePath -Repository "ocornut/imgui" -Tag "v$imguiVer" -ExpectedDirectory "imgui-$imguiVer" -Sha256 $imguiSha256
+        Add-GitHubArchiveToBundle -BundlePath $bundlePath -Repository "epezent/implot" -Tag "v$implotVer" -ExpectedDirectory "implot-$implotVer" -Sha256 $implotSha256
 
         Compress-Archive -Force -Path "$bundlePath" -DestinationPath "$buildBundleDir/$BundleName.zip"
     }
