@@ -39,5 +39,25 @@
     {"name": "win2022-vs2022-clang-cl", "buildType": "Debug", "sanitizers": "NO_SAN"},
     {"name": "macos-15-xcode-16-4", "buildType": "Release", "sanitizers": "NO_SAN"},
     {"name": "macos-15-xcode-16-4", "buildType": "Debug", "sanitizers": "UBSAN"}
-  ]
+  ],
+  "jobs": {
+    "symbols": [
+      {"name": "oraclelinux-8-gcc-toolset-14", "image": "ubuntu-24.04", "container": "oraclelinux:8", "os": "linux", "cc": "gcc", "cxx": "g++", "python": "python3.11", "library": "build/libdxFeedGraalCxxApi.so", "dxfc": "build/libdxFeedGraalCApi.so", "symbols": "linux"},
+      {"name": "oraclelinux-8-arm-gcc-toolset-14", "image": "ubuntu-24.04-arm", "container": "oraclelinux:8", "os": "linux", "cc": "gcc", "cxx": "g++", "python": "python3.11", "library": "build/libdxFeedGraalCxxApi.so", "dxfc": "build/libdxFeedGraalCApi.so", "symbols": "linux-aarch64"},
+      {"name": "macos-15-xcode-16-4", "image": "macos-15", "os": "macos", "xcode": "16.4", "cc": "clang", "cxx": "clang++", "python": "python3", "library": "build/libdxFeedGraalCxxApi.dylib", "dxfc": "build/libdxFeedGraalCApi.dylib", "symbols": "macos"},
+      {"name": "macos-15-intel-xcode-16-4", "image": "macos-15-intel", "os": "macos", "xcode": "16.4", "cc": "clang", "cxx": "clang++", "python": "python3", "library": "build/libdxFeedGraalCxxApi.dylib", "dxfc": "build/libdxFeedGraalCApi.dylib", "symbols": "macos-x86_64"},
+      {"name": "win2022-vs2022", "image": "windows-2022", "os": "windows", "cc": "cl", "cxx": "cl", "python": "python", "library": "build/Release/dxFeedGraalCxxApi.dll", "dxfc": "build/Release/dxFeedGraalCApi.dll", "symbols": "windows"}
+    ],
+    "headers": [
+      {"name": "ubuntu-24.04-clang-18", "image": "ubuntu-24.04", "os": "linux", "cc": "clang-18", "cxx": "clang++-18"},
+      {"name": "ubuntu-24.04-gcc-14", "image": "ubuntu-24.04", "os": "linux", "cc": "gcc-14", "cxx": "g++-14"},
+      {"name": "macos-15-xcode-16-4", "image": "macos-15", "os": "macos", "xcode": "16.4", "cc": "clang", "cxx": "clang++"}
+    ],
+    "dynamicLinkTests": [
+      {"name": "win2022-vs2022", "image": "windows-2022", "os": "windows", "cc": "cl", "cxx": "cl"},
+      {"name": "ubuntu-24.04-gcc-14", "image": "ubuntu-24.04", "os": "linux", "cc": "gcc-14", "cxx": "g++-14"},
+      {"name": "ubuntu-24.04-clang-18", "image": "ubuntu-24.04", "os": "linux", "cc": "clang-18", "cxx": "clang++-18"},
+      {"name": "macos-15-xcode-16-4", "image": "macos-15", "os": "macos", "xcode": "16.4", "cc": "clang", "cxx": "clang++"}
+    ]
+  }
 }

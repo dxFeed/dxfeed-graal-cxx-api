@@ -4,8 +4,9 @@
 name: CI
 
 # A pull request and a push to main run the short set: the `pullRequest` rows of .github/ci/build-matrix.json and the
-# other jobs, the network tests included. The full matrix runs nightly, on a push to release/*, on a manual run, and on
-# a pull request with the `full-ci` label (adding the label starts it). A pull request that changes only documentation
+# other jobs, the network tests included; a push to main runs them without the macOS rows. All the matrices are in
+# build-matrix.json. The full matrix runs nightly, on a push to release/*, on a manual run, and on a pull request with
+# the `full-ci` label (adding the label starts it). A pull request that changes only documentation
 # (*.md, docs/, release-notes/) skips the compiling jobs, one that does not touch scripts/ skips the script tests, and
 # the Windows header check and the check of the SDK variant run only for the files they check; see the `plan` job.
 # The ruleset of main requires the `ci-success` job, which sums up the others.
@@ -56,7 +57,7 @@ jobs:
   # job of the set after the builds), for the public headers and the build files, where MSVC differs (the export
   # macros). `sdk_variant`: the job `sdk-variant`, for the build files that select the SDK. A full run (the nightly
   # run, a push to release/*, a manual run, a pull request with the full-ci label) and a push to main set them all: a
-  # push to main runs the short matrix of the builds, since its pull request has just run it.
+  # push to main runs the short matrix of the builds without the macOS rows, since its pull request has just run it.
   #
   # The changed files come from the GitHub API (the files of the pull request), not from git diff: the checkout is
   # sparse and shallow, a diff against the base branch would need its history (a two-dot diff against a moved base
@@ -74,6 +75,9 @@ jobs:
     outputs:
       full: ${{ steps.plan.outputs.full }}
       build: ${{ steps.plan.outputs.build }}
+      symbols: ${{ steps.plan.outputs.symbols }}
+      headers: ${{ steps.plan.outputs.headers }}
+      dynamicLinkTests: ${{ steps.plan.outputs.dynamicLinkTests }}
       code: ${{ steps.changes.outputs.code }}
       scripts: ${{ steps.changes.outputs.scripts }}
       win_headers: ${{ steps.changes.outputs.win_headers }}
@@ -89,10 +93,16 @@ jobs:
         env:
           # The nightly and the manual runs have the ref of main too: only a push to main is short.
           FULL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref != 'refs/heads/main') || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+          # A push to main runs no macOS rows: its pull request has just run them, and the hosted macOS runners are
+          # often not available (the job is cancelled without a step), which would fail the run of main for nothing.
+          MAIN_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         run: |
           echo "full=$FULL" >> "$GITHUB_OUTPUT"
-          build=$(python3 .github/ci/build_matrix.py "$([ "$FULL" = true ] && echo full || echo pr)")
-          echo "build=$build" >> "$GITHUB_OUTPUT"
+          matrices=$(python3 .github/ci/build_matrix.py "$([ "$FULL" = true ] && echo full || echo pr)" \
+            $([ "$MAIN_PUSH" = true ] && echo --without-macos))
+          for key in build symbols headers dynamicLinkTests; do
+            echo "$key=$(jq -c ".$key" <<< "$matrices")" >> "$GITHUB_OUTPUT"
+          done
 
       - name: Classify the changed files
         id: changes
@@ -462,56 +472,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        config:
-          - name: oraclelinux-8-gcc-toolset-14
-            image: ubuntu-24.04
-            container: oraclelinux:8
-            os: linux
-            cc: 'gcc'
-            cxx: 'g++'
-            python: python3.11
-            library: build/libdxFeedGraalCxxApi.so
-            dxfc: build/libdxFeedGraalCApi.so
-            symbols: linux
-          - name: oraclelinux-8-arm-gcc-toolset-14
-            image: ubuntu-24.04-arm
-            container: oraclelinux:8
-            os: linux
-            cc: 'gcc'
-            cxx: 'g++'
-            python: python3.11
-            library: build/libdxFeedGraalCxxApi.so
-            dxfc: build/libdxFeedGraalCApi.so
-            symbols: linux-aarch64
-          - name: macos-15-xcode-16-4
-            image: macos-15
-            os: macos
-            xcode: '16.4'
-            cc: 'clang'
-            cxx: 'clang++'
-            python: python3
-            library: build/libdxFeedGraalCxxApi.dylib
-            dxfc: build/libdxFeedGraalCApi.dylib
-            symbols: macos
-          - name: macos-15-intel-xcode-16-4
-            image: macos-15-intel
-            os: macos
-            xcode: '16.4'
-            cc: 'clang'
-            cxx: 'clang++'
-            python: python3
-            library: build/libdxFeedGraalCxxApi.dylib
-            dxfc: build/libdxFeedGraalCApi.dylib
-            symbols: macos-x86_64
-          - name: win2022-vs2022
-            image: windows-2022
-            os: windows
-            cc: 'cl'
-            cxx: 'cl'
-            python: python
-            library: build/Release/dxFeedGraalCxxApi.dll
-            dxfc: build/Release/dxFeedGraalCApi.dll
-            symbols: windows
+        config: ${{ fromJSON(needs.plan.outputs.symbols) }}
 
     name: "${{ matrix.config.name }}-Release-symbols"
     runs-on: ${{ matrix.config.image }}
@@ -844,23 +805,7 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.win_headers == 'true' && '[{"config":{"name":"win2022-vs2022","image":"windows-2022","os":"windows","cc":"cl","cxx":"cl"}}]' || '[]') }}
-        config:
-          - name: ubuntu-24.04-clang-18
-            image: ubuntu-24.04
-            os: linux
-            cc: 'clang-18'
-            cxx: 'clang++-18'
-          - name: ubuntu-24.04-gcc-14
-            image: ubuntu-24.04
-            os: linux
-            cc: 'gcc-14'
-            cxx: 'g++-14'
-          - name: macos-15-xcode-16-4
-            image: macos-15
-            os: macos
-            xcode: '16.4'
-            cc: 'clang'
-            cxx: 'clang++'
+        config: ${{ fromJSON(needs.plan.outputs.headers) }}
 
     name: "${{ matrix.config.name }}-Debug-headers-no-pch"
     if: ${{ needs.plan.outputs.code == 'true' }}
@@ -1040,28 +985,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        config:
-          - name: win2022-vs2022
-            image: windows-2022
-            os: windows
-            cc: 'cl'
-            cxx: 'cl'
-          - name: ubuntu-24.04-gcc-14
-            image: ubuntu-24.04
-            os: linux
-            cc: 'gcc-14'
-            cxx: 'g++-14'
-          - name: ubuntu-24.04-clang-18
-            image: ubuntu-24.04
-            os: linux
-            cc: 'clang-18'
-            cxx: 'clang++-18'
-          - name: macos-15-xcode-16-4
-            image: macos-15
-            os: macos
-            xcode: '16.4'
-            cc: 'clang'
-            cxx: 'clang++'
+        config: ${{ fromJSON(needs.plan.outputs.dynamicLinkTests) }}
 
     name: "${{ matrix.config.name }}-Release-dynamic-link-tests"
     if: ${{ needs.plan.outputs.code == 'true' }}
