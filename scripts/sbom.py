@@ -75,8 +75,9 @@ class Dependency:
 
 
 # Test-only dependencies (doctest in the libraries, nanobench) are not in the archives; the source bundle carries the
-# sources of third_party/, CPM.cmake, GLFW and Dear ImGui, Boost is downloaded by its build. MarketDepthModelSample
-# (Portals) is built only with a toolchain that can build Portals (cmake/Portals.cmake).
+# sources of third_party/, CPM.cmake, GLFW, Dear ImGui and ImPlot, Boost is downloaded by its build.
+# MarketDepthModelSample (Portals) is built only with a toolchain that can build Portals (cmake/Portals.cmake),
+# DXFeedCandleChartSample (ImPlot) only where the UI samples are built.
 DEPENDENCIES = (
     Dependency("Boost", "BOOST_VERSION", "boostorg/boost", "boost-{v}", "BSL-1.0", WITH_LIB),
     Dependency("utfcpp", "UTFCPP_VERSION", "nemtrif/utfcpp", "v{v}", "BSL-1.0", WITH_LIB + (BUNDLE,), "utfcpp"),
@@ -92,6 +93,8 @@ DEPENDENCIES = (
                "MarketDepthModelSample"),
     Dependency("GLFW", "GLFW_VERSION", "glfw/glfw", "{v}", "Zlib", (SAMPLES, BUNDLE), "glfw"),
     Dependency("Dear ImGui", "IMGUI_VERSION", "ocornut/imgui", "v{v}", "MIT", (SAMPLES, BUNDLE), "imgui"),
+    Dependency("ImPlot", "IMPLOT_VERSION", "epezent/implot", "v{v}", "MIT", (SAMPLES, BUNDLE), "implot",
+               "DXFeedCandleChartSample"),
     Dependency("doctest", "DOCTEST_VERSION", "doctest/doctest", "v{v}", "MIT", (BUNDLE,), "doctest"),
     Dependency("CPM.cmake", "CPM_CMAKE_VERSION", "cpm-cmake/CPM.cmake", "v{v}", "MIT", (BUNDLE,)),
 )

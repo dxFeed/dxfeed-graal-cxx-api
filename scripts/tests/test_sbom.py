@@ -155,7 +155,7 @@ class GenerateTest(unittest.TestCase):
         self.pom.write_text(POM, encoding="utf-8")
 
     def archive(self, file_name, target=None, subdir="", info=None,
-                programs=("bin/DxFeedConnect", "bin/MarketDepthModelSample")):
+                programs=("bin/DxFeedConnect", "bin/MarketDepthModelSample", "bin/DXFeedCandleChartSample")):
         path = self.artifacts / subdir / file_name
         if "-Samples." in file_name:
             write_archive(path, programs)
@@ -219,13 +219,15 @@ class GenerateTest(unittest.TestCase):
         bundle = component_names(self.load(name("Full-Source-Bundle"))["components"])
 
         self.assertTrue({"fmt", "Boost", "utfcpp", "date", "range-v3", "config", "bits", "graal-native-sdk"} <= lib)
-        self.assertFalse({"GLFW", "Dear ImGui", "Portals", "Process", "Console", "doctest", "nanobench"} & lib)
-        self.assertTrue({"GLFW", "Dear ImGui", "Portals", "fmt", "graal-native-sdk"} <= samples)
+        self.assertFalse({"GLFW", "Dear ImGui", "ImPlot", "Portals", "Process", "Console", "doctest", "nanobench"}
+                         & lib)
+        self.assertTrue({"GLFW", "Dear ImGui", "ImPlot", "Portals", "fmt", "graal-native-sdk"} <= samples)
         self.assertFalse({"Process", "Console", "doctest"} & samples)
         self.assertTrue({"Process", "Console", "fmt", "graal-native-sdk"} <= tools)
-        self.assertFalse({"GLFW", "Dear ImGui", "doctest"} & tools)
+        self.assertFalse({"GLFW", "Dear ImGui", "ImPlot", "doctest"} & tools)
         self.assertEqual(docs, {"Doxygen Awesome"})
-        self.assertTrue({"doctest", "CPM.cmake", "GLFW", "Process", "graal-native-sdk"} <= bundle)
+        self.assertTrue({"doctest", "CPM.cmake", "GLFW", "Dear ImGui", "ImPlot", "Process", "graal-native-sdk"}
+                        <= bundle)
         self.assertNotIn("Boost", bundle)
 
     def test_versions_and_purls(self):
@@ -247,8 +249,8 @@ class GenerateTest(unittest.TestCase):
         self.archive(with_exe, "amd64-windows", "build-Samples",
                      programs=("bin/DxFeedConnect.exe", "bin/MarketDepthModelSample.exe"))
         self.generate()
-        self.assertFalse({"Portals", "utf8proc"} & component_names(walk(self.load(without, "build-Samples")
-                                                                        ["components"])))
+        self.assertFalse({"Portals", "utf8proc", "ImPlot"} & component_names(walk(self.load(without, "build-Samples")
+                                                                                  ["components"])))
         self.assertTrue({"Portals", "utf8proc", "GLFW"} <= component_names(walk(self.load(with_exe, "build-Samples")
                                                                                 ["components"])))
 
