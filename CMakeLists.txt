@@ -1286,6 +1286,7 @@ if (DXFCXX_BUILD_SAMPLES)
         add_subdirectory(samples/cpp/UI/DXFeedCandleChartSample)
         add_subdirectory(samples/cpp/UI/DXFeedMarketDepthSample)
         add_subdirectory(samples/cpp/UI/DXFeedTimeAndSalesSample)
+        add_subdirectory(samples/cpp/UI/DXFeedPriceLevelBookSample)
     endif ()
 endif ()
 

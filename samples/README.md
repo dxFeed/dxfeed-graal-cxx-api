@@ -78,6 +78,26 @@ The mailbox and the number formatting can be tested without a display or network
 ctest --test-dir <build-directory> -R DXFeedMarketDepthMailboxTest --output-on-failure
 ```
 
+## DXFeedPriceLevelBookSample
+
+The window sample in `cpp/UI/DXFeedPriceLevelBookSample` shows the price level book (market by price) of a symbol:
+two tables, the bid and the ask levels with the price and the total size of the orders at it, the best price first.
+It is built like `DXFeedTimeAndSalesSample` (Dear ImGui, GLFW, OpenGL; the same dependencies, the same
+`DXFCXX_BUILD_UI_SAMPLES` option and the same `dxfeed.system.properties` next to the executable).
+
+The book is the `PriceLevelBook` of the console sample `cpp/Model/PriceLevelBookSample`, which aggregates the orders of
+a market-by-order source (`NTV` by default; `GLBX` and others where the feed has them). Run it from the directory of
+the executable: `DXFeedPriceLevelBookSample [symbol [source]]`; it starts with `AAPL`. In the window, enter another
+symbol or source and press Enter or **Apply**; the depth (0 means all the levels) and the aggregation period of the
+notifications are changed on the running book. Feed callbacks hand the levels over to a synchronized mailbox, and the
+window reads the newest immutable view on each frame.
+
+The mailbox and the formatting can be tested without a display or network connection:
+
+```shell
+ctest --test-dir <build-directory> -R DXFeedPriceLevelBookMailboxTest --output-on-failure
+```
+
 ## Terminal samples: DXFeedTimeAndSalesTuiSample and DXFeedCandleChartTuiSample
 
 The terminal twins of the two UI samples are in `cpp/Console`. They draw with [Portals](https://github.com/ttldtor/portals)

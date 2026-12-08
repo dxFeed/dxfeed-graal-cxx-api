@@ -729,6 +729,11 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
   orders with the exchange, the market maker, the price, the size, the scope, the source and the time, and the
   instrument description from `Profile`. It opens with `AAPL` (or the symbol of its first argument); the symbol, the
   filter and the lot size can be changed in the window.
+- [x] [DXFeedPriceLevelBookSample](samples/cpp/UI/DXFeedPriceLevelBookSample/src/main.cpp)
+  shows the price level book (market by price) of a symbol in a cross-platform Dear ImGui window: the bid and the ask
+  levels with the total size, from the `PriceLevelBook` of the console `PriceLevelBookSample`. It opens with `AAPL` and
+  the `NTV` source (or the arguments); the symbol, the source, the depth and the aggregation can be changed in the
+  window.
 - [x] [DXFeedTimeAndSalesTuiSample](samples/cpp/Console/DXFeedTimeAndSalesTuiSample/src/main.cpp)
   the terminal twin of `DXFeedTimeAndSalesSample` on Portals: a table of the latest 30 `TimeAndSale` events, the newest
   first, from the same store. The optional argument is the symbol (`AAPL` by default); quit with q, Esc or Ctrl+C.
@@ -737,9 +742,6 @@ ends the tool with exit code 2: the isolate prints its reason to stderr, and the
   the terminal twin of `DXFeedCandleChartSample` on Portals: the candles and the volume of a symbol from the same
   store. The optional arguments are the symbol (`AAPL` by default) and the period (`1m`, `5m`, `15m`, `1h`, `1D`, `1W`);
   the keys 1-6 change the period; quit with q, Esc or Ctrl+C. Built on Windows and Linux with C++23.
-- [ ] PriceLevelBookSample
-  demonstrates how to compile a price level book (market by price) that aggregates individual orders
-  (market by order)
 
 On macOS, it might be required to remove the quarantine attribute to run certain samples:
 ```shell
