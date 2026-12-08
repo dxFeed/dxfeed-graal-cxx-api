@@ -61,6 +61,12 @@ def matrices(matrix, full, without_macos):
         result["build"] = [row for row in result["build"] if row["config"]["os"] != "macos"]
         result |= {job: [config for config in result[job] if config["os"] != "macos"] for job in JOBS}
 
+    # An empty matrix fails its job, and with it ci-success.
+    empty = [name for name, rows in result.items() if not rows]
+
+    if empty:
+        raise SystemExit(f"empty matrices: {empty}")
+
     return result
 
 
