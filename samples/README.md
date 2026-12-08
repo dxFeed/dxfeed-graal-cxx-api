@@ -52,6 +52,32 @@ description appears and the table stays at 30 rows or fewer, then switch to `AAP
 shown, the composite `AAPL` profile still supplies the description, and rows from the previous subscription are
 cleared.
 
+## DXFeedMarketDepthSample
+
+The UI sample in `cpp/UI/DXFeedMarketDepthSample` is the twin of the Swing `DXFeedMarketDepth` of dxFeed Java API. It is
+built with the other UI samples (Dear ImGui, GLFW and OpenGL, see above) and reads the endpoint from the
+`dxfeed.system.properties` file next to the executable.
+
+Run the `DXFeedMarketDepthSample` target: it shows the book of `AAPL` at once, or of the symbol of its first argument
+(`DXFeedMarketDepthSample MSFT`). To change the symbol, enter another one and press Enter or **Subscribe**. The window
+shows the description of the instrument from `Profile` and two tables, **Bid** (buy) and **Ask** (sell), the best price
+first, with the exchange, the market maker, the price, the size, the scope, the source and the time of each order.
+The filter (which scopes of orders are shown, see `OrderBookModelFilter`) and the lot size (the multiplier of the sizes
+of the composite, regional and aggregate orders) change the book at once. For `AAPL&Q` the book is built for `AAPL&Q`,
+and `Profile` uses the composite symbol `AAPL`.
+
+`OrderBookModel` is not thread-safe, so the sample gives it an `InPlaceExecutor` and runs it from the render loop: the
+model and its listener work on the UI thread, as the Swing sample does with its Swing executor. The listener only marks
+the book as changed; the render loop copies it into a synchronized mailbox once per frame. The `Profile` description
+comes to the same mailbox from a dxFeed thread, and the window reads the newest copy on each frame. Each side keeps at
+most 1000 orders.
+
+The mailbox and the number formatting can be tested without a display or network connection:
+
+```shell
+ctest --test-dir <build-directory> -R DXFeedMarketDepthMailboxTest --output-on-failure
+```
+
 ## Terminal samples: DXFeedTimeAndSalesTuiSample and DXFeedCandleChartTuiSample
 
 The terminal twins of the two UI samples are in `cpp/Console`. They draw with [Portals](https://github.com/ttldtor/portals)
