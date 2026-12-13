@@ -21,7 +21,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_C_EXTENSIONS OFF)
 
 set(DXFC_TEST_INCLUDE_DIRS ../include)
-set(DXFC_TEST_SYSTEM_INCLUDE_DIRS ../third_party/doctest-${DOCTEST_VERSION} ../third_party/range-v3-${RANGE_VERSION}/include)
+set(DXFC_TEST_SYSTEM_INCLUDE_DIRS ../third_party/doctest-${DOCTEST_VERSION})
 
 if (DXFCXX_BUILD_BENCHMARKS)
     FetchContent_Declare(
@@ -155,6 +155,13 @@ set(DXFC_LSAN_TEAR_DOWN_OPTIONS "LSAN_OPTIONS=")
 set(DXFC_TEST_TEMP_DIR "${CMAKE_CURRENT_BINARY_DIR}/tmp")
 file(MAKE_DIRECTORY "${DXFC_TEST_TEMP_DIR}")
 
+# The kit of the NetTest specification is in the archive of the Graal Native SDK; the package of an installed SDK has no
+# kit, so the tests that read it need DXFCXX_NETTEST_KIT_DIR.
+if (DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK AND NOT DXFCXX_NETTEST_KIT_DIR)
+    list(FILTER DXFC_TEST_SOURCES EXCLUDE REGEX "^tools/NetTest")
+    message(STATUS "Tests: the NetTest tests are skipped, the installed Graal Native SDK has no NetTest kit (DXFCXX_NETTEST_KIT_DIR gives one)")
+endif ()
+
 foreach (DXFC_TEST_SOURCE ${DXFC_TEST_SOURCES})
     string(REPLACE ".cpp" "" DXFC_TEST_BASENAME "${DXFC_TEST_SOURCE}")
     string(REPLACE "/" "_" DXFC_TEST_BASENAME "${DXFC_TEST_BASENAME}")
@@ -217,7 +224,7 @@ foreach (DXFC_TEST_SOURCE ${DXFC_TEST_SOURCES})
     target_compile_options(${DXFC_TEST_BASENAME} PRIVATE ${DXFCXX_DOCTEST_COMPILE_OPTIONS})
     target_compile_definitions(${DXFC_TEST_BASENAME} PRIVATE
             DXFCXX_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data" DXFCXX_TEST_TEMP_DIR="${DXFC_TEST_TEMP_DIR}")
-    target_link_libraries(${DXFC_TEST_BASENAME} PRIVATE fmt::fmt-header-only bits::bits)
+    target_link_libraries(${DXFC_TEST_BASENAME} PRIVATE dxfcxx_dep_fmt dxfcxx_dep_range_v3 bits::bits)
 
     if (WIN32)
         target_link_libraries(${DXFC_TEST_BASENAME} PRIVATE ws2_32)

@@ -149,6 +149,17 @@ set(DXFG_STUB_REPO "https://github.com/ttldtor/DxFeedGraalNativeSdkStub" CACHE S
 
 set(DXFG_LOCAL_ARCHIVE_PATH "" CACHE STRING "")
 
+# The switches of the builds by package managers (vcpkg, Conan), which have no network and bring the dependencies
+# themselves. Both are OFF by default: the build then gets everything itself, as before.
+# - The installed SDK: the Graal Native SDK comes from its CMake package (find_package(dxfeed-graal-native-sdk)), not
+#   from a download or from third_party. The package of the C++ API then depends on the package of the SDK, and the
+#   SDK library is not installed with the C++ API.
+# - The system dependencies: the dependencies of the library (fmt, utfcpp, date, range-v3, config, bits) come from
+#   find_package, never from third_party, FetchContent or CPM. Process and Console of the Tools (DXFCXX_BUILD_TOOLS) are
+#   not covered: the Tools and the samples are not part of such builds (their dependencies come as before).
+option(DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK "Use the Graal Native SDK from its installed CMake package (find_package(dxfeed-graal-native-sdk)) instead of downloading it" OFF)
+option(DXFCXX_USE_SYSTEM_DEPENDENCIES "Take the dependencies of the library (fmt, utfcpp, date, range-v3, config, bits) from find_package instead of third_party and downloads" OFF)
+
 option(DXFCXX_ENABLE_ASAN "Enable AddressSanitizer for the library and all its consumers" OFF)
 option(DXFCXX_ENABLE_UBSAN "Enable UndefinedBehaviorSanitizer (can be combined with ASan; not supported by MSVC)" OFF)
 option(DXFCXX_ENABLE_TSAN "Enable ThreadSanitizer (cannot be combined with ASan; not supported by MSVC)" OFF)
@@ -185,6 +196,45 @@ include(cmake/Sanitizers.cmake)
 include(cmake/Hardening.cmake)
 include(cmake/CopyRuntime.cmake)
 include(cmake/SetupStaticRuntimeMSVC.cmake)
+
+# The find_dependency lines of the installed package (cmake/dxFeedGraalCxxApiConfig.cmake.in) for what the build took
+# from find_package: the Graal Native SDK, and the compiled fmt of a system build.
+set(DXFCXX_PACKAGE_FIND_DEPENDENCIES "")
+
+if (DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK)
+    # What selects or downloads an SDK contradicts the package, whose choice is the package manager's.
+    if (NOT DXFG_LOCAL_ARCHIVE_PATH STREQUAL "" OR DXFCXX_USE_DXFG_STUB OR DEFINED ENV{DXFEED_GRAAL_NATIVE_SDK_URL})
+        message(FATAL_ERROR "DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK=ON does not combine with DXFG_LOCAL_ARCHIVE_PATH, DXFCXX_USE_DXFG_STUB=ON or the DXFEED_GRAAL_NATIVE_SDK_URL environment variable: they give another SDK.")
+    endif ()
+
+    if (DXFCXX_USE_DEBUG_DXFEED_GRAAL_NATIVE_SDK OR NOT DXFCXX_GRAAL_NATIVE_SDK_VARIANT STREQUAL "ce")
+        message(FATAL_ERROR "DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK=ON does not combine with DXFCXX_USE_DEBUG_DXFEED_GRAAL_NATIVE_SDK=ON or DXFCXX_GRAAL_NATIVE_SDK_VARIANT other than ce: the installed package is the SDK of the build.")
+    endif ()
+
+    # Without the version first: a package that is too old gets its own message here, not the one about a "compatible"
+    # configuration file that find_package gives.
+    find_package(dxfeed-graal-native-sdk CONFIG QUIET)
+
+    if (dxfeed-graal-native-sdk_FOUND AND dxfeed-graal-native-sdk_VERSION VERSION_LESS DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION)
+        message(FATAL_ERROR "The dxFeed Graal C++ API needs the Graal Native SDK ${DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION} or newer, the installed package dxfeed-graal-native-sdk is ${dxfeed-graal-native-sdk_VERSION} (${dxfeed-graal-native-sdk_DIR})")
+    endif ()
+
+    # The same version is the dependency of the installed package of the C++ API (dxFeedGraalCxxApiConfig.cmake.in);
+    # the major version of the SDK package is the one of the minimum.
+    find_package(dxfeed-graal-native-sdk ${DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION} CONFIG REQUIRED)
+
+    if (NOT TARGET DxFeedGraalNativeSdk)
+        message(FATAL_ERROR "The package dxfeed-graal-native-sdk (${dxfeed-graal-native-sdk_DIR}) has no target DxFeedGraalNativeSdk")
+    endif ()
+
+    message(STATUS "Graal Native SDK: the installed package ${dxfeed-graal-native-sdk_VERSION} (${dxfeed-graal-native-sdk_DIR})")
+    # The package does not say which SDK it holds.
+    set(DXFCXX_GRAAL_NATIVE_SDK_PACKAGE_VARIANT custom)
+    string(APPEND DXFCXX_PACKAGE_FIND_DEPENDENCIES "\n# The Graal Native SDK of the build is the one of its own package; its target comes from there.\n"
+            "find_dependency(dxfeed-graal-native-sdk ${DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION} CONFIG)\n")
+else ()
+# From here to the end of this branch (the matching endif is below): the SDK is selected, downloaded or taken from
+# third_party. Not indented to keep the history of the lines.
 
 # The install rule of the SDK library (an option of its CMakeLists.txt); the packages of the samples and the tools need
 # the library too.
@@ -414,53 +464,30 @@ if (WIN32 AND DXFCXX_LINK_STATIC_RUNTIME AND NOT DEFINED DXFEED_GRAAL_NATIVE_SDK
     message(WARNING "DXFCXX_LINK_STATIC_RUNTIME: the Graal Native SDK is taken neither from the releases page nor from the static-mt Full Source Bundle, so its C runtime and its static library are up to the given SDK")
 endif ()
 
+endif () # DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK
 
-if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Process-${PROCESS_VERSION}/CMakeLists.txt")
-    add_subdirectory(third_party/Process-${PROCESS_VERSION})
-else ()
-    CPMAddPackage("gh:ttldtor/Process#v${PROCESS_VERSION}")
-endif ()
-
-if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC"))
-    SetupStaticRuntimeMSVC(process ${DXFCXX_LINK_STATIC_RUNTIME} ${DXFCXX_NODEFAULTLIB})
-endif ()
-
-if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Console-${CONSOLE_VERSION}/CMakeLists.txt")
-    add_subdirectory(third_party/Console-${CONSOLE_VERSION})
-else ()
-    CPMAddPackage("gh:ttldtor/Console#v${CONSOLE_VERSION}")
-endif ()
-
-if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC"))
-    SetupStaticRuntimeMSVC(console ${DXFCXX_LINK_STATIC_RUNTIME} ${DXFCXX_NODEFAULTLIB})
-endif ()
-
-# bits (header-only): the bit operations of the library sources, a private dependency. EXCLUDE_FROM_ALL disables its
-# own install rules: FetchContent passes it to add_subdirectory() since CMake 3.28, older versions ignore it there.
-if (NOT DEFINED FETCHCONTENT_SOURCE_DIR_BITS AND
-        EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/bits-${BITS_VERSION}/CMakeLists.txt")
-    set(FETCHCONTENT_SOURCE_DIR_BITS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/bits-${BITS_VERSION}")
-endif ()
-
-FetchContent_Declare(
-        bits
-        GIT_REPOSITORY https://github.com/ttldtor/bits.git
-        GIT_TAG 9b59e45d2cc75303ffc4cc6d5b42363f8ab3508b # v1.0.0
-        EXCLUDE_FROM_ALL
-)
-if (CMAKE_VERSION VERSION_LESS 3.28)
-    FetchContent_GetProperties(bits)
-    if (NOT bits_POPULATED)
-        FetchContent_Populate(bits)
-        add_subdirectory(${bits_SOURCE_DIR} ${bits_BINARY_DIR} EXCLUDE_FROM_ALL)
+# Process and Console are the dependencies of the Tools only.
+if (DXFCXX_BUILD_TOOLS)
+    if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Process-${PROCESS_VERSION}/CMakeLists.txt")
+        add_subdirectory(third_party/Process-${PROCESS_VERSION})
+    else ()
+        CPMAddPackage("gh:ttldtor/Process#v${PROCESS_VERSION}")
     endif ()
-else ()
-    FetchContent_MakeAvailable(bits)
+
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC"))
+        SetupStaticRuntimeMSVC(process ${DXFCXX_LINK_STATIC_RUNTIME} ${DXFCXX_NODEFAULTLIB})
+    endif ()
+
+    if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/Console-${CONSOLE_VERSION}/CMakeLists.txt")
+        add_subdirectory(third_party/Console-${CONSOLE_VERSION})
+    else ()
+        CPMAddPackage("gh:ttldtor/Console#v${CONSOLE_VERSION}")
+    endif ()
+
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC"))
+        SetupStaticRuntimeMSVC(console ${DXFCXX_LINK_STATIC_RUNTIME} ${DXFCXX_NODEFAULTLIB})
+    endif ()
 endif ()
-
-add_subdirectory(third_party/utfcpp-${UTFCPP_VERSION})
-
-set(FMT_INSTALL OFF)
 
 # find_package(fmt) and find_package(Boost) of the other subprojects find the dependencies of this project only when it
 # is the root one: a project that adds this one keeps its own.
@@ -470,28 +497,67 @@ else ()
     set(DXFCXX_OVERRIDE_FIND_PACKAGE "")
 endif ()
 
-if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fmt-${FMTLIB_VERSION}/CMakeLists.txt")
-    add_subdirectory(third_party/fmt-${FMTLIB_VERSION})
+# The dependencies of the library: find_package (the system ones) or third_party, FetchContent and CPM. In both cases
+# the library links fmt, utfcpp and range-v3 through the targets dxfcxx_dep_* (below). DXFCXX_FMT_DEFINITIONS are the
+# definitions that the fmt of the build needs: the compiled fmt of a system build needs none.
+set(DXFCXX_FMT_DEFINITIONS FMT_HEADER_ONLY=1)
+# The target of the compiled fmt that the installed static library links (a system build only: the other dependencies
+# are header-only).
+set(DXFCXX_FMT_INSTALL_TARGET "")
+
+if (DXFCXX_USE_SYSTEM_DEPENDENCIES)
+    include(cmake/SystemDependencies.cmake)
 else ()
+    # bits (header-only): the bit operations of the library sources, a private dependency. EXCLUDE_FROM_ALL disables its
+    # own install rules: FetchContent passes it to add_subdirectory() since CMake 3.28, older versions ignore it there.
+    if (NOT DEFINED FETCHCONTENT_SOURCE_DIR_BITS AND
+            EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/bits-${BITS_VERSION}/CMakeLists.txt")
+        set(FETCHCONTENT_SOURCE_DIR_BITS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/bits-${BITS_VERSION}")
+    endif ()
+
     FetchContent_Declare(
-            fmt
-            URL https://github.com/fmtlib/fmt/releases/download/${FMTLIB_VERSION}/fmt-${FMTLIB_VERSION}.zip # downloading a zip release speeds up the download
-            URL_HASH SHA256=${FMTLIB_SHA256}
-            USES_TERMINAL_DOWNLOAD TRUE
-            GIT_PROGRESS TRUE
-            DOWNLOAD_NO_EXTRACT FALSE
-            ${DXFCXX_OVERRIDE_FIND_PACKAGE}
+            bits
+            GIT_REPOSITORY https://github.com/ttldtor/bits.git
+            GIT_TAG 9b59e45d2cc75303ffc4cc6d5b42363f8ab3508b # v1.0.0
+            EXCLUDE_FROM_ALL
     )
-    FetchContent_MakeAvailable(fmt)
-endif ()
+    if (CMAKE_VERSION VERSION_LESS 3.28)
+        FetchContent_GetProperties(bits)
+        if (NOT bits_POPULATED)
+            FetchContent_Populate(bits)
+            add_subdirectory(${bits_SOURCE_DIR} ${bits_BINARY_DIR} EXCLUDE_FROM_ALL)
+        endif ()
+    else ()
+        FetchContent_MakeAvailable(bits)
+    endif ()
 
-if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC"))
-    SetupStaticRuntimeMSVC(fmt ${DXFCXX_LINK_STATIC_RUNTIME} ${DXFCXX_NODEFAULTLIB})
-endif ()
+    add_subdirectory(third_party/utfcpp-${UTFCPP_VERSION})
 
-#set(BUILD_TZ_LIB ON)
-#set(USE_SYSTEM_TZ_DB ON)
-add_subdirectory(third_party/date-${DATE_VERSION})
+    set(FMT_INSTALL OFF)
+
+    if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fmt-${FMTLIB_VERSION}/CMakeLists.txt")
+        add_subdirectory(third_party/fmt-${FMTLIB_VERSION})
+    else ()
+        FetchContent_Declare(
+                fmt
+                URL https://github.com/fmtlib/fmt/releases/download/${FMTLIB_VERSION}/fmt-${FMTLIB_VERSION}.zip # downloading a zip release speeds up the download
+                URL_HASH SHA256=${FMTLIB_SHA256}
+                USES_TERMINAL_DOWNLOAD TRUE
+                GIT_PROGRESS TRUE
+                DOWNLOAD_NO_EXTRACT FALSE
+                ${DXFCXX_OVERRIDE_FIND_PACKAGE}
+        )
+        FetchContent_MakeAvailable(fmt)
+    endif ()
+
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC"))
+        SetupStaticRuntimeMSVC(fmt ${DXFCXX_LINK_STATIC_RUNTIME} ${DXFCXX_NODEFAULTLIB})
+    endif ()
+
+    #set(BUILD_TZ_LIB ON)
+    #set(USE_SYSTEM_TZ_DB ON)
+    add_subdirectory(third_party/date-${DATE_VERSION})
+endif ()
 
 if (DXFCXX_FEATURE_STACKTRACE)
     set(BOOST_INCLUDE_LIBRARIES stacktrace)
@@ -515,13 +581,38 @@ if (DXFCXX_FEATURE_STACKTRACE)
     )
 endif ()
 
-# config (header-only) is used by the library sources only: EXCLUDE_FROM_ALL keeps its install rules (headers and
-# a CMake package config) out of the packages.
-add_subdirectory(third_party/config-${CONFIG_VERSION} EXCLUDE_FROM_ALL)
+if (NOT DXFCXX_USE_SYSTEM_DEPENDENCIES)
+    # config (header-only) is used by the library sources only: EXCLUDE_FROM_ALL keeps its install rules (headers and
+    # a CMake package config) out of the packages.
+    add_subdirectory(third_party/config-${CONFIG_VERSION} EXCLUDE_FROM_ALL)
+endif ()
+
+# The dependencies of the library under the names that its link lines use. fmt, utf8cpp and range-v3 are known by
+# several target names (see cmake/SystemDependencies.cmake), the build tree has its own targets for them.
+add_library(dxfcxx_dep_fmt INTERFACE)
+add_library(dxfcxx_dep_utf8cpp INTERFACE)
+add_library(dxfcxx_dep_range_v3 INTERFACE)
+
+if (DXFCXX_USE_SYSTEM_DEPENDENCIES)
+    target_link_libraries(dxfcxx_dep_fmt INTERFACE ${DXFCXX_FMT_TARGET})
+    target_link_libraries(dxfcxx_dep_utf8cpp INTERFACE ${DXFCXX_UTF8CPP_TARGET})
+    target_link_libraries(dxfcxx_dep_range_v3 INTERFACE ${DXFCXX_RANGE_V3_TARGET})
+else ()
+    target_link_libraries(dxfcxx_dep_fmt INTERFACE fmt::fmt-header-only)
+    target_link_libraries(dxfcxx_dep_utf8cpp INTERFACE utf8cpp)
+    target_include_directories(dxfcxx_dep_range_v3 SYSTEM INTERFACE
+            "${CMAKE_CURRENT_SOURCE_DIR}/third_party/range-v3-${RANGE_VERSION}/include")
+endif ()
 
 include(cmake/Warnings.cmake)
-dxfcxx_system_includes(fmt::fmt-header-only fmt::fmt utf8cpp date::date config::config bits::bits process::process
-        console::console)
+
+# The include directories of the system dependencies are system ones already.
+if (DXFCXX_USE_SYSTEM_DEPENDENCIES)
+    dxfcxx_system_includes(process::process console::console)
+else ()
+    dxfcxx_system_includes(fmt::fmt-header-only fmt::fmt utf8cpp date::date config::config bits::bits process::process
+            console::console)
+endif ()
 
 if (DXFCXX_FEATURE_STACKTRACE AND DEFINED Boost_SOURCE_DIR)
     dxfcxx_system_includes_in_directory("${Boost_SOURCE_DIR}")
@@ -897,12 +988,11 @@ target_include_directories(${PROJECT_NAME} PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 # The public headers need C++20: the users of the library targets get it without setting the standard themselves.
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_20)
-target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE third_party/range-v3-${RANGE_VERSION}/include)
 # DXFCPP_USE_DLLS is PUBLIC: the users of the shared library get dllimport (MSVC) or default visibility (gcc, clang)
 # from DXFCPP_EXPORT without defining anything themselves.
 target_compile_definitions(${PROJECT_NAME} PUBLIC DXFCPP_USE_DLLS)
 target_compile_definitions(${PROJECT_NAME} PRIVATE
-        LIBDXFCPP_EXPORTS FMT_HEADER_ONLY=1 _SILENCE_ALL_MS_EXT_DEPRECATION_WARNINGS=1)
+        LIBDXFCPP_EXPORTS ${DXFCXX_FMT_DEFINITIONS} _SILENCE_ALL_MS_EXT_DEPRECATION_WARNINGS=1)
 if (DXFCXX_EXPORT_INTERNALS)
     # Only the targets of the build tree (tests, Tools) get the definition, never the users of the installed package.
     target_compile_definitions(${PROJECT_NAME} PUBLIC $<BUILD_INTERFACE:DXFCXX_EXPORT_INTERNALS>)
@@ -918,9 +1008,8 @@ endif ()
 target_include_directories(${PROJECT_NAME}_static PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_compile_features(${PROJECT_NAME}_static PUBLIC cxx_std_20)
-target_include_directories(${PROJECT_NAME}_static SYSTEM PRIVATE third_party/range-v3-${RANGE_VERSION}/include)
 target_compile_definitions(${PROJECT_NAME}_static PRIVATE
-        FMT_HEADER_ONLY=1 _SILENCE_ALL_MS_EXT_DEPRECATION_WARNINGS=1)
+        ${DXFCXX_FMT_DEFINITIONS} _SILENCE_ALL_MS_EXT_DEPRECATION_WARNINGS=1)
 
 # The public headers leave the windows.h macros to the user; the library sources get windows.h without min/max.
 if (WIN32)
@@ -1010,7 +1099,7 @@ endif ()
 target_link_libraries(${PROJECT_NAME}
         PRIVATE
         dxfcxx_warnings
-        DxFeedGraalNativeSdk bits::bits utf8cpp fmt::fmt-header-only date::date config::config dxfcxx_mingw_debug_link_options_interface
+        DxFeedGraalNativeSdk bits::bits dxfcxx_dep_utf8cpp dxfcxx_dep_fmt dxfcxx_dep_range_v3 date::date config::config dxfcxx_mingw_debug_link_options_interface
 )
 
 # The users of the static library link the SDK library too (its CMake package has a target of it). The other
@@ -1020,12 +1109,18 @@ set(DXFCXX_STATIC_PRIVATE_DEPENDENCIES
         DxFeedGraalNativeSdk
         $<BUILD_INTERFACE:dxfcxx_warnings>
         $<BUILD_INTERFACE:bits::bits>
-        $<BUILD_INTERFACE:utf8cpp>
-        $<BUILD_INTERFACE:fmt::fmt-header-only>
+        $<BUILD_INTERFACE:dxfcxx_dep_utf8cpp>
+        $<BUILD_INTERFACE:dxfcxx_dep_fmt>
+        $<BUILD_INTERFACE:dxfcxx_dep_range_v3>
         $<BUILD_INTERFACE:date::date>
         $<BUILD_INTERFACE:config::config>
         $<BUILD_INTERFACE:dxfcxx_mingw_debug_link_options_interface>
 )
+
+# The compiled fmt of a system build is a link dependency of the users of the static library.
+if (DXFCXX_FMT_INSTALL_TARGET)
+    list(APPEND DXFCXX_STATIC_PRIVATE_DEPENDENCIES $<INSTALL_INTERFACE:${DXFCXX_FMT_INSTALL_TARGET}>)
+endif ()
 target_link_libraries(${PROJECT_NAME}_static PRIVATE ${DXFCXX_STATIC_PRIVATE_DEPENDENCIES})
 
 if (DXFCXX_FEATURE_STACKTRACE)
@@ -1086,9 +1181,8 @@ if (DXFCXX_BUILD_HEADER_CHECK)
     add_library(dxfcxx_header_check OBJECT ${DXFCXX_HEADER_CHECK_SOURCES})
     # The same include directories, definitions, options and dependencies as the library itself.
     target_link_libraries(dxfcxx_header_check PRIVATE ${PROJECT_NAME}_static dxfcxx_warnings
-            DxFeedGraalNativeSdk utf8cpp fmt::fmt-header-only date::date config::config)
-    target_include_directories(dxfcxx_header_check SYSTEM PRIVATE third_party/range-v3-${RANGE_VERSION}/include)
-    target_compile_definitions(dxfcxx_header_check PRIVATE FMT_HEADER_ONLY=1 _SILENCE_ALL_MS_EXT_DEPRECATION_WARNINGS=1)
+            DxFeedGraalNativeSdk dxfcxx_dep_utf8cpp dxfcxx_dep_fmt dxfcxx_dep_range_v3 date::date config::config)
+    target_compile_definitions(dxfcxx_header_check PRIVATE ${DXFCXX_FMT_DEFINITIONS} _SILENCE_ALL_MS_EXT_DEPRECATION_WARNINGS=1)
 endif ()
 
 # The C API (include/dxfeed_graal_c_api/api.h, C_API.md): the library dxfc, shared and static, with its own version
@@ -1146,7 +1240,6 @@ endif ()
 foreach (target dxFeedGraalCApi dxFeedGraalCApi_static)
     target_include_directories(${target} PUBLIC
             $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-    target_include_directories(${target} SYSTEM PRIVATE third_party/range-v3-${RANGE_VERSION}/include)
     # The C layer is compiled as the core it is built on: the same definitions and options.
     target_compile_definitions(${target} PRIVATE $<TARGET_PROPERTY:${PROJECT_NAME}_static,COMPILE_DEFINITIONS>)
     target_compile_options(${target} PRIVATE $<TARGET_PROPERTY:${PROJECT_NAME}_static,COMPILE_OPTIONS>)
@@ -1334,8 +1427,8 @@ if (DXFCXX_INSTALL)
 
         # The static library links the SDK import library on Windows. The -static-mt archives also link it with the
         # static library of the SDK (downloaded or from the static-mt Full Source Bundle) and the Windows libraries of
-        # link-flags.txt.
-        if (WIN32)
+        # link-flags.txt. The SDK of its own package is installed by that package, not here.
+        if (WIN32 AND NOT DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK)
             install(FILES $<TARGET_LINKER_FILE:DxFeedGraalNativeSdk> DESTINATION ${CMAKE_INSTALL_LIBDIR})
 
             if (DXFCXX_LINK_STATIC_RUNTIME AND DEFINED DXFEED_GRAAL_NATIVE_SDK_STATIC_LIB_DIR)
@@ -1346,9 +1439,14 @@ if (DXFCXX_INSTALL)
             endif ()
         endif ()
 
-        # The name of the SDK library file (Linux, macOS), for the imported target of the package.
-        get_target_property(DXFCXX_GRAAL_LIBRARY_FILE DxFeedGraalNativeSdk IMPORTED_LOCATION)
-        get_filename_component(DXFCXX_GRAAL_LIBRARY_FILE_NAME "${DXFCXX_GRAAL_LIBRARY_FILE}" NAME)
+        # The name of the SDK library file (Linux, macOS), for the imported target of the package. The package of the
+        # installed SDK has its own target.
+        set(DXFCXX_GRAAL_LIBRARY_FILE_NAME "")
+
+        if (NOT DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK)
+            get_target_property(DXFCXX_GRAAL_LIBRARY_FILE DxFeedGraalNativeSdk IMPORTED_LOCATION)
+            get_filename_component(DXFCXX_GRAAL_LIBRARY_FILE_NAME "${DXFCXX_GRAAL_LIBRARY_FILE}" NAME)
+        endif ()
 
         # The static library of Boost.Stacktrace that the static library of the API links (see LinkStacktrace).
         set(DXFCXX_STACKTRACE_LIBRARY_FILE_NAME "")
