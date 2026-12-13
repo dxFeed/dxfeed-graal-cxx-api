@@ -14,7 +14,8 @@
 # Usage:
 #   cmake -S .github/ci/package-consumer-check -B <dir> -DDXFCXX_CONSUMER_MODE=package -DCMAKE_PREFIX_PATH=<prefix>
 #     (a -static-mt package: add -DDXFCXX_CONSUMER_EXPECT_SHARED=OFF
-#     "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>")
+#     "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>"; a package of one kind of library:
+#     -DDXFCXX_CONSUMER_EXPECT_SHARED, -DDXFCXX_CONSUMER_EXPECT_STATIC and -DDXFCXX_CONSUMER_EXPECT_C_API as it was built)
 #   cmake -S .github/ci/package-consumer-check -B <dir> -DDXFCXX_CONSUMER_MODE=subdirectory -DDXFCXX_SOURCE_DIR=<repo>
 #   cmake -S .github/ci/package-consumer-check -B <dir> -DDXFCXX_CONSUMER_MODE=fetchcontent -DDXFCXX_SOURCE_DIR=<repo>
 #   cmake --build <dir> && ctest --test-dir <dir> --output-on-failure
@@ -28,6 +29,9 @@ set(DXFCXX_SOURCE_DIR "" CACHE PATH "The sources of the API (the subdirectory an
 option(DXFCXX_CONSUMER_EXPECT_SHARED
         "The API has the shared library target dxfcxx::dxfcxx (OFF for the -static-mt packages: their shared library is not exported)"
         ON)
+option(DXFCXX_CONSUMER_EXPECT_STATIC "The API has the static library target dxfcxx::static" ON)
+set(DXFCXX_CONSUMER_EXPECT_C_API "static;shared" CACHE STRING
+        "The kinds of the C API library the API has: static (dxfcxx::dxfc_static), shared (dxfcxx::dxfc), both or none")
 
 # No C++ standard is set here: the library targets require the one their headers need.
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
@@ -80,24 +84,40 @@ else ()
     message(FATAL_ERROR "DXFCXX_CONSUMER_MODE: package, subdirectory or fetchcontent, not '${DXFCXX_CONSUMER_MODE}'")
 endif ()
 
-# The shared library of the C API is in every package, the -static-mt ones too: it passes no C++ objects across its
-# boundary.
-foreach (target dxfcxx::static dxfcxx::graal dxfcxx::dxfc dxfcxx::dxfc_static)
-    if (NOT TARGET ${target})
-        message(FATAL_ERROR "No target ${target}")
+if (NOT TARGET dxfcxx::graal)
+    message(FATAL_ERROR "No target dxfcxx::graal")
+endif ()
+
+# Each expected target is there, and no other library target is. The shared library of the C API is in the -static-mt
+# packages too: it passes no C++ objects across its boundary. The subproject modes always have every target.
+function(check_expected_target target expected kinds)
+    if (expected)
+        if (NOT TARGET ${target})
+            message(FATAL_ERROR "No target ${target}")
+        endif ()
+
+        list(APPEND ${kinds} ${ARGN})
+        set(${kinds} ${${kinds}} PARENT_SCOPE)
+    elseif (TARGET ${target} AND NOT DXFCXX_CHECK_SUBPROJECT)
+        message(FATAL_ERROR "Target ${target} in a package that is not expected to have it")
     endif ()
-endforeach ()
+endfunction()
 
-set(DXFCXX_CHECK_KINDS static)
+set(DXFCXX_CHECK_KINDS "")
+set(DXFCXX_CHECK_C_API_KINDS "")
+check_expected_target(dxfcxx::static "${DXFCXX_CONSUMER_EXPECT_STATIC}" DXFCXX_CHECK_KINDS static)
+check_expected_target(dxfcxx::dxfcxx "${DXFCXX_CONSUMER_EXPECT_SHARED}" DXFCXX_CHECK_KINDS shared)
 
-if (DXFCXX_CONSUMER_EXPECT_SHARED)
-    if (NOT TARGET dxfcxx::dxfcxx)
-        message(FATAL_ERROR "No target dxfcxx::dxfcxx")
-    endif ()
+if ("static" IN_LIST DXFCXX_CONSUMER_EXPECT_C_API)
+    check_expected_target(dxfcxx::dxfc_static ON DXFCXX_CHECK_C_API_KINDS static)
+else ()
+    check_expected_target(dxfcxx::dxfc_static OFF DXFCXX_CHECK_C_API_KINDS)
+endif ()
 
-    list(APPEND DXFCXX_CHECK_KINDS shared)
-elseif (TARGET dxfcxx::dxfcxx)
-    message(FATAL_ERROR "Target dxfcxx::dxfcxx in a package without the shared library")
+if ("shared" IN_LIST DXFCXX_CONSUMER_EXPECT_C_API)
+    check_expected_target(dxfcxx::dxfc ON DXFCXX_CHECK_C_API_KINDS shared)
+else ()
+    check_expected_target(dxfcxx::dxfc OFF DXFCXX_CHECK_C_API_KINDS)
 endif ()
 
 enable_testing()
@@ -130,8 +150,13 @@ foreach (kind IN LISTS DXFCXX_CHECK_KINDS)
     add_check_program(types_${kind} types.cpp ${library})
 endforeach ()
 
-add_check_program(c_api_static c_api.c dxfcxx::dxfc_static)
-add_check_program(c_api_shared c_api.c dxfcxx::dxfc)
+foreach (kind IN LISTS DXFCXX_CHECK_C_API_KINDS)
+    if (kind STREQUAL "static")
+        add_check_program(c_api_static c_api.c dxfcxx::dxfc_static)
+    else ()
+        add_check_program(c_api_shared c_api.c dxfcxx::dxfc)
+    endif ()
+endforeach ()
 
 # The build options of the library do not reach this project (the generators that write compile_commands.json).
 if (CMAKE_GENERATOR MATCHES "Ninja|Makefiles")

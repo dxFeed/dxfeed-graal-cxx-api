@@ -160,6 +160,19 @@ set(DXFG_LOCAL_ARCHIVE_PATH "" CACHE STRING "")
 option(DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK "Use the Graal Native SDK from its installed CMake package (find_package(dxfeed-graal-native-sdk)) instead of downloading it" OFF)
 option(DXFCXX_USE_SYSTEM_DEPENDENCIES "Take the dependencies of the library (fmt, utfcpp, date, range-v3, config, bits) from find_package instead of third_party and downloads" OFF)
 
+# The libraries a build makes and installs. All are ON by default, as before; a package manager builds one kind of
+# library (shared or static), with or without the C API. A library that is OFF is not built by default and not
+# installed, and the CMake package has no target of it; the tests, samples and Tools of the build tree still build the
+# libraries they link. The shared library of the C API is built on the static C++ library, which is then built too.
+option(DXFCXX_BUILD_SHARED_LIBRARY "Build and install the shared library (dxfcxx::dxfcxx, and dxfcxx::dxfc with DXFCXX_BUILD_C_API)" ON)
+option(DXFCXX_BUILD_STATIC_LIBRARY "Build and install the static library (dxfcxx::static, and dxfcxx::dxfc_static with DXFCXX_BUILD_C_API)" ON)
+option(DXFCXX_BUILD_C_API "Build and install the C API (dxfcxx::dxfc, dxfcxx::dxfc_static) of the kinds of DXFCXX_BUILD_SHARED_LIBRARY and DXFCXX_BUILD_STATIC_LIBRARY" ON)
+set(DXFCXX_INSTALL_DOCDIR "." CACHE STRING "The directory of the installed documents and licenses (README.md, LICENSE, ...), relative to the install prefix")
+
+if (NOT DXFCXX_BUILD_SHARED_LIBRARY AND NOT DXFCXX_BUILD_STATIC_LIBRARY)
+    message(FATAL_ERROR "DXFCXX_BUILD_SHARED_LIBRARY and DXFCXX_BUILD_STATIC_LIBRARY are both OFF: turn on at least one of them")
+endif ()
+
 option(DXFCXX_ENABLE_ASAN "Enable AddressSanitizer for the library and all its consumers" OFF)
 option(DXFCXX_ENABLE_UBSAN "Enable UndefinedBehaviorSanitizer (can be combined with ASan; not supported by MSVC)" OFF)
 option(DXFCXX_ENABLE_TSAN "Enable ThreadSanitizer (cannot be combined with ASan; not supported by MSVC)" OFF)
@@ -965,6 +978,15 @@ add_library(dxfcxx::graal ALIAS DxFeedGraalNativeSdk)
 set_target_properties(${PROJECT_NAME} PROPERTIES EXPORT_NAME dxfcxx)
 set_target_properties(${PROJECT_NAME}_static PROPERTIES EXPORT_NAME static)
 
+# A library that is switched off is built only for the targets that link it (see DXFCXX_BUILD_SHARED_LIBRARY).
+if (NOT DXFCXX_BUILD_SHARED_LIBRARY)
+    set_target_properties(${PROJECT_NAME} PROPERTIES EXCLUDE_FROM_ALL ON)
+endif ()
+
+if (NOT DXFCXX_BUILD_STATIC_LIBRARY)
+    set_target_properties(${PROJECT_NAME}_static PROPERTIES EXCLUDE_FROM_ALL ON)
+endif ()
+
 # libdxFeedGraalCxxApi.so.9 (SONAME) -> .so.9.1.0, libdxFeedGraalCxxApi.9.dylib (install name) -> .9.1.0.dylib.
 # The major version changes with every incompatible change of the ABI.
 set_target_properties(${PROJECT_NAME} PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
@@ -1229,6 +1251,14 @@ set_target_properties(dxFeedGraalCApi PROPERTIES
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON)
 set_target_properties(dxFeedGraalCApi_static PROPERTIES EXPORT_NAME dxfc_static POSITION_INDEPENDENT_CODE ON)
+
+if (NOT (DXFCXX_BUILD_C_API AND DXFCXX_BUILD_SHARED_LIBRARY))
+    set_target_properties(dxFeedGraalCApi PROPERTIES EXCLUDE_FROM_ALL ON)
+endif ()
+
+if (NOT (DXFCXX_BUILD_C_API AND DXFCXX_BUILD_STATIC_LIBRARY))
+    set_target_properties(dxFeedGraalCApi_static PROPERTIES EXCLUDE_FROM_ALL ON)
+endif ()
 target_compile_definitions(dxFeedGraalCApi PRIVATE LIBDXFC_EXPORTS)
 
 if (WIN32)
@@ -1411,17 +1441,35 @@ if (DXFCXX_INSTALL)
                 ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 
         # The CMake package (find_package(dxFeedGraalCxxApi)): the targets dxfcxx::dxfcxx and dxfcxx::static, and of
-        # the C API dxfcxx::dxfc and dxfcxx::dxfc_static. The DLL of the C API passes no C++ objects to its users, so it
-        # is installed with either C runtime.
-        install(TARGETS ${PROJECT_NAME}_static dxFeedGraalCApi dxFeedGraalCApi_static EXPORT ${PROJECT_NAME}Targets
-                ${DXFCXX_INSTALL_DESTINATIONS})
+        # the C API dxfcxx::dxfc and dxfcxx::dxfc_static, as far as DXFCXX_BUILD_SHARED_LIBRARY,
+        # DXFCXX_BUILD_STATIC_LIBRARY and DXFCXX_BUILD_C_API build them. The DLL of the C API passes no C++ objects to its
+        # users, so it is installed with either C runtime.
+        set(DXFCXX_INSTALL_TARGETS "")
+
+        if (DXFCXX_BUILD_STATIC_LIBRARY)
+            list(APPEND DXFCXX_INSTALL_TARGETS ${PROJECT_NAME}_static)
+        endif ()
 
         # With the static runtime on Windows the DLL has its own C runtime and heap, and the C++ API passes the objects
         # of the standard library across the DLL boundary, so the DLL is built but not installed; the C API has its own
-        # DLL (above).
-        if (NOT (WIN32 AND DXFCXX_LINK_STATIC_RUNTIME))
-            install(TARGETS ${PROJECT_NAME} EXPORT ${PROJECT_NAME}Targets ${DXFCXX_INSTALL_DESTINATIONS})
+        # DLL.
+        if (DXFCXX_BUILD_SHARED_LIBRARY AND NOT (WIN32 AND DXFCXX_LINK_STATIC_RUNTIME))
+            list(APPEND DXFCXX_INSTALL_TARGETS ${PROJECT_NAME})
         endif ()
+
+        if (DXFCXX_BUILD_C_API AND DXFCXX_BUILD_SHARED_LIBRARY)
+            list(APPEND DXFCXX_INSTALL_TARGETS dxFeedGraalCApi)
+        endif ()
+
+        if (DXFCXX_BUILD_C_API AND DXFCXX_BUILD_STATIC_LIBRARY)
+            list(APPEND DXFCXX_INSTALL_TARGETS dxFeedGraalCApi_static)
+        endif ()
+
+        if (NOT DXFCXX_INSTALL_TARGETS)
+            message(FATAL_ERROR "No library to install: with DXFCXX_LINK_STATIC_RUNTIME=ON the shared C++ library is not installed, turn on DXFCXX_BUILD_STATIC_LIBRARY or DXFCXX_BUILD_C_API")
+        endif ()
+
+        install(TARGETS ${DXFCXX_INSTALL_TARGETS} EXPORT ${PROJECT_NAME}Targets ${DXFCXX_INSTALL_DESTINATIONS})
 
         install(DIRECTORY "include/" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}" PATTERN "build" EXCLUDE)
 
@@ -1452,7 +1500,7 @@ if (DXFCXX_INSTALL)
         set(DXFCXX_STACKTRACE_LIBRARY_FILE_NAME "")
         set(DXFCXX_STACKTRACE_SYSTEM_LIBRARIES "")
 
-        if (DXFCXX_FEATURE_STACKTRACE)
+        if (DXFCXX_FEATURE_STACKTRACE AND DXFCXX_BUILD_STATIC_LIBRARY)
             dxfcxx_stacktrace_backend(DXFCXX_STACKTRACE_BACKEND DXFCXX_STACKTRACE_SYSTEM_LIBRARIES)
             get_target_property(DXFCXX_STACKTRACE_BACKEND_TARGET ${DXFCXX_STACKTRACE_BACKEND} ALIASED_TARGET)
             set(DXFCXX_STACKTRACE_LIBRARY_FILE_NAME
@@ -1474,5 +1522,6 @@ if (DXFCXX_INSTALL)
                 DESTINATION "${DXFCXX_INSTALL_CMAKEDIR}")
     endif ()
 
-    install(FILES "DEPENDENCIES.md" "LICENSE" "README.md" "ReleaseNotes.md" "THIRD_PARTY_LICENSES.md" DESTINATION ".")
+    install(FILES "DEPENDENCIES.md" "LICENSE" "README.md" "ReleaseNotes.md" "THIRD_PARTY_LICENSES.md"
+            DESTINATION "${DXFCXX_INSTALL_DOCDIR}")
 endif ()
