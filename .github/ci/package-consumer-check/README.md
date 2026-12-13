@@ -37,6 +37,9 @@ cmake --build build/consumer-subdir
 ctest --test-dir build/consumer-subdir --output-on-failure
 ```
 
+A package built with `DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK=ON` finds the package of the SDK itself: add the
+prefix of that package (and of the dependencies of a `DXFCXX_USE_SYSTEM_DEPENDENCIES=ON` build) to `CMAKE_PREFIX_PATH`.
+
 The `-static-mt` packages (Windows) have no `dxfcxx::dxfcxx`: check them with `-DDXFCXX_CONSUMER_EXPECT_SHARED=OFF`
 and `-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>`; only the static library is checked then.
 Elsewhere a missing `dxfcxx::dxfcxx` fails the check.

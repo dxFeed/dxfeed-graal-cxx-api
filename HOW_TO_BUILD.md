@@ -51,6 +51,38 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release -DDXFCXX_GRAAL_NATIVE_SDK_VARIANT=orac
   [GraalVM Free Terms and Conditions](https://www.oracle.com/downloads/licenses/graal-free-license.html); check that
   they suit your use before you redistribute the library.
 
+## Package managers: the installed SDK and the system dependencies
+
+Package managers (vcpkg, Conan) build offline and bring the dependencies themselves. Two independent switches, both
+`OFF` by default, make the build use them; with both `OFF` nothing changes.
+
+- `DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK=ON` - the Graal Native SDK comes from its CMake package
+  (`find_package(dxfeed-graal-native-sdk <minimum version> CONFIG REQUIRED)`, the target `DxFeedGraalNativeSdk`)
+  instead of a download, a Full Source Bundle or `third_party`. A package that is older than the version the library
+  needs (`DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION` in `CMakeLists.txt`) fails the configuration. The SDK library is not
+  installed with the C++ API, and the installed package of the C++ API finds the SDK package itself
+  (`find_dependency(dxfeed-graal-native-sdk)`), so `CMAKE_PREFIX_PATH` of a program has to reach both. The switch does
+  not combine with `DXFG_LOCAL_ARCHIVE_PATH`, `DXFCXX_USE_DXFG_STUB`, the `DXFEED_GRAAL_NATIVE_SDK_URL` environment
+  variable, `DXFCXX_USE_DEBUG_DXFEED_GRAAL_NATIVE_SDK` and `DXFCXX_GRAAL_NATIVE_SDK_VARIANT` other than `ce`: they
+  fail the configuration. The tests of NetTest read a kit that only the SDK archive has: they are skipped unless
+  `DXFCXX_NETTEST_KIT_DIR` gives the kit.
+- `DXFCXX_USE_SYSTEM_DEPENDENCIES=ON` - the dependencies of the library come from `find_package(... REQUIRED)`, never
+  from `third_party`, FetchContent or CPM: `fmt`, `utf8cpp` (utfcpp), `date`, `range-v3`, `config` (`config::config`)
+  and `bits` (`bits::bits`). The targets of `utf8cpp` (`utf8cpp::utf8cpp` or `utf8cpp`), `fmt` (`fmt::fmt-header-only`,
+  else the compiled `fmt::fmt`) and `range-v3` (`range-v3::range-v3` or `range-v3`) may have either name. With the
+  compiled `fmt`, the installed package finds `fmt` for the users of the static library. The unit tests still use
+  `doctest` from `third_party`. Boost.Stacktrace (`DXFCXX_FEATURE_STACKTRACE`) is not covered. Process and Console are
+  dependencies of the Tools only and are not looked for as packages, so the Tools and the samples (which take `fmt` as
+  `fmt::fmt-header-only` and `range-v3` from `third_party`) are not part of such a build: turn them off.
+
+```shell
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DDXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK=ON \
+    -DDXFCXX_USE_SYSTEM_DEPENDENCIES=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DDXFCXX_BUILD_SAMPLES=OFF \
+    -DDXFCXX_BUILD_TOOLS=OFF -DDXFCXX_BUILD_DOC=OFF
+```
+
+Process and Console are fetched or taken from `third_party` only when `DXFCXX_BUILD_TOOLS=ON`, in any mode.
+
 ## Full Source Bundles (Windows x64, offline)
 
 A release has two source bundles for Windows x64. Each has the sources and all the dependencies, the Graal Native SDK
