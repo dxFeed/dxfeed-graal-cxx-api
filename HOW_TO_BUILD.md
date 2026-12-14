@@ -83,6 +83,27 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release -DDXFCXX_USE_INSTALLED_DXFEED_GRAAL_NA
 
 Process and Console are fetched or taken from `third_party` only when `DXFCXX_BUILD_TOOLS=ON`, in any mode.
 
+A package manager also builds one kind of library. Three switches, all `ON` by default, choose the libraries a build
+makes and installs, and so the targets of its CMake package:
+
+| Switch                        | Library and target                                                  |
+|-------------------------------|---------------------------------------------------------------------|
+| `DXFCXX_BUILD_SHARED_LIBRARY` | the shared library, `dxfcxx::dxfcxx`                                |
+| `DXFCXX_BUILD_STATIC_LIBRARY` | the static library, `dxfcxx::static`                                |
+| `DXFCXX_BUILD_C_API`          | the C API of the kinds above: `dxfcxx::dxfc`, `dxfcxx::dxfc_static` |
+
+A library that is `OFF` is neither built by default nor installed; the unit tests, samples and Tools of the build
+still build the libraries they link. Both kinds `OFF` fail the configuration. The shared library of the C API is
+built on the static C++ library, which is then built but not installed. With `DXFCXX_LINK_STATIC_RUNTIME=ON` (Windows)
+the shared C++ library is never installed, as in the `-static-mt` archives. `DXFCXX_INSTALL_DOCDIR` (`.` by default)
+is the directory, relative to the install prefix, of the installed `README.md`, `LICENSE` and the other documents.
+
+```shell
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DDXFCXX_BUILD_SHARED_LIBRARY=OFF -DDXFCXX_BUILD_C_API=ON \
+    -DDXFCXX_INSTALL_DOCDIR=share/doc/dxfeed-graal-cxx-api -DDXFCXX_BUILD_UNIT_TESTS=OFF \
+    -DDXFCXX_BUILD_SAMPLES=OFF -DDXFCXX_BUILD_TOOLS=OFF -DDXFCXX_BUILD_DOC=OFF
+```
+
 ## Full Source Bundles (Windows x64, offline)
 
 A release has two source bundles for Windows x64. Each has the sources and all the dependencies, the Graal Native SDK

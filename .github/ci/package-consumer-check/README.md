@@ -43,3 +43,10 @@ prefix of that package (and of the dependencies of a `DXFCXX_USE_SYSTEM_DEPENDEN
 The `-static-mt` packages (Windows) have no `dxfcxx::dxfcxx`: check them with `-DDXFCXX_CONSUMER_EXPECT_SHARED=OFF`
 and `-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>`; only the static library is checked then.
 Elsewhere a missing `dxfcxx::dxfcxx` fails the check.
+
+A package built with some of `DXFCXX_BUILD_SHARED_LIBRARY`, `DXFCXX_BUILD_STATIC_LIBRARY` and `DXFCXX_BUILD_C_API`
+off has only the targets of the libraries it was built with. Tell the check which ones: `DXFCXX_CONSUMER_EXPECT_SHARED`
+and `DXFCXX_CONSUMER_EXPECT_STATIC` (`ON` or `OFF`, both `ON` by default) and `DXFCXX_CONSUMER_EXPECT_C_API`, the kinds
+of the C API library (`static;shared` by default, `static`, `shared` or empty). In the `package` mode a missing
+expected target and a target that is not expected both fail the check; for example, a static package with the C API:
+`-DDXFCXX_CONSUMER_EXPECT_SHARED=OFF -DDXFCXX_CONSUMER_EXPECT_C_API=static`.

@@ -1160,6 +1160,133 @@ jobs:
         if: ${{ always() && matrix.config.os != 'windows' }}
         run: ccache --show-stats
 
+  # The build of a package manager (HOW_TO_BUILD.md, "Package managers"): the Graal Native SDK from its CMake package
+  # and the dependencies from find_package, all installed by vcpkg (the curated ports of the runner's vcpkg and the
+  # ports of dxFeed/vcpkg-registry at VCPKG_REGISTRY_REF), with third_party out of reach. Each row builds and installs
+  # one kind of library, as the packages do, and the consumer check (.github/ci/package-consumer-check) builds and runs
+  # programs with the installed package and expects exactly its targets.
+  package-mode:
+    needs: plan
+    if: ${{ needs.plan.outputs.code == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - name: shared
+            options: -DDXFCXX_BUILD_STATIC_LIBRARY=OFF -DDXFCXX_BUILD_C_API=OFF
+            expect: -DDXFCXX_CONSUMER_EXPECT_STATIC=OFF -DDXFCXX_CONSUMER_EXPECT_C_API=
+          - name: static-c-api
+            options: -DDXFCXX_BUILD_SHARED_LIBRARY=OFF -DDXFCXX_BUILD_C_API=ON
+            expect: -DDXFCXX_CONSUMER_EXPECT_SHARED=OFF -DDXFCXX_CONSUMER_EXPECT_C_API=static
+
+    name: "ubuntu-24.04-gcc-Release-package-mode-${{ matrix.config.name }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      VCPKG_REGISTRY_REF: cc61c784d589bb85d5503980a924e11b15e8e5b0
+      VCPKG_ROOT_DIRS: ${{ github.workspace }}/.vcpkg
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg/binary-cache
+      VCPKG_DISABLE_METRICS: 1
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dxFeed/vcpkg-registry
+          ref: ${{ env.VCPKG_REGISTRY_REF }}
+          path: .vcpkg/registry
+
+      # The binary packages of vcpkg depend on the version of vcpkg, which comes with the runner image.
+      - name: Get the runner image version
+        id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      - name: Restore vcpkg binary packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: vcpkg-package-mode-${{ steps.image.outputs.version }}-${{ env.VCPKG_REGISTRY_REF }}
+          restore-keys: vcpkg-package-mode-
+
+      - name: Restore ccache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-package-mode-${{ matrix.config.name }}-${{ github.sha }}
+          restore-keys: ccache-package-mode-${{ matrix.config.name }}-
+
+      - name: Install ccache
+        timeout-minutes: 10
+        uses: ./.github/actions/install-ccache
+        with:
+          apt-options: ${{ env.APT_OPTIONS }}
+
+      - name: Install the dependencies with vcpkg
+        timeout-minutes: 30
+        run: |
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          "$VCPKG_INSTALLATION_ROOT/vcpkg" install --triplet x64-linux \
+            --overlay-ports="$VCPKG_ROOT_DIRS/registry/ports" \
+            --x-install-root="$VCPKG_ROOT_DIRS/installed" --x-buildtrees-root="$VCPKG_ROOT_DIRS/buildtrees" \
+            --x-packages-root="$VCPKG_ROOT_DIRS/packages" --downloads-root="$VCPKG_ROOT_DIRS/downloads" \
+            fmt date utfcpp range-v3 ttldtor-config ttldtor-bits dxfeed-graal-native-sdk
+
+      # Nothing may come from the bundled copies of the dependencies.
+      - name: Hide third_party
+        run: mv third_party third_party.hidden
+
+      - name: Configure CMake
+        run: >
+          cmake -B ${{github.workspace}}/build
+          ${{ env.CCACHE_LAUNCHER }}
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_PREFIX_PATH=${{ env.VCPKG_ROOT_DIRS }}/installed/x64-linux
+          -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+          -DDXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK=ON
+          -DDXFCXX_USE_SYSTEM_DEPENDENCIES=ON
+          -DDXFCXX_BUILD_UNIT_TESTS=OFF
+          -DDXFCXX_BUILD_SAMPLES=OFF
+          -DDXFCXX_BUILD_TOOLS=OFF
+          -DDXFCXX_BUILD_DOC=OFF
+          -DDXFCXX_INSTALL_DOCDIR=share/doc/dxfeed-graal-cxx-api
+          ${{ matrix.config.options }}
+
+      - name: Build
+        run: cmake --build ${{github.workspace}}/build -j 4
+
+      - name: Install
+        run: cmake --install ${{github.workspace}}/build --prefix ${{github.workspace}}/install
+
+      # The documents are in DXFCXX_INSTALL_DOCDIR, the library of the SDK stays in its own package.
+      - name: Check the installed files
+        working-directory: ${{github.workspace}}/install
+        run: |
+          find . -type f | sort
+          test -f share/doc/dxfeed-graal-cxx-api/LICENSE
+          test -z "$(find . -maxdepth 1 -type f)"
+          test -z "$(find . -name '*DxFeedGraalNativeSdk*')"
+
+      - name: Configure the consumer of the installed package
+        run: >
+          cmake -S ${{github.workspace}}/.github/ci/package-consumer-check
+          -B ${{github.workspace}}/build/consumer-package
+          -DCMAKE_BUILD_TYPE=Release
+          -DDXFCXX_CONSUMER_MODE=package
+          "-DCMAKE_PREFIX_PATH=${{github.workspace}}/install;${{ env.VCPKG_ROOT_DIRS }}/installed/x64-linux"
+          ${{ matrix.config.expect }}
+
+      # The library of the SDK is in the prefix of its package, which the RUNPATH of the programs does not reach.
+      - name: Build and run the consumer of the installed package
+        run: >
+          cmake --build ${{github.workspace}}/build/consumer-package -j 4
+          && LD_LIBRARY_PATH=${{ env.VCPKG_ROOT_DIRS }}/installed/x64-linux/lib
+          ctest --test-dir ${{github.workspace}}/build/consumer-package --output-on-failure
+
+      - name: ccache statistics
+        if: ${{ always() }}
+        run: ccache --show-stats
+
   # The one check of this workflow that the ruleset of main requires, so that the ruleset does not list the jobs of the
   # matrix, which change with .github/ci/build-matrix.json. It fails when the plan did not pass or a job failed or was
   # cancelled (a timeout, a cancelled run), and passes when every job passed or was skipped (a pull request that
@@ -1171,7 +1298,7 @@ jobs:
   # a pull request) does not stand for the run of the pull request.
   ci-success:
     needs: [ plan, build, release-script, c-api-version, symbols, abi_baseline, abi, symbols-report, tsan, headers,
-             network-tests, dynamic-link-tests, sdk-variant ]
+             network-tests, dynamic-link-tests, sdk-variant, package-mode ]
     if: ${{ always() && (github.event.action != 'labeled' || github.event.label.name == 'full-ci') }}
     name: ${{ (github.event.action != 'labeled' || github.event.label.name == 'full-ci') && 'ci-success' || 'ci-success-not-run' }}
     runs-on: ubuntu-24.04
