@@ -47,7 +47,7 @@ env:
   # The CMake options that make the compiler launcher ccache; only the CI passes them.
   CCACHE_LAUNCHER: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
   # The commit of dxFeed/vcpkg-registry whose ports the package-mode and vcpkg-port jobs take.
-  VCPKG_REGISTRY_REF: cc61c784d589bb85d5503980a924e11b15e8e5b0
+  VCPKG_REGISTRY_REF: 0be6919766937d6b6e7ff40de8754ca5c97674f8
 
 jobs:
   # What to run: the short set of the pull requests or the full matrix, both from .github/ci/build-matrix.json, and
