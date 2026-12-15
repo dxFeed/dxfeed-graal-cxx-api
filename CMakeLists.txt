@@ -241,6 +241,19 @@ if (DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK)
     endif ()
 
     message(STATUS "Graal Native SDK: the installed package ${dxfeed-graal-native-sdk_VERSION} (${dxfeed-graal-native-sdk_DIR})")
+
+    # The tests, the samples and the tools get the SDK library next to them from the file of its target. The target of
+    # a package may be an interface target without a file of its own (CMakeDeps of Conan); the environment of the
+    # package manager finds the library at run time then, and only the libraries of the API are built.
+    get_target_property(DXFCXX_GRAAL_TARGET_TYPE DxFeedGraalNativeSdk TYPE)
+
+    if (DXFCXX_GRAAL_TARGET_TYPE STREQUAL "INTERFACE_LIBRARY")
+        foreach (option DXFCXX_BUILD_UNIT_TESTS DXFCXX_BUILD_FUZZERS DXFCXX_BUILD_SAMPLES DXFCXX_BUILD_TOOLS)
+            if (${option})
+                message(FATAL_ERROR "${option}=ON needs the file of the SDK library, and the target DxFeedGraalNativeSdk of the package dxfeed-graal-native-sdk (${dxfeed-graal-native-sdk_DIR}) is an interface target without one: set ${option}=OFF")
+            endif ()
+        endforeach ()
+    endif ()
     # The package does not say which SDK it holds.
     set(DXFCXX_GRAAL_NATIVE_SDK_PACKAGE_VARIANT custom)
     string(APPEND DXFCXX_PACKAGE_FIND_DEPENDENCIES "\n# The Graal Native SDK of the build is the one of its own package; its target comes from there.\n"
@@ -1308,8 +1321,13 @@ target_link_options(dxFeedGraalCApi PRIVATE
 
 dxfcxx_harden(dxFeedGraalCApi dxFeedGraalCApi_static)
 
-dxfcxx_copy_runtime(dxfcxx_graal_runtime FILES $<TARGET_FILE:DxFeedGraalNativeSdk>
-        TARGETS ${PROJECT_NAME} ${PROJECT_NAME}_static dxFeedGraalCApi dxFeedGraalCApi_static)
+# An interface target of an installed SDK has no file to copy (see DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK).
+get_target_property(DXFCXX_GRAAL_TARGET_TYPE DxFeedGraalNativeSdk TYPE)
+
+if (NOT DXFCXX_GRAAL_TARGET_TYPE STREQUAL "INTERFACE_LIBRARY")
+    dxfcxx_copy_runtime(dxfcxx_graal_runtime FILES $<TARGET_FILE:DxFeedGraalNativeSdk>
+            TARGETS ${PROJECT_NAME} ${PROJECT_NAME}_static dxFeedGraalCApi dxFeedGraalCApi_static)
+endif ()
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
         DXFCXX_VERSION="${DXFCXX_VERSION}"
