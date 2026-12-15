@@ -46,6 +46,8 @@ env:
   GCC_DEB_CACHE: ${{ github.workspace }}/.gcc-debs
   # The CMake options that make the compiler launcher ccache; only the CI passes them.
   CCACHE_LAUNCHER: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+  # The commit of dxFeed/vcpkg-registry whose ports the package-mode and vcpkg-port jobs take.
+  VCPKG_REGISTRY_REF: 0be6919766937d6b6e7ff40de8754ca5c97674f8
 
 jobs:
   # What to run: the short set of the pull requests or the full matrix, both from .github/ci/build-matrix.json, and
@@ -1183,7 +1185,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      VCPKG_REGISTRY_REF: cc61c784d589bb85d5503980a924e11b15e8e5b0
       VCPKG_ROOT_DIRS: ${{ github.workspace }}/.vcpkg
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg/binary-cache
       VCPKG_DISABLE_METRICS: 1
@@ -1287,6 +1288,111 @@ jobs:
         if: ${{ always() }}
         run: ccache --show-stats
 
+  # The vcpkg port of dxFeed/vcpkg-registry (at VCPKG_REGISTRY_REF) built from the sources of this checkout instead of
+  # its GitHub archive, with and without the c-api feature, and the consumer check of the installed port
+  # (.github/ci/vcpkg-overlay-check).
+  vcpkg-port:
+    needs: plan
+    if: ${{ needs.plan.outputs.code == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - name: static
+            port: dxfeed-graal-cxx-api
+            expect: -DDXFCXX_CONSUMER_EXPECT_C_API=
+          - name: static-c-api
+            port: dxfeed-graal-cxx-api[c-api]
+            expect: -DDXFCXX_CONSUMER_EXPECT_C_API=static
+
+    name: "ubuntu-24.04-vcpkg-port-x64-linux-${{ matrix.config.name }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      VCPKG_ROOT_DIRS: ${{ github.workspace }}/.vcpkg
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg/binary-cache
+      VCPKG_DISABLE_METRICS: 1
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dxFeed/vcpkg-registry
+          ref: ${{ env.VCPKG_REGISTRY_REF }}
+          path: .vcpkg/registry
+
+      - name: Point the port at the checkout
+        run: >
+          cmake -DPORT_DIR=${{ env.VCPKG_ROOT_DIRS }}/registry/ports/dxfeed-graal-cxx-api
+          -DSOURCE_DIR=${{ github.workspace }}
+          -P .github/ci/vcpkg-overlay-check/use-checkout.cmake
+
+      # The binary packages of vcpkg depend on the version of vcpkg, which comes with the runner image.
+      - name: Get the runner image version
+        id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      # The same dependencies as the package-mode job.
+      - name: Restore vcpkg binary packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: vcpkg-package-mode-${{ steps.image.outputs.version }}-${{ env.VCPKG_REGISTRY_REF }}
+          restore-keys: vcpkg-package-mode-
+
+      - name: Install the dependencies with vcpkg
+        timeout-minutes: 30
+        run: |
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          "$VCPKG_INSTALLATION_ROOT/vcpkg" install --triplet x64-linux \
+            --overlay-ports="$VCPKG_ROOT_DIRS/registry/ports" \
+            --x-install-root="$VCPKG_ROOT_DIRS/installed" --x-buildtrees-root="$VCPKG_ROOT_DIRS/buildtrees" \
+            --x-packages-root="$VCPKG_ROOT_DIRS/packages" --downloads-root="$VCPKG_ROOT_DIRS/downloads" \
+            fmt date utfcpp range-v3 ttldtor-config ttldtor-bits dxfeed-graal-native-sdk
+
+      # Nothing may come from the bundled copies of the dependencies.
+      - name: Hide third_party
+        run: mv third_party third_party.hidden
+
+      # Without the binary cache: the hash of the port does not cover the sources of the checkout.
+      - name: Install the port
+        timeout-minutes: 60
+        shell: bash
+        run: |
+          "$VCPKG_INSTALLATION_ROOT/vcpkg" install --triplet x64-linux --binarysource=clear \
+            --overlay-ports="$VCPKG_ROOT_DIRS/registry/ports" \
+            --x-install-root="$VCPKG_ROOT_DIRS/installed" --x-buildtrees-root="$VCPKG_ROOT_DIRS/buildtrees" \
+            --x-packages-root="$VCPKG_ROOT_DIRS/packages" --downloads-root="$VCPKG_ROOT_DIRS/downloads" \
+            "${{ matrix.config.port }}" 2>&1 | tee install.log
+          # vcpkg reports problems of its post-build checks as warnings only.
+          if grep -q 'post-build check problem' install.log; then
+            echo "::error::vcpkg post-build checks found problems in the port, see the log above"
+            exit 1
+          fi
+
+      - name: Configure the consumer of the installed port
+        run: >
+          cmake -S ${{github.workspace}}/.github/ci/package-consumer-check
+          -B ${{github.workspace}}/build/consumer-port
+          -DCMAKE_BUILD_TYPE=Release
+          -DDXFCXX_CONSUMER_MODE=package
+          -DCMAKE_PREFIX_PATH=${{ env.VCPKG_ROOT_DIRS }}/installed/x64-linux
+          -DDXFCXX_CONSUMER_EXPECT_SHARED=OFF
+          ${{ matrix.config.expect }}
+
+      # The library of the SDK is in the lib directory of the vcpkg tree, which the RUNPATH of the programs does not
+      # reach.
+      - name: Build and run the consumer of the installed port
+        run: >
+          cmake --build ${{github.workspace}}/build/consumer-port -j 4
+          && LD_LIBRARY_PATH=${{ env.VCPKG_ROOT_DIRS }}/installed/x64-linux/lib
+          ctest --test-dir ${{github.workspace}}/build/consumer-port --output-on-failure
+
+      - name: Logs of the failed port build
+        if: failure()
+        run: find "$VCPKG_ROOT_DIRS/buildtrees/dxfeed-graal-cxx-api" -name '*.log' -exec tail -n 40 {} + || true
+
   # The one check of this workflow that the ruleset of main requires, so that the ruleset does not list the jobs of the
   # matrix, which change with .github/ci/build-matrix.json. It fails when the plan did not pass or a job failed or was
   # cancelled (a timeout, a cancelled run), and passes when every job passed or was skipped (a pull request that
@@ -1298,7 +1404,7 @@ jobs:
   # a pull request) does not stand for the run of the pull request.
   ci-success:
     needs: [ plan, build, release-script, c-api-version, symbols, abi_baseline, abi, symbols-report, tsan, headers,
-             network-tests, dynamic-link-tests, sdk-variant, package-mode ]
+             network-tests, dynamic-link-tests, sdk-variant, package-mode, vcpkg-port ]
     if: ${{ always() && (github.event.action != 'labeled' || github.event.label.name == 'full-ci') }}
     name: ${{ (github.event.action != 'labeled' || github.event.label.name == 'full-ci') && 'ci-success' || 'ci-success-not-run' }}
     runs-on: ubuntu-24.04
