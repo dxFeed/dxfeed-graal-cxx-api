@@ -203,7 +203,8 @@ yet; drafts and pre-releases are skipped. A failure there does not touch the rel
 
 - After the release: wait for both pull requests (up to a day), or start the workflows at once ("Run workflow",
   `dxfeed-graal-cxx-api`, the version without `v`). Merge each pull request when its CI, macOS included, is green.
-- With the draft: run both workflows with the version of the release (`8.2.0`), the draft tag (`v8.2.0-draft1`) and
+- Optional, with the draft, when the update scripts or workflows of the package repositories have changed since the
+  last release: run both workflows with the version of the release (`8.2.0`), the draft tag (`v8.2.0-draft1`) and
   "dry run". The summary of the run shows the change; no pull request is opened. This checks the update, not the
   values: the release commit differs from the draft one, so its archive has other hashes. Run them before `--cleanup`
   removes the tag.
