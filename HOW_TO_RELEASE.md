@@ -194,6 +194,21 @@ A new version of the Graal Native SDK needs no change of the script, only the SH
 `MarketDepthModelSample`, which is built only with a toolchain that can build Portals. A new dependency or a new kind of archive does:
 see [Updating a dependency](DEPENDENCIES.md#updating-a-dependency).
 
+### The vcpkg and Conan packages
+
+The packages live in [dxFeed/vcpkg-registry](https://github.com/dxFeed/vcpkg-registry) and
+[dxFeed/conan-recipes](https://github.com/dxFeed/conan-recipes). Their "Update a port" and "Update a recipe" workflows
+run every day and open a pull request (label `release`) for the latest published release that a package does not have
+yet; drafts and pre-releases are skipped. A failure there does not touch the release.
+
+- After the release: wait for both pull requests (up to a day), or start the workflows at once ("Run workflow",
+  `dxfeed-graal-cxx-api`, the version without `v`). Merge each pull request when its CI, macOS included, is green.
+- With the draft: run both workflows with the version of the release (`8.2.0`), the draft tag (`v8.2.0-draft1`) and
+  "dry run". The summary of the run shows the change; no pull request is opened. This checks the update, not the
+  values: the release commit differs from the draft one, so its archive has other hashes. Run them before `--cleanup`
+  removes the tag.
+- A new Graal Native SDK, `ttldtor/config` or `ttldtor/bits` release comes to the packages the same way.
+
 ### A failed release run
 
 The tag is on origin, the release is not published and GitHub Pages are not updated.
