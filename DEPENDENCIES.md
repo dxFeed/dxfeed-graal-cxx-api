@@ -79,6 +79,33 @@ license and the kinds of archives), besides `deps.json`, this file and `THIRD_PA
 scripts (`python3 -m unittest discover -s scripts/tests`) check that the versions agree with `deps.json` and the
 licenses with `THIRD_PARTY_LICENSES.md`.
 
+### Maintaining the updater
+
+`scripts/update_dependency.py` describes each dependency that it updates in `AUTOMATIC`: the repository and the tag
+(`{v}` is the version), the version variable of `CMakeLists.txt`, the key in `deps.json` and how the hash is found:
+
+- `"asset"`: the digest that GitHub publishes for a release asset; `assets` lists the possible names, the current
+  scheme first, and the URL in `CMakeLists.txt` takes the name of the asset that exists (Boost);
+- `"archive"`: the SHA-256 of the downloaded archive of the tag (GLFW, Dear ImGui, ImPlot);
+- `"sdk"`: the `SHA256SUMS` asset of the Graal Native SDK release, all the hashes or none.
+
+A dependency with a row in `DEPENDENCIES` of `scripts/sbom.py` is added with `_from_sbom`, and its key goes into the
+`dependency` choice of `update-dependencies.yml`. `checklist` adds steps to the description of the pull request,
+`license_link` names the link of `THIRD_PARTY_LICENSES.md` that holds the version. The update rewrites the
+`[<name>](...) v<version>` link of this file, so the name must match it. The other dependencies of `scripts/sbom.py`
+(except CPM.cmake) are checked for the issue report by themselves; one outside it is added to `REPORTED`.
+
+To check a change locally (`py -3` instead of `python3` on Windows):
+
+```sh
+python3 -m unittest scripts.tests.test_update_dependency  # offline, with a fake network
+GITHUB_TOKEN=$(gh auth token) python3 scripts/update_dependency.py boost 1.93.0 --dry-run
+GITHUB_TOKEN=$(gh auth token) python3 scripts/update_dependency.py --pending
+```
+
+`--dry-run` prints the diff and writes nothing. The workflow itself can be tried from a branch with
+`gh workflow run update-dependencies.yml --ref <branch> -f dependency=<key> -f version=<version> -f dry_run=true`.
+
 ## Run-time
 
 - [dxFeed Graal Native SDK](https://github.com/dxFeed/dxfeed-graal-native-sdk) v3.20.0
