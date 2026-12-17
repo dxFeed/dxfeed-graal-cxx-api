@@ -50,6 +50,7 @@ the [Overview](#overview) section.<br>
 - [Dependencies](DEPENDENCIES.md)
 - [How To Build](HOW_TO_BUILD.md)
 - [How To Develop](HOW_TO_DEVELOP.md)
+- [Scripts and CI](SCRIPTS_AND_CI.md)
 - [3rd Party Licenses](THIRD_PARTY_LICENSES.md)
 - [WIKI](https://github.com/dxFeed/dxfeed-graal-cxx-api/wiki)
 

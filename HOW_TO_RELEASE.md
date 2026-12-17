@@ -265,7 +265,8 @@ cmake -P scripts/tests/test_release.cmake
 
 The first one also runs `release.cmake` in a git repository and checks that both scripts give the same result, and
 checks `scripts/sbom.py` with the versions of `CMakeLists.txt` and `deps.json` and the licenses of
-`THIRD_PARTY_LICENSES.md`.
+`THIRD_PARTY_LICENSES.md`. All the scripts, the CI helpers and the workflows are listed in
+[SCRIPTS_AND_CI.md](SCRIPTS_AND_CI.md).
 
 ### Build the documentation
 

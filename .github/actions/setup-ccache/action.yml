@@ -1,0 +1,55 @@
+# Copyright (c) 2026 Devexperts LLC.
+# SPDX-License-Identifier: MPL-2.0
+
+# Restores the ccache directory of a job, installs ccache on a Linux or macOS runner and zeroes its statistics. The
+# cache is saved at the end of the job. A fix for the runner images goes here once instead of into every job that
+# builds with ccache. The job prints the statistics itself (`ccache --show-stats`) after the build.
+name: Set up ccache
+description: >-
+  Restore the ccache directory, install ccache (apt on Linux, the release binary on macOS) and zero its statistics.
+inputs:
+  path:
+    description: The ccache directory (CCACHE_DIR).
+    required: true
+  key-prefix:
+    description: >-
+      The prefix of the cache key, unique per job and matrix row and ending with a dash. The key is the prefix plus the
+      commit, so the objects of every run are saved; the previous cache of the same row is restored by the prefix.
+    required: true
+  apt-options:
+    description: Extra options of apt-get (retries, timeouts).
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key-prefix }}${{ github.sha }}
+        restore-keys: ${{ inputs.key-prefix }}
+
+    # On macOS the universal binary of the ccache release (Intel and Apple silicon): Homebrew builds no bottles for
+    # Intel macOS any more, and building ccache and its dependencies from source takes longer than the step.
+    - shell: bash
+      env:
+        APT_OPTIONS: ${{ inputs.apt-options }}
+        CCACHE_VERSION: 4.14.4
+        CCACHE_DARWIN_SHA256: de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72
+      run: |
+        if [ "$RUNNER_OS" = macOS ]; then
+          archive="ccache-${CCACHE_VERSION}-darwin.tar.gz"
+          dir="$RUNNER_TEMP/ccache"
+          curl -fsSL --retry 3 --max-time 120 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/ccache/ccache/releases/download/v${CCACHE_VERSION}/$archive"
+          echo "$CCACHE_DARWIN_SHA256  $RUNNER_TEMP/$archive" | shasum -a 256 -c -
+          mkdir -p "$dir"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$dir" --strip-components=1
+          "$dir/ccache" --version | head -n 1
+          echo "$dir" >> "$GITHUB_PATH"
+          export PATH="$dir:$PATH"
+        else
+          sudo apt-get $APT_OPTIONS update
+          sudo apt-get $APT_OPTIONS install -y ccache
+        fi
+        ccache --zero-stats

@@ -355,6 +355,12 @@ lists come from the compilers of the jobs: gcc-toolset-14 on Oracle Linux 8 (as 
 Xcode 16.4 on macOS, Visual Studio 2022 on Windows. Another compiler exports other implicit symbols (clang on Linux adds
 construction vtables, for example), so a list made with it differs from the one of the job.
 
+## Scripts and CI
+
+[SCRIPTS_AND_CI.md](SCRIPTS_AND_CI.md) lists the scripts, the CI helpers, the local actions and the workflows: what
+each one does, how to run it locally and what runs it. A new script or workflow file gets a line there; a test of the
+scripts fails otherwise.
+
 ## Release notes
 
 A user-visible change adds a file to `release-notes/` instead of editing `ReleaseNotes.md`: `release-notes/MDAPI-NNN.md`

@@ -39,13 +39,14 @@ jobs:
 
       - name: Install clang-tidy from LLVM apt repo
         timeout-minutes: 10
-        run: |
-          wget -qO- --tries=3 --timeout=60 https://apt.llvm.org/llvm-snapshot.gpg.key \
-            | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc
-          echo "deb https://apt.llvm.org/noble/ llvm-toolchain-noble-${LLVM_VERSION} main" | sudo tee /etc/apt/sources.list.d/llvm.list
-          sudo apt-get $APT_OPTIONS update
-          sudo apt-get $APT_OPTIONS install -y clang-${LLVM_VERSION} clang-tidy-${LLVM_VERSION}
-          clang-tidy-${LLVM_VERSION} --version
+        uses: ./.github/actions/install-llvm
+        with:
+          version: ${{ env.LLVM_VERSION }}
+          packages: clang-${{ env.LLVM_VERSION }} clang-tidy-${{ env.LLVM_VERSION }}
+          apt-options: ${{ env.APT_OPTIONS }}
+
+      - name: clang-tidy version
+        run: clang-tidy-${LLVM_VERSION} --version
 
       # The compilation database without precompiled headers: clang-tidy analyzes every source with its own includes.
       - name: Configure CMake

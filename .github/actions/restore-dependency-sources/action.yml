@@ -1,0 +1,21 @@
+# Copyright (c) 2026 Devexperts LLC.
+# SPDX-License-Identifier: MPL-2.0
+
+# Restores (and at the end of the job saves) the sources of the dependencies downloaded by CPM; Boost is the biggest.
+# Every job that configures the project uses the same key, so they share one cache.
+name: Restore dependency sources
+description: Restore the CPM source cache, keyed by the files that hold the versions and URLs of the dependencies.
+inputs:
+  path:
+    description: The CPM source cache directory (CPM_SOURCE_CACHE).
+    required: true
+runs:
+  using: composite
+  steps:
+    # The key changes with the files that hold the versions and URLs of the dependencies, and a CPM source directory is
+    # named by its hash, so an older cache only adds what is missing.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.path }}
+        key: cpm-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/Portals.cmake') }}
+        restore-keys: cpm-${{ runner.os }}-
