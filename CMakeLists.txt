@@ -595,12 +595,21 @@ if (DXFCXX_FEATURE_STACKTRACE)
         set(BOOST_RUNTIME_LINK static CACHE STRING "Boost runtime library selection for the MS ABI")
     endif ()
 
-    # The shared library links the static libraries of Boost.Stacktrace, so they are built as position-independent
-    # code; the compiler default (PIE on most Linux distributions) does not allow every relocation of a shared object.
-    if (DEFINED CMAKE_POSITION_INDEPENDENT_CODE)
-        set(DXFCXX_SAVED_POSITION_INDEPENDENT_CODE "${CMAKE_POSITION_INDEPENDENT_CODE}")
-    endif ()
+    # The shared library links the static libraries of Boost.Stacktrace (a backend and boost_stacktrace_dump), so they
+    # are built as position-independent code, since the compiler default (PIE on most Linux distributions) does not
+    # allow every relocation of a shared object, and with hidden symbols, which the library does not export.
+    set(DXFCXX_BOOST_BUILD_VARIABLES
+            CMAKE_POSITION_INDEPENDENT_CODE CMAKE_CXX_VISIBILITY_PRESET CMAKE_VISIBILITY_INLINES_HIDDEN)
+
+    foreach (DXFCXX_VARIABLE IN LISTS DXFCXX_BOOST_BUILD_VARIABLES)
+        if (DEFINED ${DXFCXX_VARIABLE})
+            set(DXFCXX_SAVED_${DXFCXX_VARIABLE} "${${DXFCXX_VARIABLE}}")
+        endif ()
+    endforeach ()
+
     set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+    set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
     CPMAddPackage(
             NAME Boost
             VERSION ${BOOST_VERSION}
@@ -611,12 +620,17 @@ if (DXFCXX_FEATURE_STACKTRACE)
             GIT_PROGRESS TRUE
             ${DXFCXX_OVERRIDE_FIND_PACKAGE}
     )
-    if (DEFINED DXFCXX_SAVED_POSITION_INDEPENDENT_CODE)
-        set(CMAKE_POSITION_INDEPENDENT_CODE "${DXFCXX_SAVED_POSITION_INDEPENDENT_CODE}")
-        unset(DXFCXX_SAVED_POSITION_INDEPENDENT_CODE)
-    else ()
-        unset(CMAKE_POSITION_INDEPENDENT_CODE)
-    endif ()
+
+    foreach (DXFCXX_VARIABLE IN LISTS DXFCXX_BOOST_BUILD_VARIABLES)
+        if (DEFINED DXFCXX_SAVED_${DXFCXX_VARIABLE})
+            set(${DXFCXX_VARIABLE} "${DXFCXX_SAVED_${DXFCXX_VARIABLE}}")
+            unset(DXFCXX_SAVED_${DXFCXX_VARIABLE})
+        else ()
+            unset(${DXFCXX_VARIABLE})
+        endif ()
+    endforeach ()
+
+    unset(DXFCXX_BOOST_BUILD_VARIABLES)
 endif ()
 
 if (NOT DXFCXX_USE_SYSTEM_DEPENDENCIES)
@@ -1526,8 +1540,10 @@ if (DXFCXX_INSTALL)
             get_filename_component(DXFCXX_GRAAL_LIBRARY_FILE_NAME "${DXFCXX_GRAAL_LIBRARY_FILE}" NAME)
         endif ()
 
-        # The static library of Boost.Stacktrace that the static library of the API links (see LinkStacktrace).
+        # The static library of Boost.Stacktrace that the static library of the API links (see LinkStacktrace), and
+        # boost_stacktrace_dump, which every backend but noop links in the newer Boost versions.
         set(DXFCXX_STACKTRACE_LIBRARY_FILE_NAME "")
+        set(DXFCXX_STACKTRACE_DUMP_LIBRARY_FILE_NAME "")
         set(DXFCXX_STACKTRACE_SYSTEM_LIBRARIES "")
 
         if (DXFCXX_FEATURE_STACKTRACE AND DXFCXX_BUILD_STATIC_LIBRARY)
@@ -1537,6 +1553,13 @@ if (DXFCXX_INSTALL)
                     "${CMAKE_STATIC_LIBRARY_PREFIX}${DXFCXX_STACKTRACE_BACKEND_TARGET}${CMAKE_STATIC_LIBRARY_SUFFIX}")
             install(FILES $<TARGET_FILE:${DXFCXX_STACKTRACE_BACKEND}> DESTINATION ${CMAKE_INSTALL_LIBDIR}
                     RENAME "${DXFCXX_STACKTRACE_LIBRARY_FILE_NAME}")
+
+            if (TARGET Boost::stacktrace_dump AND NOT DXFCXX_STACKTRACE_BACKEND STREQUAL "Boost::stacktrace_noop")
+                set(DXFCXX_STACKTRACE_DUMP_LIBRARY_FILE_NAME
+                        "${CMAKE_STATIC_LIBRARY_PREFIX}boost_stacktrace_dump${CMAKE_STATIC_LIBRARY_SUFFIX}")
+                install(FILES $<TARGET_FILE:Boost::stacktrace_dump> DESTINATION ${CMAKE_INSTALL_LIBDIR}
+                        RENAME "${DXFCXX_STACKTRACE_DUMP_LIBRARY_FILE_NAME}")
+            endif ()
         endif ()
 
         install(EXPORT ${PROJECT_NAME}Targets NAMESPACE dxfcxx:: DESTINATION "${DXFCXX_INSTALL_CMAKEDIR}")
