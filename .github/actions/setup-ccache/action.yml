@@ -5,7 +5,8 @@
 # cache is saved at the end of the job. A fix for the runner images goes here once instead of into every job that
 # builds with ccache. The job prints the statistics itself (`ccache --show-stats`) after the build.
 name: Set up ccache
-description: Restore the ccache directory, install ccache (apt on Linux, Homebrew on macOS) and zero its statistics.
+description: >-
+  Restore the ccache directory, install ccache (apt on Linux, the release binary on macOS) and zero its statistics.
 inputs:
   path:
     description: The ccache directory (CCACHE_DIR).
@@ -28,15 +29,25 @@ runs:
         key: ${{ inputs.key-prefix }}${{ github.sha }}
         restore-keys: ${{ inputs.key-prefix }}
 
+    # On macOS the universal binary of the ccache release (Intel and Apple silicon): Homebrew builds no bottles for
+    # Intel macOS any more, and building ccache and its dependencies from source takes longer than the step.
     - shell: bash
       env:
         APT_OPTIONS: ${{ inputs.apt-options }}
+        CCACHE_VERSION: 4.14.4
+        CCACHE_DARWIN_SHA256: de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72
       run: |
         if [ "$RUNNER_OS" = macOS ]; then
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install ccache
-          # ccache brings fmt, and on Intel runners its headers land in /usr/local/include, where they shadow the
-          # fmt of this project. Unlinking keeps the keg that ccache uses.
-          if brew list --formula fmt >/dev/null 2>&1; then brew unlink fmt; fi
+          archive="ccache-${CCACHE_VERSION}-darwin.tar.gz"
+          dir="$RUNNER_TEMP/ccache"
+          curl -fsSL --retry 3 --max-time 120 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/ccache/ccache/releases/download/v${CCACHE_VERSION}/$archive"
+          echo "$CCACHE_DARWIN_SHA256  $RUNNER_TEMP/$archive" | shasum -a 256 -c -
+          mkdir -p "$dir"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$dir" --strip-components=1
+          "$dir/ccache" --version | head -n 1
+          echo "$dir" >> "$GITHUB_PATH"
+          export PATH="$dir:$PATH"
         else
           sudo apt-get $APT_OPTIONS update
           sudo apt-get $APT_OPTIONS install -y ccache
