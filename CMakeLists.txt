@@ -32,7 +32,7 @@ if (DXFEED_GRAAL_NATIVE_SDK_VERSION VERSION_LESS DXFEED_GRAAL_NATIVE_SDK_MINIMUM
     message(FATAL_ERROR "The dxFeed Graal C++ API needs the Graal Native SDK ${DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION} or newer, not ${DXFEED_GRAAL_NATIVE_SDK_VERSION}")
 endif ()
 set(FMTLIB_VERSION "12.1.0")
-set(BOOST_VERSION "1.84.0")
+set(BOOST_VERSION "1.93.0")
 set(UTFCPP_VERSION "3.2.3")
 set(DATE_VERSION "3.0.1")
 set(PROCESS_VERSION "3.0.1")
@@ -49,7 +49,7 @@ set(CONFIG_VERSION "1.0.3")
 
 # SHA-256 of the downloaded archives (URL_HASH): a changed or substituted archive fails the configuration.
 set(FMTLIB_SHA256 "695fd197fa5aff8fc67b5f2bbc110490a875cdf7a41686ac8512fb480fa8ada7")
-set(BOOST_SHA256 "2e64e5d79a738d0fa6fb546c6e5c2bd28f88d268a2a080546f74e5ff98f29d0e")
+set(BOOST_SHA256 "86e28244650fe9204838a7e74fd08e3a31ba4913cafe9cd9e4da30fa192646e5")
 set(GLFW_SHA256 "a133ddc3d3c66143eba9035621db8e0bcf34dba1ee9514a9e23e96afd39fd57a")
 set(IMGUI_SHA256 "e1c46d676c2bcb7ced847ba27f50553e33a19db97b3cadaec7f8be64449139f8")
 set(IMPLOT_SHA256 "4eb45050f0cd47fc04037b5e32cad447b0aef4b10b2ffd4b25f4ec31ef0b6a92")
@@ -598,7 +598,7 @@ if (DXFCXX_FEATURE_STACKTRACE)
     CPMAddPackage(
             NAME Boost
             VERSION ${BOOST_VERSION}
-            URL https://github.com/boostorg/boost/releases/download/boost-${BOOST_VERSION}/boost-${BOOST_VERSION}.tar.xz
+            URL https://github.com/boostorg/boost/releases/download/boost-${BOOST_VERSION}/boost-${BOOST_VERSION}-cmake.tar.xz
             URL_HASH SHA256=${BOOST_SHA256}
             OPTIONS "BOOST_ENABLE_CMAKE ON"
             USES_TERMINAL_DOWNLOAD TRUE
