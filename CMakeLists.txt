@@ -595,6 +595,12 @@ if (DXFCXX_FEATURE_STACKTRACE)
         set(BOOST_RUNTIME_LINK static CACHE STRING "Boost runtime library selection for the MS ABI")
     endif ()
 
+    # The shared library links the static libraries of Boost.Stacktrace, so they are built as position-independent
+    # code; the compiler default (PIE on most Linux distributions) does not allow every relocation of a shared object.
+    if (DEFINED CMAKE_POSITION_INDEPENDENT_CODE)
+        set(DXFCXX_SAVED_POSITION_INDEPENDENT_CODE "${CMAKE_POSITION_INDEPENDENT_CODE}")
+    endif ()
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
     CPMAddPackage(
             NAME Boost
             VERSION ${BOOST_VERSION}
@@ -605,6 +611,12 @@ if (DXFCXX_FEATURE_STACKTRACE)
             GIT_PROGRESS TRUE
             ${DXFCXX_OVERRIDE_FIND_PACKAGE}
     )
+    if (DEFINED DXFCXX_SAVED_POSITION_INDEPENDENT_CODE)
+        set(CMAKE_POSITION_INDEPENDENT_CODE "${DXFCXX_SAVED_POSITION_INDEPENDENT_CODE}")
+        unset(DXFCXX_SAVED_POSITION_INDEPENDENT_CODE)
+    else ()
+        unset(CMAKE_POSITION_INDEPENDENT_CODE)
+    endif ()
 endif ()
 
 if (NOT DXFCXX_USE_SYSTEM_DEPENDENCIES)
