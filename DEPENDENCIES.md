@@ -57,6 +57,17 @@ top of `CMakeLists.txt`. After changing a version, update its hash as well:
   downloaded without verification and a warning is printed, and a variant (`DXFCXX_GRAAL_NATIVE_SDK_VARIANT`) fails
   the configuration.
 
+The workflow `update-dependencies.yml` does this weekly for the Graal Native SDK, Boost, GLFW, Dear ImGui and ImPlot:
+for a newer latest release it opens a pull request (`scripts/update_dependency.py`) with the version and the SHA-256
+in `CMakeLists.txt`, `deps.json` and the documents, and starts the full CI on it. Its description lists what stays
+with the reviewer: a major version, `DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION`, a release note, the versions in the
+sample output of `README.md`. The weekly run leaves an open pull request as it is, so commits added to its branch
+stay, and does not open again a pull request closed without merging; a manual run
+(`gh workflow run update-dependencies.yml -f dependency=boost -f version=1.93.0`, with `-f dry_run=true` for the diff
+only) updates or opens it anyway. The other dependencies (the copies in `third_party/`, those pinned by tag or
+commit) are updated by hand: the issue "Dependency updates", which the workflow rewrites weekly, lists the ones with a
+newer release.
+
 Git dependencies are pinned by tag or commit. GitHub Actions in `.github/workflows` are pinned by commit SHA with the
 version in a comment; Dependabot (`.github/dependabot.yml`) proposes their updates weekly: the minor and patch
 updates in one pull request, every major update in a pull request of its own.
