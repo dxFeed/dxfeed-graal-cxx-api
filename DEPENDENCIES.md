@@ -57,6 +57,17 @@ top of `CMakeLists.txt`. After changing a version, update its hash as well:
   downloaded without verification and a warning is printed, and a variant (`DXFCXX_GRAAL_NATIVE_SDK_VARIANT`) fails
   the configuration.
 
+The workflow `update-dependencies.yml` does this weekly for the Graal Native SDK, Boost, GLFW, Dear ImGui and ImPlot:
+for a newer latest release it opens a pull request (`scripts/update_dependency.py`) with the version and the SHA-256
+in `CMakeLists.txt`, `deps.json` and the documents, and starts the full CI on it. Its description lists what stays
+with the reviewer: a major version, `DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION`, a release note, the versions in the
+sample output of `README.md`. The weekly run leaves an open pull request as it is, so commits added to its branch
+stay, and does not open again a pull request closed without merging; a manual run
+(`gh workflow run update-dependencies.yml -f dependency=boost -f version=1.93.0`, with `-f dry_run=true` for the diff
+only) updates or opens it anyway. The other dependencies (the copies in `third_party/`, those pinned by tag or
+commit) are updated by hand: the issue "Dependency updates", which the workflow rewrites weekly, lists the ones with a
+newer release.
+
 Git dependencies are pinned by tag or commit. GitHub Actions in `.github/workflows` are pinned by commit SHA with the
 version in a comment; Dependabot (`.github/dependabot.yml`) proposes their updates weekly: the minor and patch
 updates in one pull request, every major update in a pull request of its own.
@@ -67,6 +78,33 @@ included in the source bundle) needs a row in `DEPENDENCIES` of `scripts/sbom.py
 license and the kinds of archives), besides `deps.json`, this file and `THIRD_PARTY_LICENSES.md`. The tests of the
 scripts (`python3 -m unittest discover -s scripts/tests`) check that the versions agree with `deps.json` and the
 licenses with `THIRD_PARTY_LICENSES.md`.
+
+### Maintaining the updater
+
+`scripts/update_dependency.py` describes each dependency that it updates in `AUTOMATIC`: the repository and the tag
+(`{v}` is the version), the version variable of `CMakeLists.txt`, the key in `deps.json` and how the hash is found:
+
+- `"asset"`: the digest that GitHub publishes for a release asset; `assets` lists the possible names, the current
+  scheme first, and the URL in `CMakeLists.txt` takes the name of the asset that exists (Boost);
+- `"archive"`: the SHA-256 of the downloaded archive of the tag (GLFW, Dear ImGui, ImPlot);
+- `"sdk"`: the `SHA256SUMS` asset of the Graal Native SDK release, all the hashes or none.
+
+A dependency with a row in `DEPENDENCIES` of `scripts/sbom.py` is added with `_from_sbom`, and its key goes into the
+`dependency` choice of `update-dependencies.yml`. `checklist` adds steps to the description of the pull request,
+`license_link` names the link of `THIRD_PARTY_LICENSES.md` that holds the version. The update rewrites the
+`[<name>](...) v<version>` link of this file, so the name must match it. The other dependencies of `scripts/sbom.py`
+(except CPM.cmake) are checked for the issue report by themselves; one outside it is added to `REPORTED`.
+
+To check a change locally (`py -3` instead of `python3` on Windows):
+
+```sh
+python3 -m unittest scripts.tests.test_update_dependency  # offline, with a fake network
+GITHUB_TOKEN=$(gh auth token) python3 scripts/update_dependency.py boost 1.93.0 --dry-run
+GITHUB_TOKEN=$(gh auth token) python3 scripts/update_dependency.py --pending
+```
+
+`--dry-run` prints the diff and writes nothing. The workflow itself can be tried from a branch with
+`gh workflow run update-dependencies.yml --ref <branch> -f dependency=<key> -f version=<version> -f dry_run=true`.
 
 ## Run-time
 

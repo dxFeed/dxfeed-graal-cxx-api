@@ -1,0 +1,192 @@
+# Copyright (c) 2026 Devexperts LLC.
+# SPDX-License-Identifier: MPL-2.0
+
+# Updates the dependencies that CMake downloads by version and checks by SHA-256 (scripts/update_dependency.py), one
+# pull request per dependency and version: every week for their latest releases, or by hand for one dependency and
+# version. The weekly run leaves an open pull request as it is and does not open again one closed without merging.
+# The pull request comes from GITHUB_TOKEN, which starts no workflow, so this workflow starts build.yml on its branch:
+# the full matrix, whose ci-success check lands on the head commit. The weekly run also keeps the issue "Dependency
+# updates": the dependencies with a newer release that are updated by hand (DEPENDENCIES.md, "Updating a dependency").
+name: Update dependencies
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      dependency:
+        description: Dependency
+        type: choice
+        options:
+          - graal-native-sdk
+          - boost
+          - glfw
+          - imgui
+          - implot
+      version:
+        description: Version (as in CMakeLists.txt, such as 1.93.0 or 1.92.9b)
+        type: string
+        required: true
+      dry_run:
+        description: Show the change without a pull request
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  REPORT_TITLE: Dependency updates
+
+defaults:
+  run:
+    shell: bash  # with -o pipefail
+
+jobs:
+  pending:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      include: ${{ steps.pending.outputs.include }}
+      report: ${{ steps.pending.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Dependencies and versions to update
+        id: pending
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+          DEPENDENCY: ${{ inputs.dependency }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$MANUAL" = true ]; then
+            include=$(jq -cn --arg dependency "$DEPENDENCY" --arg version "$VERSION" \
+              '[{dependency: $dependency, version: $version}]')
+            : > "$RUNNER_TEMP/report.md"
+          else
+            python3 scripts/update_dependency.py --pending --report "$RUNNER_TEMP/report.md" \
+              > "$RUNNER_TEMP/pending.json"
+            cat "$RUNNER_TEMP/pending.json"
+            # The weekly run skips an update with an open pull request, which may carry the reviewer's commits that
+            # a new push would drop, and an update whose pull request was closed without merging (declined).
+            # A run by hand updates either.
+            include='[]'
+            while read -r dependency version; do
+              existing=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "update/$dependency-$version" --state all \
+                --json state,isCrossRepository \
+                --jq 'map(select((.isCrossRepository | not) and .state != "MERGED")) | length')
+              if [ "$existing" != 0 ]; then
+                echo "$dependency $version: a pull request is open or was declined, skipped"
+                continue
+              fi
+              include=$(jq -c --arg dependency "$dependency" --arg version "$version" \
+                '. + [{dependency: $dependency, version: $version}]' <<< "$include")
+            done < <(jq -r '.updates[] | "\(.dependency) \(.version)"' "$RUNNER_TEMP/pending.json")
+          fi
+          echo "include=$include" | tee -a "$GITHUB_OUTPUT"
+          {
+            echo "report<<REPORT_EOF"
+            cat "$RUNNER_TEMP/report.md"
+            echo "REPORT_EOF"
+          } >> "$GITHUB_OUTPUT"
+
+  update:
+    needs: pending
+    if: needs.pending.outputs.include != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.pending.outputs.include) }}
+    concurrency:
+      group: update-dependency-${{ matrix.dependency }}-${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Update the dependency
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPENDENCY: ${{ matrix.dependency }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          python3 scripts/update_dependency.py "$DEPENDENCY" "$VERSION" --pr-files "$RUNNER_TEMP/pr"
+          {
+            echo "### $DEPENDENCY $VERSION"
+            echo '```diff'
+            git diff
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$RUNNER_TEMP/pr/title.txt" ]; then
+            echo "title=$(cat "$RUNNER_TEMP/pr/title.txt")" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Pull request
+        id: pr
+        if: ${{ !inputs.dry_run && steps.update.outputs.title != '' }}
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          branch: update/${{ matrix.dependency }}-${{ matrix.version }}
+          commit-message: ${{ steps.update.outputs.title }}
+          title: ${{ steps.update.outputs.title }}
+          body-path: ${{ runner.temp }}/pr/body.md
+          labels: dependencies
+          delete-branch: true
+
+      # Only when the branch changed: a weekly run for a pull request that is still open changes nothing.
+      - name: CI on the pull request
+        if: >-
+          ${{ !inputs.dry_run && (steps.pr.outputs.pull-request-operation == 'created'
+          || steps.pr.outputs.pull-request-operation == 'updated') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: update/${{ matrix.dependency }}-${{ matrix.version }}
+        run: gh workflow run build.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+
+  # The weekly run rewrites the table of the issue, opens it when the table has rows and closes it when it is empty.
+  report:
+    needs: pending
+    if: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Issue of the dependencies to update by hand
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ needs.pending.outputs.report }}
+        run: |
+          issue=$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --label dependencies \
+            --search "\"$REPORT_TITLE\" in:title" --json number,title,state,body \
+            --jq "map(select(.title == \"$REPORT_TITLE\")) | sort_by(.number) | last // {}")
+          number=$(jq -r '.number // empty' <<< "$issue")
+          state=$(jq -r '.state // empty' <<< "$issue")
+          body=$(jq -r '.body // empty' <<< "$issue" | tr -d '\r')
+          if [ -n "$REPORT" ]; then
+            printf '%s\n' "$REPORT" > "$RUNNER_TEMP/report.md"
+            if [ -z "$number" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$REPORT_TITLE" --label dependencies \
+                --body-file "$RUNNER_TEMP/report.md"
+            elif [ "$body" != "$REPORT" ]; then
+              # A closed issue is reopened only for a changed table, so closing it silences the same report.
+              gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/report.md"
+              if [ "$state" = CLOSED ]; then
+                gh issue reopen "$number" --repo "$GITHUB_REPOSITORY"
+              fi
+            fi
+          elif [ "$state" = OPEN ]; then
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "No dependency needs an update by hand."
+          fi
