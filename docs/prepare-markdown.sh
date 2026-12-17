@@ -15,4 +15,5 @@ base="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-dxFeed/dxfee
 sed -i \
   -e "s#](samples/#](${base}/samples/#g" \
   -e "s#](HOW_TO_DEVELOP.md#](${base}/HOW_TO_DEVELOP.md#g" \
+  -e "s#](SCRIPTS_AND_CI.md#](${base}/SCRIPTS_AND_CI.md#g" \
   README.md TROUBLESHOOTING.md

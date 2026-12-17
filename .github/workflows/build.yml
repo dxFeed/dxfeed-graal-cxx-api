@@ -135,20 +135,23 @@ jobs:
                 esac
 
                 case "$file" in
-                  # The tests of the scripts also read the release notes, the places of the version and the versions
-                  # and the licenses of the dependencies (sbom.py).
-                  scripts/* | .github/workflows/build.yml | release-notes/* | ReleaseNotes.md | CMakeLists.txt | \
+                  # The tests of the scripts also read the release notes, the places of the version, the versions and
+                  # the licenses of the dependencies (sbom.py) and the inventory of the scripts and the CI files.
+                  scripts/* | .github/* | SCRIPTS_AND_CI.md | release-notes/* | ReleaseNotes.md | CMakeLists.txt | \
                     docs/Doxyfile | include/dxfeed_graal_cpp_api/detail/Conf.hpp | deps.json | DEPENDENCIES.md | \
                     THIRD_PARTY_LICENSES.md | third_party/*) scripts=true ;;
                 esac
 
                 case "$file" in
                   *.md) ;;
-                  include/* | CMakeLists.txt | cmake/* | .github/workflows/build.yml) win_headers=true ;;
+                  include/* | CMakeLists.txt | cmake/* | .github/workflows/build.yml | .github/actions/*)
+                    win_headers=true ;;
                 esac
 
                 case "$file" in
-                  CMakeLists.txt | cmake/* | deps.json | third_party/* | .github/workflows/build.yml) sdk_variant=true ;;
+                  CMakeLists.txt | cmake/* | deps.json | third_party/* | .github/workflows/build.yml | \
+                  .github/actions/*)
+                    sdk_variant=true ;;
                 esac
               done <<< "$files"
             else
@@ -184,31 +187,18 @@ jobs:
         if: ${{ contains(matrix.config.os, 'macos') }}
         run: sudo xcode-select -s '/Applications/Xcode_${{matrix.config.xcode}}.app/Contents/Developer'
 
-      # The sources of the dependencies downloaded by CPM (Boost is the biggest); the key changes with the files that
-      # hold their versions and URLs, and a CPM source directory is named by its hash, so an older cache only adds
-      # what is missing.
       - name: Restore dependency sources
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/restore-dependency-sources
         with:
           path: ${{ env.CPM_SOURCE_CACHE }}
-          key: cpm-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/Portals.cmake') }}
-          restore-keys: cpm-${{ runner.os }}-
 
-      # The key is new on every run, so the objects of the run are saved; the previous cache of the same row is
-      # restored by the prefix.
-      - name: Restore ccache
+      - name: Set up ccache
         if: ${{ matrix.config.os != 'windows' }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 15
+        uses: ./.github/actions/setup-ccache
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-${{ matrix.config.name }}-${{ matrix.buildType }}-${{ matrix.sanitizers }}-${{ github.sha }}
-          restore-keys: ccache-${{ matrix.config.name }}-${{ matrix.buildType }}-${{ matrix.sanitizers }}-
-
-      - name: Install ccache
-        if: ${{ matrix.config.os != 'windows' }}
-        timeout-minutes: 10
-        uses: ./.github/actions/install-ccache
-        with:
+          key-prefix: ccache-${{ matrix.config.name }}-${{ matrix.buildType }}-${{ matrix.sanitizers }}-
           apt-options: ${{ env.APT_OPTIONS }}
 
       - name: Prepare build
@@ -227,13 +217,12 @@ jobs:
       - name: Install clang from LLVM apt repo
         if: ${{ matrix.config.llvm_version != '' && matrix.config.llvm_version != null }}
         timeout-minutes: 10
-        run: |
-          wget -qO- --tries=3 --timeout=60 https://apt.llvm.org/llvm-snapshot.gpg.key \
-            | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc
-          echo "deb https://apt.llvm.org/noble/ llvm-toolchain-noble-${{ matrix.config.llvm_version }} main" | sudo tee /etc/apt/sources.list.d/llvm.list
-          sudo apt-get $APT_OPTIONS update
-          sudo apt-get $APT_OPTIONS install -y clang-${{ matrix.config.llvm_version }}
-          
+        uses: ./.github/actions/install-llvm
+        with:
+          version: ${{ matrix.config.llvm_version }}
+          packages: clang-${{ matrix.config.llvm_version }}
+          apt-options: ${{ env.APT_OPTIONS }}
+
       # The packages of the gcc from the PPA are kept in a cache: when Launchpad is down, every gcc row of the matrix
       # would fail on the install. The PPA is used only when there is no cache or its packages no longer install on the
       # runner image. Raise the number at the end of the key to take a newer build of the gcc from the PPA. The download
@@ -751,23 +740,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Restore dependency sources
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/restore-dependency-sources
         with:
           path: ${{ env.CPM_SOURCE_CACHE }}
-          key: cpm-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/Portals.cmake') }}
-          restore-keys: cpm-${{ runner.os }}-
 
-      - name: Restore ccache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Set up ccache
+        timeout-minutes: 15
+        uses: ./.github/actions/setup-ccache
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-tsan-ubuntu-24.04-clang-18-${{ github.sha }}
-          restore-keys: ccache-tsan-ubuntu-24.04-clang-18-
-
-      - name: Install ccache
-        timeout-minutes: 10
-        uses: ./.github/actions/install-ccache
-        with:
+          key-prefix: ccache-tsan-ubuntu-24.04-clang-18-
           apt-options: ${{ env.APT_OPTIONS }}
 
       # ThreadSanitizer of clang 18 cannot map its shadow memory with the default ASLR entropy of the runner kernel.
@@ -822,25 +804,17 @@ jobs:
         run: sudo xcode-select -s '/Applications/Xcode_${{matrix.config.xcode}}.app/Contents/Developer'
 
       - name: Restore dependency sources
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/restore-dependency-sources
         with:
           path: ${{ env.CPM_SOURCE_CACHE }}
-          key: cpm-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/Portals.cmake') }}
-          restore-keys: cpm-${{ runner.os }}-
 
-      - name: Restore ccache
+      - name: Set up ccache
         if: ${{ matrix.config.os != 'windows' }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 15
+        uses: ./.github/actions/setup-ccache
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-headers-${{ matrix.config.name }}-${{ github.sha }}
-          restore-keys: ccache-headers-${{ matrix.config.name }}-
-
-      - name: Install ccache
-        if: ${{ matrix.config.os != 'windows' }}
-        timeout-minutes: 10
-        uses: ./.github/actions/install-ccache
-        with:
+          key-prefix: ccache-headers-${{ matrix.config.name }}-
           apt-options: ${{ env.APT_OPTIONS }}
 
       # Only the Wayland backend of the UI samples here (the build matrix has both X11 and Wayland), so that the
@@ -1002,25 +976,17 @@ jobs:
         run: sudo xcode-select -s '/Applications/Xcode_${{matrix.config.xcode}}.app/Contents/Developer'
 
       - name: Restore dependency sources
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/restore-dependency-sources
         with:
           path: ${{ env.CPM_SOURCE_CACHE }}
-          key: cpm-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/Portals.cmake') }}
-          restore-keys: cpm-${{ runner.os }}-
 
-      - name: Restore ccache
+      - name: Set up ccache
         if: ${{ matrix.config.os != 'windows' }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 15
+        uses: ./.github/actions/setup-ccache
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-dynamic-${{ matrix.config.name }}-${{ github.sha }}
-          restore-keys: ccache-dynamic-${{ matrix.config.name }}-
-
-      - name: Install ccache
-        if: ${{ matrix.config.os != 'windows' }}
-        timeout-minutes: 10
-        uses: ./.github/actions/install-ccache
-        with:
+          key-prefix: ccache-dynamic-${{ matrix.config.name }}-
           apt-options: ${{ env.APT_OPTIONS }}
 
       - name: Configure CMake
@@ -1076,25 +1042,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Restore dependency sources
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/restore-dependency-sources
         with:
           path: ${{ env.CPM_SOURCE_CACHE }}
-          key: cpm-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/Portals.cmake') }}
-          restore-keys: cpm-${{ runner.os }}-
 
-      - name: Restore ccache
+      - name: Set up ccache
         if: ${{ matrix.config.os != 'windows' }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 15
+        uses: ./.github/actions/setup-ccache
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-sdk-oracle-${{ matrix.config.name }}-${{ github.sha }}
-          restore-keys: ccache-sdk-oracle-${{ matrix.config.name }}-
-
-      - name: Install ccache
-        if: ${{ matrix.config.os != 'windows' }}
-        timeout-minutes: 10
-        uses: ./.github/actions/install-ccache
-        with:
+          key-prefix: ccache-sdk-oracle-${{ matrix.config.name }}-
           apt-options: ${{ env.APT_OPTIONS }}
 
       - name: Check that unsupported variants fail the configuration
@@ -1192,46 +1150,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: dxFeed/vcpkg-registry
-          ref: ${{ env.VCPKG_REGISTRY_REF }}
-          path: .vcpkg/registry
-
-      # The binary packages of vcpkg depend on the version of vcpkg, which comes with the runner image.
-      - name: Get the runner image version
-        id: image
-        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
-
-      - name: Restore vcpkg binary packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
-          key: vcpkg-package-mode-${{ steps.image.outputs.version }}-${{ env.VCPKG_REGISTRY_REF }}
-          restore-keys: vcpkg-package-mode-
-
-      - name: Restore ccache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Set up ccache
+        timeout-minutes: 15
+        uses: ./.github/actions/setup-ccache
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-package-mode-${{ matrix.config.name }}-${{ github.sha }}
-          restore-keys: ccache-package-mode-${{ matrix.config.name }}-
-
-      - name: Install ccache
-        timeout-minutes: 10
-        uses: ./.github/actions/install-ccache
-        with:
+          key-prefix: ccache-package-mode-${{ matrix.config.name }}-
           apt-options: ${{ env.APT_OPTIONS }}
 
       - name: Install the dependencies with vcpkg
-        timeout-minutes: 30
-        run: |
-          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
-          "$VCPKG_INSTALLATION_ROOT/vcpkg" install --triplet x64-linux \
-            --overlay-ports="$VCPKG_ROOT_DIRS/registry/ports" \
-            --x-install-root="$VCPKG_ROOT_DIRS/installed" --x-buildtrees-root="$VCPKG_ROOT_DIRS/buildtrees" \
-            --x-packages-root="$VCPKG_ROOT_DIRS/packages" --downloads-root="$VCPKG_ROOT_DIRS/downloads" \
-            fmt date utfcpp range-v3 ttldtor-config ttldtor-bits dxfeed-graal-native-sdk
+        timeout-minutes: 40
+        uses: ./.github/actions/setup-vcpkg-dependencies
+        with:
+          registry-ref: ${{ env.VCPKG_REGISTRY_REF }}
+          root: ${{ env.VCPKG_ROOT_DIRS }}
+          binary-cache: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
 
       # Nothing may come from the bundled copies of the dependencies.
       - name: Hide third_party
@@ -1316,40 +1249,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The same dependencies and binary cache as the package-mode job.
+      - name: Install the dependencies with vcpkg
+        timeout-minutes: 40
+        uses: ./.github/actions/setup-vcpkg-dependencies
         with:
-          repository: dxFeed/vcpkg-registry
-          ref: ${{ env.VCPKG_REGISTRY_REF }}
-          path: .vcpkg/registry
+          registry-ref: ${{ env.VCPKG_REGISTRY_REF }}
+          root: ${{ env.VCPKG_ROOT_DIRS }}
+          binary-cache: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
 
       - name: Point the port at the checkout
         run: >
           cmake -DPORT_DIR=${{ env.VCPKG_ROOT_DIRS }}/registry/ports/dxfeed-graal-cxx-api
           -DSOURCE_DIR=${{ github.workspace }}
           -P .github/ci/vcpkg-overlay-check/use-checkout.cmake
-
-      # The binary packages of vcpkg depend on the version of vcpkg, which comes with the runner image.
-      - name: Get the runner image version
-        id: image
-        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
-
-      # The same dependencies as the package-mode job.
-      - name: Restore vcpkg binary packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
-          key: vcpkg-package-mode-${{ steps.image.outputs.version }}-${{ env.VCPKG_REGISTRY_REF }}
-          restore-keys: vcpkg-package-mode-
-
-      - name: Install the dependencies with vcpkg
-        timeout-minutes: 30
-        run: |
-          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
-          "$VCPKG_INSTALLATION_ROOT/vcpkg" install --triplet x64-linux \
-            --overlay-ports="$VCPKG_ROOT_DIRS/registry/ports" \
-            --x-install-root="$VCPKG_ROOT_DIRS/installed" --x-buildtrees-root="$VCPKG_ROOT_DIRS/buildtrees" \
-            --x-packages-root="$VCPKG_ROOT_DIRS/packages" --downloads-root="$VCPKG_ROOT_DIRS/downloads" \
-            fmt date utfcpp range-v3 ttldtor-config ttldtor-bits dxfeed-graal-native-sdk
 
       # Nothing may come from the bundled copies of the dependencies.
       - name: Hide third_party

@@ -1,0 +1,32 @@
+# Copyright (c) 2026 Devexperts LLC.
+# SPDX-License-Identifier: MPL-2.0
+
+# Installs packages of one LLVM version from apt.llvm.org on an Ubuntu 24.04 (noble) runner.
+name: Install LLVM
+description: Add the apt.llvm.org repository of an LLVM version and install its packages.
+inputs:
+  version:
+    description: The LLVM major version, for example 22.
+    required: true
+  packages:
+    description: The packages to install, separated by spaces, for example "clang-22 clang-tidy-22".
+    required: true
+  apt-options:
+    description: Extra options of apt-get (retries, timeouts).
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        LLVM_VERSION: ${{ inputs.version }}
+        PACKAGES: ${{ inputs.packages }}
+        APT_OPTIONS: ${{ inputs.apt-options }}
+      run: |
+        wget -qO- --tries=3 --timeout=60 https://apt.llvm.org/llvm-snapshot.gpg.key \
+          | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc
+        echo "deb https://apt.llvm.org/noble/ llvm-toolchain-noble-$LLVM_VERSION main" \
+          | sudo tee /etc/apt/sources.list.d/llvm.list
+        sudo apt-get $APT_OPTIONS update
+        sudo apt-get $APT_OPTIONS install -y $PACKAGES
