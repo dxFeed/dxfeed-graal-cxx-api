@@ -4,7 +4,7 @@
 
 - [dxFeed Graal Native SDK](https://github.com/dxFeed/dxfeed-graal-native-sdk) v3.20.0
   - [Bundles](https://dxfeed.jfrog.io/artifactory/maven-open/com/dxfeed/graal-native-sdk/) 
-- \[opt] [Boost](https://github.com/boostorg/boost) v1.84.0
+- \[opt] [Boost](https://github.com/boostorg/boost) v1.93.0
   - Boost.Stacktrace 1.0
 - [utfcpp](https://github.com/nemtrif/utfcpp) v3.2.3
 - [fmt](https://github.com/fmtlib/fmt) v12.1.0
