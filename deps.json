@@ -3,7 +3,7 @@
   "date": "3.0.1",
   "doctest": "2.4.11",
   "fmt": "12.1.0",
-  "glfw": "3.4",
+  "glfw": "3.5.1",
   "graal-native-sdk": "3.20.0",
   "imgui": "1.92.9b",
   "implot": "1.1",
