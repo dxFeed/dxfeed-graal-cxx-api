@@ -1187,6 +1187,7 @@ target_link_libraries(${PROJECT_NAME}_static PRIVATE ${DXFCXX_STATIC_PRIVATE_DEP
 if (DXFCXX_FEATURE_STACKTRACE)
     LinkStacktrace(${PROJECT_NAME})
     LinkStacktrace(${PROJECT_NAME}_static)
+    dxfcxx_embed_stacktrace(${PROJECT_NAME}_static)
 
     target_compile_definitions(${PROJECT_NAME} PRIVATE DXFCXX_FEATURE_STACKTRACE)
     target_compile_definitions(${PROJECT_NAME}_static PRIVATE DXFCXX_FEATURE_STACKTRACE)
@@ -1540,10 +1541,9 @@ if (DXFCXX_INSTALL)
             get_filename_component(DXFCXX_GRAAL_LIBRARY_FILE_NAME "${DXFCXX_GRAAL_LIBRARY_FILE}" NAME)
         endif ()
 
-        # The static library of Boost.Stacktrace that the static library of the API links (see LinkStacktrace), and
-        # boost_stacktrace_dump, which every backend but noop links in the newer Boost versions.
+        # The static library of Boost.Stacktrace. The static library of the API has its object files (see
+        # dxfcxx_embed_stacktrace); the file stays in the package for the builds whose link line names it.
         set(DXFCXX_STACKTRACE_LIBRARY_FILE_NAME "")
-        set(DXFCXX_STACKTRACE_DUMP_LIBRARY_FILE_NAME "")
         set(DXFCXX_STACKTRACE_SYSTEM_LIBRARIES "")
 
         if (DXFCXX_FEATURE_STACKTRACE AND DXFCXX_BUILD_STATIC_LIBRARY)
@@ -1553,13 +1553,6 @@ if (DXFCXX_INSTALL)
                     "${CMAKE_STATIC_LIBRARY_PREFIX}${DXFCXX_STACKTRACE_BACKEND_TARGET}${CMAKE_STATIC_LIBRARY_SUFFIX}")
             install(FILES $<TARGET_FILE:${DXFCXX_STACKTRACE_BACKEND}> DESTINATION ${CMAKE_INSTALL_LIBDIR}
                     RENAME "${DXFCXX_STACKTRACE_LIBRARY_FILE_NAME}")
-
-            if (TARGET Boost::stacktrace_dump AND NOT DXFCXX_STACKTRACE_BACKEND STREQUAL "Boost::stacktrace_noop")
-                set(DXFCXX_STACKTRACE_DUMP_LIBRARY_FILE_NAME
-                        "${CMAKE_STATIC_LIBRARY_PREFIX}boost_stacktrace_dump${CMAKE_STATIC_LIBRARY_SUFFIX}")
-                install(FILES $<TARGET_FILE:Boost::stacktrace_dump> DESTINATION ${CMAKE_INSTALL_LIBDIR}
-                        RENAME "${DXFCXX_STACKTRACE_DUMP_LIBRARY_FILE_NAME}")
-            endif ()
         endif ()
 
         install(EXPORT ${PROJECT_NAME}Targets NAMESPACE dxfcxx:: DESTINATION "${DXFCXX_INSTALL_CMAKEDIR}")

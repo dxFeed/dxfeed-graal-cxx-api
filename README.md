@@ -283,10 +283,8 @@ Add the `include` directory to the include path and link the libraries of the ta
 - The static library: do not define `DXFCPP_USE_DLLS`, link the static library and the SDK library
   (`lib\DxFeedGraalNativeSdk.lib`, `-lDxFeedGraalNativeSdk`), and `-lpthread` on Linux; ship the SDK library.
 - A package built with `DXFCXX_FEATURE_STACKTRACE=ON` (the releases) links its static library with Boost.Stacktrace:
-  link `lib/libboost_stacktrace_backtrace.a lib/libboost_stacktrace_dump.a -ldl -lbacktrace` (Linux),
-  `lib/libboost_stacktrace_addr2line.a lib/libboost_stacktrace_dump.a -ldl` (macOS) or
-  `lib\boost_stacktrace_windbg.lib lib\boost_stacktrace_dump.lib ole32.lib dbgeng.lib` (Windows) too, whichever is in
-  `lib`.
+  link `lib/libboost_stacktrace_backtrace.a -ldl -lbacktrace` (Linux), `lib/libboost_stacktrace_addr2line.a -ldl`
+  (macOS) or `lib\boost_stacktrace_windbg.lib ole32.lib dbgeng.lib` (Windows) too, whichever is in `lib`.
 - The shared library of the C API: link `lib\dxFeedGraalCApi.lib` (Windows) or `-ldxFeedGraalCApi` (Linux, macOS),
   ship it and the SDK library. No definitions are needed.
 - The static library of the C API: link `dxFeedGraalCApi_static` before the static C++ library, then the libraries

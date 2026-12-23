@@ -47,28 +47,17 @@ endif ()
 # of the SDK.
 set(dxFeedGraalCxxApi_GRAAL_NATIVE_SDK_VARIANT "@DXFCXX_GRAAL_NATIVE_SDK_PACKAGE_VARIANT@")
 
-# The static library of Boost.Stacktrace, when the static library of the API captures stack traces, and
-# boost_stacktrace_dump, which it links.
+# The static library of Boost.Stacktrace, when the static library of the API captures stack traces.
 set(_dxfcxx_stacktrace_library "@DXFCXX_STACKTRACE_LIBRARY_FILE_NAME@")
-set(_dxfcxx_stacktrace_dump_library "@DXFCXX_STACKTRACE_DUMP_LIBRARY_FILE_NAME@")
 
 if (_dxfcxx_stacktrace_library AND NOT TARGET dxfcxx::boost_stacktrace)
-    set(_dxfcxx_stacktrace_libraries "@DXFCXX_STACKTRACE_SYSTEM_LIBRARIES@")
-
-    if (_dxfcxx_stacktrace_dump_library)
-        list(PREPEND _dxfcxx_stacktrace_libraries
-                "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_LIBDIR@/${_dxfcxx_stacktrace_dump_library}")
-    endif ()
-
     add_library(dxfcxx::boost_stacktrace STATIC IMPORTED)
     set_target_properties(dxfcxx::boost_stacktrace PROPERTIES
             IMPORTED_LOCATION "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_LIBDIR@/${_dxfcxx_stacktrace_library}"
-            INTERFACE_LINK_LIBRARIES "${_dxfcxx_stacktrace_libraries}")
-    unset(_dxfcxx_stacktrace_libraries)
+            INTERFACE_LINK_LIBRARIES "@DXFCXX_STACKTRACE_SYSTEM_LIBRARIES@")
 endif ()
 
 unset(_dxfcxx_stacktrace_library)
-unset(_dxfcxx_stacktrace_dump_library)
 
 include("${CMAKE_CURRENT_LIST_DIR}/dxFeedGraalCxxApiTargets.cmake")
 
