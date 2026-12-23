@@ -11,12 +11,14 @@
 #include "../../src/internal/Isolate.hpp"
 
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -66,8 +68,8 @@ class LiveIpfServer final {
     NativeSocket listenSocket_{INVALID_NATIVE_SOCKET};
     std::uint16_t port_{};
 
-    static void serve(NativeSocket client) {
-        // Read the request headers, then answer and leave the connection open.
+    /// Reads the request headers; returns false if the client closes the connection before their end.
+    static bool readRequest(NativeSocket client) {
         std::string request{};
         char buffer[1024];
 
@@ -75,33 +77,49 @@ class LiveIpfServer final {
             const auto length = recv(client, buffer, static_cast<IoSize>(sizeof(buffer)), 0);
 
             if (length <= 0) {
-                return;
+                return false;
             }
 
             request.append(buffer, static_cast<std::size_t>(length));
         }
 
-        const std::string response = "HTTP/1.1 200 OK\r\n"
-                                     "Content-Type: text/plain\r\n"
-                                     "X-Live: provided\r\n"
-                                     "\r\n"
-                                     "#STOCK::=TYPE,SYMBOL,DESCRIPTION\n"
-                                     "STOCK,EXIT_TEST,Exit test stock\n"
-                                     "##COMPLETE\n";
+        return true;
+    }
 
-        if (send(client, response.data(), static_cast<IoSize>(response.size()), 0) <= 0) {
+    static void serve(NativeSocket client) {
+        if (!readRequest(client)) {
             return;
         }
 
-        // The updates: a changed profile and a flush (`##`).
+        constexpr auto RESPONSE = "HTTP/1.1 200 OK\r\n"
+                                  "Content-Type: text/plain\r\n"
+                                  "X-Live: provided\r\n"
+                                  "\r\n"
+                                  "#STOCK::=TYPE,SYMBOL,DESCRIPTION\n"
+                                  "STOCK,EXIT_TEST,Exit test stock\n"
+                                  "##COMPLETE\n"sv;
+
+        if (send(client, RESPONSE.data(), static_cast<IoSize>(RESPONSE.size()), 0) <= 0) {
+            return;
+        }
+
+        // The updates: a changed profile and a flush (`##`). This thread runs until the process ends, also after the
+        // C runtime of the executable has destroyed its locks. The debug static runtime of MSVC takes them in the
+        // destructor of std::string, in the heap functions and at the end of a thread, so the loop does without them:
+        // it uses a buffer on the stack and goes on after the client has closed the connection.
+        char update[64] = "STOCK,EXIT_TEST,Exit test stock ";
+        char *const number = update + std::string_view{update}.size();
+
         for (int i = 0;; i++) {
             std::this_thread::sleep_for(10ms);
 
-            const auto update = "STOCK,EXIT_TEST,Exit test stock " + std::to_string(i) + "\n##\n";
+            char *end = std::to_chars(number, std::end(update), i).ptr;
 
-            if (send(client, update.data(), static_cast<IoSize>(update.size()), 0) <= 0) {
-                return;
+            for (const char c : "\n##\n"sv) {
+                *end++ = c;
             }
+
+            static_cast<void>(send(client, update, static_cast<IoSize>(end - update), 0));
         }
     }
 
