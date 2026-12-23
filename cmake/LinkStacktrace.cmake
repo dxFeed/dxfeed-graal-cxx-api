@@ -38,3 +38,23 @@ function(LinkStacktrace targetName)
         target_compile_definitions(${targetName} PRIVATE BOOST_STACKTRACE_USE_ADDR2LINE)
     endif ()
 endfunction()
+
+# Puts the object files of Boost.Stacktrace (the backend and boost_stacktrace_dump, which the backends of Boost 1.92 and
+# newer need) into the static library, so that a program linked with it by hand needs no library of Boost.
+function(dxfcxx_embed_stacktrace targetName)
+    dxfcxx_stacktrace_backend(backend libraries)
+    set(embedded ${backend})
+
+    if (TARGET Boost::stacktrace_dump AND NOT backend STREQUAL "Boost::stacktrace_noop")
+        list(APPEND embedded Boost::stacktrace_dump)
+    endif ()
+
+    foreach (library IN LISTS embedded)
+        # A prebuilt Boost (find_package) has no object files: the library stays linked only (LinkStacktrace).
+        get_target_property(imported ${library} IMPORTED)
+
+        if (NOT imported)
+            target_sources(${targetName} PRIVATE $<TARGET_OBJECTS:${library}>)
+        endif ()
+    endforeach ()
+endfunction()
