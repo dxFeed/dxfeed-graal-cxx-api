@@ -231,10 +231,11 @@ struct DXFCPP_EXPORT System {
  *
  * Note that at exit the library does not close the endpoints and the connections: the process ends their threads.
  * The library's exit handler (registered when the library is first used) stops the listener calls and waits up to
- * 2 seconds for the calls in progress on other threads, so the listeners can use the static objects created before
- * the library was first used. The static objects created later are destroyed before the handler runs: if the
- * listeners use them, close the endpoints or call shutdown() before that. With the library as a DLL built with MinGW
- * or with the static C runtime, the handler runs after the static objects of the executable are destroyed.
+ * 2 seconds for the calls in progress on other threads and for the objects that the library is releasing in the
+ * background, so the listeners can use the static objects created before the library was first used. The static
+ * objects created later are destroyed before the handler runs: if the listeners use them, close the endpoints or call
+ * shutdown() before that. With the library as a DLL built with MinGW or with the static C runtime, the handler runs
+ * after the static objects of the executable are destroyed.
  *
  * @throws RuntimeException if called from a listener or a callback of the library before the library is shut down:
  * the call would wait for itself. Nothing is stopped then; call shutdown() outside of the listeners.
