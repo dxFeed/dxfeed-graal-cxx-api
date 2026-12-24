@@ -53,7 +53,10 @@ struct LoginServer {
     explicit LoginServer(const std::string &password = LOGIN_PASSWORD,
                          std::string serverPort = std::to_string(test::findFreeLoopbackPort()))
         : port{std::move(serverPort)} {
-        endpoint->connect(":" + port + "[bindAddr=127.0.0.1,auth=" + LOGIN_USER + ":" + password + "]");
+        // The port of a server that has just been closed may be busy for a moment. By default, the PUBLISHER tries
+        // again only after 10 s or more, that is after the wait below.
+        endpoint->connect(":" + port + "[bindAddr=127.0.0.1,reconnectDelay=100,auth=" + LOGIN_USER + ":" + password +
+                          "]");
 
         // A FEED refused before the PUBLISHER listens reconnects only after 10-20 s.
         REQUIRE(test::waitUntil([&] {
