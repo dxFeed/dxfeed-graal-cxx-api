@@ -251,6 +251,36 @@ struct CallbackInProgressCheck {
     }
 } callbackInProgressCheck{};
 
+// The release thread of the library destroys a SlowRelease.
+constinit std::atomic<bool> releaseInProgress{};
+
+/// An object whose release takes a while.
+struct SlowRelease {
+    std::chrono::milliseconds duration{};
+
+    ~SlowRelease() {
+        releaseInProgress = true;
+        std::this_thread::sleep_for(duration);
+        releaseInProgress = false;
+    }
+};
+
+/**
+ * Created before main(), so destroyed after the exit handler of the library. When enabled, the destructor fails the
+ * process if the release thread still releases an object: the handler must wait for it.
+ */
+struct ReleaseInProgressCheck {
+    bool enabled{};
+
+    ~ReleaseInProgressCheck() {
+        if (enabled && releaseInProgress.load()) {
+            std::fputs("A release was in progress after the exit handler of the library\n", stderr);
+            std::fflush(stderr);
+            std::_Exit(7);
+        }
+    }
+} releaseInProgressCheck{};
+
 /// Creates an endpoint that delivers a stream of events to a listener; returns once the listener has been called.
 std::shared_ptr<DXEndpoint> startEvents() {
     auto endpoint = DXEndpoint::create(DXEndpoint::Role::LOCAL_HUB);
@@ -396,6 +426,44 @@ int callbackInProgress() {
     if (!listenerBlocked) {
         throw std::runtime_error("The listener was not called");
     }
+
+    return 0;
+}
+
+/// Passes an object to the release thread of the library, which destroys it for the given time; returns once it has
+/// started.
+void startSlowRelease(std::chrono::milliseconds duration) {
+    DXEndpoint::create(DXEndpoint::Role::LOCAL_HUB); // registers the exit handler of the library
+
+    {
+        // As in a listener: the object goes to the release thread.
+        const ListenerCallScope callScope{};
+
+        releaseOutsideCallbacks(std::shared_ptr<SlowRelease>{new SlowRelease{duration}});
+    }
+
+    const auto deadline = std::chrono::steady_clock::now() + 10s;
+
+    while (!releaseInProgress && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(1ms);
+    }
+
+    if (!releaseInProgress) {
+        throw std::runtime_error("The release thread did not release the object");
+    }
+}
+
+/// Returns from main() while the release thread works; the exit handler of the library must wait for it.
+int releaseInProgressAtExit() {
+    releaseInProgressCheck.enabled = true;
+    startSlowRelease(500ms);
+
+    return 0;
+}
+
+/// Returns from main() while the release thread is blocked: the exit handler of the library must not wait forever.
+int releaseBlockedAtExit() {
+    startSlowRelease(1h);
 
     return 0;
 }
@@ -1195,9 +1263,10 @@ int main(int argc, char *argv[]) {
 #endif
 
     if (argc != 2) {
-        std::fputs("Usage: <executable> endpoint | late-callback | callback-in-progress | ipf-live | ipf-live-close | "
-                   "shutdown | shutdown-callbacks-in-progress | shutdown-from-listener | error-manager | "
-                   "release-after-shutdown | detach-after-shutdown | versions-once | versions-get-instance | "
+        std::fputs("Usage: <executable> endpoint | late-callback | callback-in-progress | release-in-progress | "
+                   "release-blocked | ipf-live | ipf-live-close | shutdown | shutdown-callbacks-in-progress | "
+                   "shutdown-from-listener | error-manager | release-after-shutdown | detach-after-shutdown | "
+                   "versions-once | versions-get-instance | "
                    "versions-default-handler | versions-failed-creation | teardown | teardown-twice | "
                    "teardown-not-created | teardown-after-shutdown | teardown-other-thread | "
                    "teardown-release-thread | teardown-from-listener | teardown-live-ipf | teardown-leak-canary | "
@@ -1220,6 +1289,14 @@ int main(int argc, char *argv[]) {
 
         if (scenario == "callback-in-progress") {
             return callbackInProgress();
+        }
+
+        if (scenario == "release-in-progress") {
+            return releaseInProgressAtExit();
+        }
+
+        if (scenario == "release-blocked") {
+            return releaseBlockedAtExit();
         }
 
         if (scenario == "ipf-live") {
