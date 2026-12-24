@@ -654,12 +654,12 @@ foreach (DXFC_EXIT_VARIANT IN LISTS DXFC_EXIT_VARIANTS)
             shutdown-from-listener error-manager release-after-shutdown detach-after-shutdown versions-once
             versions-get-instance versions-default-handler versions-failed-creation teardown teardown-twice
             teardown-not-created teardown-after-shutdown teardown-other-thread teardown-release-thread
-            teardown-from-listener teardown-live-ipf login-handler-shutdown)
+            teardown-from-listener teardown-live-ipf login-handler-shutdown release-blocked)
 
     # The exit handler of a MinGW DLL runs after the statics of the executable are destroyed, so the checks of the
-    # callbacks from such a static do not apply to it.
+    # callbacks and of the release thread from such a static do not apply to it.
     if (DXFC_EXIT_VARIANT STREQUAL "static" OR NOT WIN32 OR MSVC)
-        list(APPEND DXFC_EXIT_SCENARIOS late-callback callback-in-progress login-handler-exit)
+        list(APPEND DXFC_EXIT_SCENARIOS late-callback callback-in-progress release-in-progress login-handler-exit)
     endif ()
 
     # The canary of the teardown scenarios needs LeakSanitizer.

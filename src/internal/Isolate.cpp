@@ -284,10 +284,17 @@ std::mutex &shutdownMutex() noexcept {
 constinit std::atomic<std::size_t> callbacksInProgress{0};
 constinit thread_local std::size_t threadCallbacksInProgress{0};
 
-// How long the exit handler waits for the callbacks in progress: a listener may block, for example, on a lock that
-// the exiting thread holds. With the UCRT the handler runs under the exit lock, so a callback that registers an exit
-// function meanwhile (for example, initializes a function-local static with a destructor) blocks until the timeout.
+// How long the exit handler waits for the callbacks in progress and for the release thread: a listener may block, for
+// example, on a lock that the exiting thread holds. With the UCRT the handler runs under the exit lock, so a callback
+// that registers an exit function meanwhile (for example, initializes a function-local static with a destructor) blocks
+// until the timeout.
 constexpr auto CALLBACKS_TIMEOUT = std::chrono::seconds(2);
+
+using Deadline = std::chrono::steady_clock::time_point;
+
+Deadline getCallbacksDeadline() noexcept {
+    return std::chrono::steady_clock::now() + CALLBACKS_TIMEOUT;
+}
 
 // The exit handler does not wait when it runs at DLL_PROCESS_DETACH: the other threads are already ended, and a
 // thread ended in a callback never leaves it.
@@ -295,21 +302,27 @@ constinit std::atomic<bool> waitAtExit{true};
 
 // Waits for the callbacks in progress on the other threads, not for those of this thread: the process may exit from
 // a listener. Call it after setting shuttingDown.
-void waitForCallbacks() noexcept {
-    const auto deadline = std::chrono::steady_clock::now() + CALLBACKS_TIMEOUT;
-
+void waitForCallbacks(Deadline deadline) noexcept {
     while (callbacksInProgress.load() > threadCallbacksInProgress && std::chrono::steady_clock::now() < deadline) {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 }
+
+void stopReleaseThread(Deadline deadline) noexcept;
 
 // Registered when the isolate is created (registerExitHandler()), so it runs before the destructors of the statics
 // created earlier, and after those of the statics created later (they must not depend on the Graal threads).
 void onExit() noexcept {
     shuttingDown = true;
 
+    // The release thread is waited for as well: it must not run the code of the library while the process destroys its
+    // static objects and its C runtime. With the static runtime of MSVC the process crashed or hung. One deadline for
+    // both: the documentation of shutdown() promises that the handler waits no longer.
     if (waitAtExit) {
-        waitForCallbacks();
+        const auto deadline = getCallbacksDeadline();
+
+        waitForCallbacks(deadline);
+        stopReleaseThread(deadline);
     }
 
     shutDown = true;
@@ -759,9 +772,14 @@ ReleaseQueue &getReleaseQueue() noexcept {
     return queue;
 }
 
+// The current thread is the release thread.
+constinit thread_local bool onReleaseThread{false};
+
 // The release thread is not joined: after stopReleaseThread() it waits forever, so it does not leave the isolate while
 // the library is shutting down.
 void runReleaseThread() noexcept {
+    onReleaseThread = true;
+
     auto &queue = getReleaseQueue();
     std::unique_lock lock{queue.mutex};
 
@@ -783,14 +801,19 @@ void runReleaseThread() noexcept {
 }
 
 // Releases the queued objects (they hold native handles) before the handles are released by the shutdown. The objects
-// passed later are released at once. Waits no longer than for the callbacks: the release waits for the calls of the
-// listener in progress, which may block.
-void stopReleaseThread() noexcept {
+// passed later are released at once. Waits no longer than the deadline: the release waits for the calls of the listener
+// in progress, which may block. The release thread itself does not wait: the process may exit from a destructor.
+void stopReleaseThread(Deadline deadline) noexcept {
     auto &queue = getReleaseQueue();
     std::unique_lock lock{queue.mutex};
 
     queue.stopped = true;
-    queue.changed.wait_for(lock, CALLBACKS_TIMEOUT, [&queue] {
+
+    if (onReleaseThread) {
+        return;
+    }
+
+    queue.changed.wait_until(lock, deadline, [&queue] {
         return queue.objects.empty() && !queue.releasing;
     });
 }
@@ -855,8 +878,8 @@ void Isolate::shutdown() {
     // The new callbacks return at once. The barrier stays for the callbacks that the SDK does not stop: the handlers
     // of the promises, the finalizers and the filters.
     shuttingDown = true;
-    waitForCallbacks();
-    stopReleaseThread();
+    waitForCallbacks(getCallbacksDeadline());
+    stopReleaseThread(getCallbacksDeadline());
 
     if (isCreated()) {
         // Deactivates all the native listeners (waits for their calls in progress, closes the event queues), then

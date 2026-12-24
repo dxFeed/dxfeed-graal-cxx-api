@@ -1,3 +1,138 @@
+## v9.2.0
+
+* **\[MDAPI-821]\[C++]** Windows: a program linked with the static library and the static C runtime (`/MT`, the
+  `-static-mt` archives) no longer crashes or hangs at exit while the library releases a closed endpoint.
+    * On all platforms the exit handler of the library waits also for the objects that the library is releasing in the
+      background. The whole wait is still limited to 2 seconds.
+* **\[MDAPI-813]\[C++]** Build: Boost 1.93.0 instead of 1.84.0. The link lines of the libraries do not change.
+* **\[MDAPI-804]\[C++]** Build: CMake switches let package managers build the library from their own packages and
+  build only the libraries they ship. All keep the default build as it was.
+    * `DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK=ON` takes the Graal Native SDK from its CMake package
+      (`dxfeed-graal-native-sdk`) instead of downloading it; an SDK older than the minimum fails the configuration.
+      The SDK library is not installed with the C++ API, and its package config finds the SDK package. An SDK package
+      whose target has no library file (Conan) builds only the libraries: the tests, samples and tools need the file.
+    * `DXFCXX_USE_SYSTEM_DEPENDENCIES=ON` takes `fmt`, `utfcpp`, `date`, `range-v3`, `config` and `bits` from
+      `find_package`, without `third_party`, FetchContent or CPM.
+    * Process and Console are fetched only with `DXFCXX_BUILD_TOOLS=ON`: the Tools are the only users of them.
+    * `DXFCXX_BUILD_SHARED_LIBRARY`, `DXFCXX_BUILD_STATIC_LIBRARY` and `DXFCXX_BUILD_C_API` (all `ON`) choose the
+      libraries that are built and installed; the CMake package has the targets of those libraries only.
+    * `DXFCXX_INSTALL_DOCDIR` (`.` by default) sets the directory of the installed documents and licenses.
+* **\[MDAPI-749]\[C++]** Samples: Portals is updated to v0.7.0, and DXFeedCandleChartSample and
+  DXFeedTimeAndSalesSample have terminal twins.
+    * DXFeedCandleChartTuiSample draws the candles and the volume of a symbol in the terminal;
+      DXFeedTimeAndSalesTuiSample shows the latest trades in a table, the newest first. Both take the data from the
+      stores of their window samples.
+    * The candles have a time scale under them and the last candle above them; the volume is shown in the fixed-point
+      notation with the thousands separated (`47,184,000`).
+    * Optional arguments: the symbol (`AAPL` by default) and, for the candles, the period (`1m`, `5m`, `15m`,
+      `1h`, `1D`, `1W`) and `--ascii`. The trades are requested for the last hour; the second argument of
+      DXFeedTimeAndSalesTuiSample sets another period in hours.
+    * Both samples have input fields for the parameters (Symbol and Hours; Symbol and Period), applied on Enter;
+      Esc brings the applied value back. An invalid input is reported in the status line and keeps the
+      subscription. Tab moves the focus between
+      the fields and the table or the charts; q, Esc and, in the candle sample, 1-6 (period), `r` and `m`
+      (indicators) work while no field has the focus; Ctrl+C and F10 quit anywhere.
+    * DXFeedCandleChartTuiSample has two indicators, off by default, each in its own panel under the volume:
+      RSI(14) as bars from 50 and the histogram of MACD(12,26,9) as bars from zero. The captions show the newest
+      values: RSI with its zone and the range on the screen, the line, the signal and the histogram of MACD.
+    * Portals needs Windows or Linux and a C++23 toolchain: the terminal samples, MarketDepthModelSample included, are
+      skipped with a message in the configuration log elsewhere (Portals does not support macOS yet).
+    * MarketDepthModelSample works on the new version through the compatibility API of Portals as before.
+* **\[MDAPI-748]\[C++]** Added the experimental `TapeWriter` class and `TapeWriterSample`: QD tapes (text or binary)
+  written by the native tape writer of the SDK, without an endpoint, a publisher or a Graal isolate.
+    * `TapeWriter` owns the writer (move-only, closes it in the destructor), finds records and fields by name, writes a
+      record at a time (`beginRecord`, `setDouble`, `setWideDecimal`, `setString`, ..., `endRecord`, or `writeRecord`)
+      and ends batches (`endBatch`).
+    * The errors of the writer are exceptions that name the record or the field: `InvalidArgumentException` for a wrong
+      argument, `RuntimeException` for the rest.
+    * `TapeWriter::isAvailable()` tells whether the SDK library has the writer.
+    * The constructor throws `RuntimeException` for an address in a directory that does not exist.
+    * The API now needs the Graal Native SDK 3.20.0 or newer.
+* **\[MDAPI-745]\[C++]** Model: `IndexedEventModel` and `TimeSeriesEventModel`.
+    * `IndexedEventModel<E>` and `TimeSeriesEventModel<E>` are the `IndexedEventModel` and `TimeSeriesEventModel` of
+      dxFeed Java API over the Graal SDK: a model keeps the list of the events of one symbol in a consistent state
+      (the snapshot and transaction logic is handled by the model) and returns it as a copy with `getEventsList()`.
+    * The symbol, the size limit and, for the time series, the `fromTime` can be changed at any time, and the list is
+      rebuilt; `attach`, `detach`, `close` and `clear` work as in `OrderBookModel`.
+    * `IndexedEventModelListener<E>` and `TimeSeriesEventModelListener<E>` are called by the executor of the model once
+      for each change of the list, for example for a whole transaction; `setExecutor` and `getExecutor` choose the
+      executor (for example, `InPlaceExecutor`); errors of the listener go to `ErrorManager`.
+    * The difference from `IndexedTxModel` and `TimeSeriesTxModel`, which pass the events of every transaction to the
+      listener and do not keep a list, is described in the documentation of the classes. The change is additive.
+* **\[MDAPI-743]\[C++]** Model: `OrderBookModel` and `OrderBookModelSample`.
+    * `OrderBookModel` is the `OrderBookModel` of dxFeed Java API over the Graal SDK: it keeps the orders of all
+      scopes, shows those that `OrderBookModelFilter` allows (the seven filters, a more detailed scope hides a less
+      detailed one), applies the lot size, and returns the buy and sell orders as copies.
+    * `OrderBookModelListener` is called by the executor of the model after each change; `setExecutor` and
+      `getExecutor` choose the executor (for example, `InPlaceExecutor`); errors of the listener go to `ErrorManager`.
+    * `OrderBookModelSample` shows the book as two columns, BID and ASK (price, size, scope, exchange and source),
+      the best prices on top, redrawn in place in a terminal on every change (in colors, with a status line: the state
+      of the book, crossed prices highlighted, the order counts, the updates per second and the spread) and printed as
+      plain text otherwise. `--source` shows only the orders of the given sources (`REGIONAL` matches both
+      `REGIONAL_BID` and `REGIONAL_ASK`). Without an address it keeps publishing a changing book of all scopes to
+      `LOCAL_HUB`; it runs until Ctrl+C or `--duration`.
+    * The difference from `MarketDepthModel` is described in the documentation of both classes. The change is
+      additive.
+* **\[MDAPI-742]\[C++]** Added `InstrumentProfileWriter`: it writes instrument profiles to a file or to bytes in the
+  Instrument Profile Format.
+    * `InstrumentProfileWriter::writeToFile()` and `InstrumentProfileWriter::writeToBytes()` take a list of
+      `InstrumentProfile`; the format (plain, `.zip` or `.gz`) follows the name, as in Java, and
+      `InstrumentProfileReader` reads the data back with the custom fields.
+    * The new sample `IpfWriteSample` writes profiles to a file and reads them back.
+* **\[MDAPI-740]\[C++]** The `DailyCandle` event is supported, as in the Java, .NET, Go and Rust APIs.
+    * The new `DailyCandle` class has the fields of `Candle` and is marked deprecated in the documentation: use
+      `Candle`.
+    * `EventTypeEnum::DAILY_CANDLE` is available and is found by the name `DAILY_CANDLE`, by the class name
+      `DailyCandle` and by the SDK event class; a `DailyCandle` can be published and received through a
+      subscription and `getLastEvent`.
+    * `Candle` is no longer `final`: `DailyCandle` derives from it, so `is<Candle>()`, `sharedAs<Candle>()` and
+      `std::dynamic_pointer_cast<Candle>` accept a `DailyCandle` too; check `is<DailyCandle>()` to tell them apart.
+    * `EventTypeEnum::ALL` includes `DAILY_CANDLE`: a subscription to all types (also the `all` type of the tools)
+      receives `DailyCandle` events as well.
+* **\[MDAPI-707]\[C++]** Tools: NetTest hides the logins, passwords and tokens of the address and of the `-D` system
+  properties in the `--summary` file and in its messages on stderr, as Diagnose does.
+    * The `args`, `config.address`, `error` and `connectors[].address` fields of the summary and the error and warning
+      messages show `***` instead of the value of a login, user, password or token key and of `user:password@`;
+      the names and types of the fields stay the same.
+    * The rule of Diagnose also hides a value with blanks around `=` (`password = x`), a `-D` key without a dot
+      (`-Duser=x`) and a password with `//` or `=` in `user:password@` (`tls+me:pa//ss@host`).
+* **\[MDAPI-665]\[C++]** Added `LoginHandler` (experimental): a named source of the tokens of the connections that
+  answers the login requests of the servers from a C++ function and renews a token without a restart.
+    * `LoginHandler::create(function, initialToken)` makes a handler with a unique name; `address()` adds
+      `login=callback:<name>` to a QTP or dxLink address; `setToken()` replaces the current token.
+    * The function gets a `std::shared_ptr<LoginRequest>` and the reason of the server; the request is answered with
+      `complete(token)` or `fail(message)` within the call or later on another thread. A request dropped without an
+      answer is failed, as is the request of a function that throws (the exception goes to `ErrorManager`).
+    * The destructor of the handler clears the token and fails the pending requests; the function is not called after
+      it returns or after `dxfcpp::shutdown()`.
+    * Since SDK 3.20 an address with `[login=callback:<name>]` always selects the handler with that name (before, it
+      was a basic login of the user `callback`).
+    * Added `LoginHandlerSample` and the "Authentication" section of the README.
+* **\[MDAPI-215]\[C++]** Samples: DXFeedPriceLevelBookSample shows the price level book of a symbol in a window.
+    * Two tables list the bid and the ask levels (price and total size, the best price first) from the market-by-order
+      source of the symbol (`NTV` by default); the sizes are shown in the fixed-point notation with the thousands
+      separated.
+    * The symbol, the source, the depth and the aggregation period can be changed in the window. Optional arguments:
+      the symbol (`AAPL` by default) and the source.
+    * The book is the `PriceLevelBook` of the console PriceLevelBookSample. The notification of the book that is
+      scheduled when the book is closed is cancelled and does not touch the closed book; setting the aggregation
+      period to 0 sends the pending notification at once instead of dropping it.
+* **\[MDAPI-213]\[C++]** Samples: `DXFeedMarketDepthSample`, a window with the order book of a symbol.
+    * It is the twin of the Swing `DXFeedMarketDepth` of dxFeed Java API on `OrderBookModel`: the symbol field, the
+      description of the instrument from `Profile` and the tables of the bid and the ask orders with the exchange, the
+      market maker, the price, the size, the scope, the source and the time.
+    * The filter of the book and the lot size can be changed in the window; the book changes at once. The symbol is
+      `AAPL` at the start or the first argument of the command line.
+    * It is built with the other UI samples (Dear ImGui and GLFW) when their dependencies are found.
+* **\[MDAPI-39]\[C++]** Samples: DXFeedCandleChartSample draws the candles and the volume of a symbol in a Dear ImGui
+  and ImPlot window.
+    * The period is chosen in the window (1m, 5m, 15m, 1h, 1D, 1W); the symbol and the period make the candle symbol
+      (`AAPL{=15m}`), and a change of either subscribes again.
+    * A symbol that cannot be subscribed and a missing connection show a message in the status line of the window.
+    * The volume is shown in the fixed-point notation with the thousands separated (`47,184,000`).
+    * The UI samples share one scaffold (`samples/cpp/UI/common`).
+    * DXFeedCandleChartSample and DXFeedTimeAndSalesSample open with `AAPL` or with the symbol of their first argument.
+
 ## v9.1.0
 
 * **\[MDAPI-463]\[C]** **\[BREAKING]** The C API (`include/dxfeed_graal_c_api/api.h`) is a library of its own,
