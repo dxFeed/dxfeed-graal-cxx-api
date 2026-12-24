@@ -31,11 +31,11 @@ set(DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION "3.20.0")
 if (DXFEED_GRAAL_NATIVE_SDK_VERSION VERSION_LESS DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION)
     message(FATAL_ERROR "The dxFeed Graal C++ API needs the Graal Native SDK ${DXFEED_GRAAL_NATIVE_SDK_MINIMUM_VERSION} or newer, not ${DXFEED_GRAAL_NATIVE_SDK_VERSION}")
 endif ()
-set(FMTLIB_VERSION "12.1.0")
+set(FMTLIB_VERSION "12.2.1")
 set(BOOST_VERSION "1.93.0")
-set(UTFCPP_VERSION "3.2.3")
-set(DATE_VERSION "3.0.1")
-set(PROCESS_VERSION "3.0.1")
+set(UTFCPP_VERSION "5.0.1")
+set(DATE_VERSION "3.0.6")
+set(PROCESS_VERSION "3.0.2")
 set(CONSOLE_VERSION "1.0.1")
 set(PORTALS_VERSION "0.7.0")
 set(BITS_VERSION "1.0.0")
@@ -48,7 +48,7 @@ set(CPM_CMAKE_VERSION "v0.40.2")
 set(CONFIG_VERSION "1.0.3")
 
 # SHA-256 of the downloaded archives (URL_HASH): a changed or substituted archive fails the configuration.
-set(FMTLIB_SHA256 "695fd197fa5aff8fc67b5f2bbc110490a875cdf7a41686ac8512fb480fa8ada7")
+set(FMTLIB_SHA256 "870a49acec5bcdab236aeea834ebd7f0b8548a7d8cea33c996b6873a37f2d50c")
 set(BOOST_SHA256 "86e28244650fe9204838a7e74fd08e3a31ba4913cafe9cd9e4da30fa192646e5")
 set(GLFW_SHA256 "a133ddc3d3c66143eba9035621db8e0bcf34dba1ee9514a9e23e96afd39fd57a")
 set(IMGUI_SHA256 "e1c46d676c2bcb7ced847ba27f50553e33a19db97b3cadaec7f8be64449139f8")
@@ -557,7 +557,8 @@ else ()
         FetchContent_MakeAvailable(bits)
     endif ()
 
-    add_subdirectory(third_party/utfcpp-${UTFCPP_VERSION})
+    # utfcpp (header-only) has no option for its install rules: EXCLUDE_FROM_ALL keeps them out of our packages.
+    add_subdirectory(third_party/utfcpp-${UTFCPP_VERSION} EXCLUDE_FROM_ALL)
 
     set(FMT_INSTALL OFF)
 
@@ -582,6 +583,7 @@ else ()
 
     #set(BUILD_TZ_LIB ON)
     #set(USE_SYSTEM_TZ_DB ON)
+    set(ENABLE_DATE_INSTALL OFF)
     add_subdirectory(third_party/date-${DATE_VERSION})
 endif ()
 
