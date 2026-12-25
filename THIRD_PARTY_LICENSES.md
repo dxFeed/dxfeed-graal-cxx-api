@@ -18,12 +18,15 @@
    SPDX-License-Identifier: BSL-1.0
 9. CPM.cmake - https://github.com/cpm-cmake/CPM.cmake/blob/master/LICENSE  
    SPDX-License-Identifier: MIT
-10. Portals - https://github.com/ttldtor/portals/blob/v0.7.0/LICENSE.txt  
+10. Portals - https://github.com/ttldtor/portals/blob/v0.14.1/LICENSE.txt  
     SPDX-License-Identifier: BSL-1.0  
-    Bundled utf8proc (MIT, and the Unicode data license): https://github.com/ttldtor/portals/blob/v0.7.0/vendor/utf8proc/LICENSE.md  
-    Bundled Boost.PFR (BSL-1.0): https://github.com/ttldtor/portals/blob/v0.7.0/vendor/pfr/LICENSE_1_0.txt  
-    Bundled Lyra (BSL-1.0): https://github.com/ttldtor/portals/blob/v0.7.0/vendor/lyra/LICENSE.txt  
-    Bundled Monocypher (BSD-2-Clause or CC0-1.0): https://github.com/ttldtor/portals/blob/v0.7.0/vendor/monocypher/LICENCE.md
+    Bundled utf8proc (MIT, and the Unicode data license): https://github.com/ttldtor/portals/blob/v0.14.1/vendor/utf8proc/LICENSE.md  
+    Bundled Boost.PFR (BSL-1.0): https://github.com/ttldtor/portals/blob/v0.14.1/vendor/pfr/LICENSE_1_0.txt  
+    Bundled Lyra (BSL-1.0): https://github.com/ttldtor/portals/blob/v0.14.1/vendor/lyra/LICENSE.txt  
+    Bundled Monocypher (BSD-2-Clause or CC0-1.0): https://github.com/ttldtor/portals/blob/v0.14.1/vendor/monocypher/LICENCE.md  
+    Bundled Lexilla lexers and SciTE keyword data (HPND): https://github.com/ttldtor/portals/blob/v0.14.1/vendor/lexilla/generated/License.txt  
+    Bundled WHATWG Encoding indexes (BSD-3-Clause): https://github.com/ttldtor/portals/blob/v0.14.1/vendor/whatwg-encoding/LICENSE  
+    Bundled Textual palettes (MIT): https://github.com/ttldtor/portals/blob/v0.14.1/vendor/textual/LICENSE
 11. config - https://github.com/ttldtor/config/blob/default/LICENSE.txt  
     SPDX-License-Identifier: BSL-1.0
 12. nanobench - https://github.com/martinus/nanobench/blob/master/LICENSE  

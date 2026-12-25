@@ -1,0 +1,85 @@
+{
+  "upstream_lexilla": "https://github.com/ScintillaOrg/lexilla",
+  "lexilla_revision": "4f0cf899f01497e7f45ab4c5ffee1cdbf27f86b8",
+  "upstream_scite": "https://github.com/mirror/scite",
+  "scite_revision": "d166c05a44a7177c2771805267345d37adc1211f",
+  "description": "Generated language metadata, keyword facts and pinned numeric style names; catalogue presence is not runtime lexer qualification",
+  "license": {
+    "file": "LICENSE.txt",
+    "sha256": "45653c190d67fe92d12957b825438f1f512553b940958f154e3f831c7d12d579"
+  },
+  "incorporated_files": [
+    {
+      "path": "catalogue.inc",
+      "sha256": "564ea0b2aeccdd1f91ac78d277437b249b494de2cc67a0f437df3204a131bdab"
+    },
+    {
+      "path": "lexilla-LICENSE.txt",
+      "sha256": "ac32743bd464c837e481beae20df65a9207f84d3ff1912f6003000343e9c753d"
+    },
+    {
+      "path": "keyword-facts.json",
+      "sha256": "9a29664b567d645f078d58c70cc147cfe601bd890574c6ae7026ca7ffd06ce66"
+    }
+  ],
+  "scite_archive": {
+    "url": "https://codeload.github.com/mirror/scite/tar.gz/d166c05a44a7177c2771805267345d37adc1211f",
+    "sha256": "94aa97de3caf26b5a3aaeaa9f89dfe417798600c1b16b7881720995a09ed07e5"
+  },
+  "keyword_fact_sources": {
+    "d": "https://dlang.org/spec/lex.html#keywords",
+    "dart": [
+      "https://dart.dev/language/keywords",
+      "https://dart.dev/language/built-in-types"
+    ],
+    "julia": [
+      "https://docs.julialang.org/en/v1/base/base/#Keywords"
+    ],
+    "zig": [
+      "https://raw.githubusercontent.com/ziglang/zig/master/lib/std/zig/tokenizer.zig",
+      "https://ziglang.org/documentation/master/#Keyword-Reference"
+    ],
+    "nix": [
+      "https://nix.dev/manual/nix/2.33/language/identifiers"
+    ],
+    "gdscript": [
+      "https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_basics.html#keywords"
+    ],
+    "makefile": [
+      "https://www.gnu.org/software/make/manual/make.pdf#page=191"
+    ],
+    "tcmd": [
+      "https://github.com/ScintillaOrg/lexilla/blob/4f0cf899f01497e7f45ab4c5ffee1cdbf27f86b8/test/examples/tcmd/SciTE.properties"
+    ],
+    "gui4cli": [
+      "https://github.com/ScintillaOrg/lexilla/blob/4f0cf899f01497e7f45ab4c5ffee1cdbf27f86b8/test/examples/gui4cli/SciTE.properties"
+    ],
+    "abl": [
+      "https://github.com/ScintillaOrg/lexilla/blob/4f0cf899f01497e7f45ab4c5ffee1cdbf27f86b8/test/examples/progress/SciTE.properties"
+    ],
+    "raku": [
+      "https://docs.raku.org/language/variables"
+    ],
+    "tads3": [
+      "https://www.tads.org/t3doc/doc/sysman/proccode.htm",
+      "https://www.tads.org/t3doc/doc/sysman/except.htm"
+    ],
+    "stata": [
+      "https://www.stata.com/manuals/u28.pdf",
+      "https://www.stata.com/manuals17/dclear.pdf"
+    ],
+    "fcst": [
+      "https://www.fernhillsoftware.com/help/iec-61131/common-elements/program-unit/function-block.html"
+    ],
+    "pl/m": [
+      "https://www.bitsavers.org/pdf/intel/MDS3/9800466C_PLM-86_Programming_Manual_for_8080_8085-Based_Development_Systems_198302.pdf"
+    ],
+    "clarion": [
+      "https://www.clarion.help/doku.php?id=program_declare_a_program_.htm",
+      "https://www.clarion.help/doku.php?id=procedure_define_a_procedure_.htm"
+    ],
+    "powerbasic": [
+      "https://www.logosfoundation.org/instrum_gwr/rumo/datasheets/PowerBASIC%20Compiler%20for%20Windows%20v10.0.pdf"
+    ]
+  }
+}
