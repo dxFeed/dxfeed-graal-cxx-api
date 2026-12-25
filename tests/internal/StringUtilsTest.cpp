@@ -61,6 +61,46 @@ TEST_CASE("utf8to16() and utf16to8() convert the characters up to U+00FF as Lati
     CHECK(utf16to8(static_cast<std::int16_t>(0xFFFF)) == '\0');
 }
 
+TEST_CASE("utf16toUtf8String() converts a UTF-16 code unit, a surrogate alone gives an empty string") {
+    CHECK(utf16toUtf8String(std::int16_t{0}) == std::string(1, '\0'));
+    CHECK(utf16toUtf8String(std::int16_t{'Q'}) == "Q");
+    CHECK(utf16toUtf8String(std::int16_t{0xE9}) == "\xC3\xA9");       // U+00E9
+    CHECK(utf16toUtf8String(std::int16_t{0x20AC}) == "\xE2\x82\xAC"); // U+20AC
+
+    // The code units from 0x8000 are negative int16 values.
+    CHECK(utf16toUtf8String(static_cast<std::int16_t>(0x8000)) == "\xE8\x80\x80");
+    CHECK(utf16toUtf8String(static_cast<std::int16_t>(0xFFFF)) == "\xEF\xBF\xBF");
+
+    CHECK(utf16toUtf8String(static_cast<std::int16_t>(0xD800)).empty());
+    CHECK(utf16toUtf8String(static_cast<std::int16_t>(0xDBFF)).empty());
+    CHECK(utf16toUtf8String(static_cast<std::int16_t>(0xDC00)).empty());
+    CHECK(utf16toUtf8String(static_cast<std::int16_t>(0xDFFF)).empty());
+}
+
+TEST_CASE("utf16toUtf8String() converts a UTF-16 string, invalid UTF-16 gives an empty string") {
+    // The overloads for std::u16string and for the code units as int16 values give the same.
+    const auto convert = [](const std::u16string &string) {
+        const auto result = utf16toUtf8String(string);
+
+        CHECK(utf16toUtf8String(std::vector<std::int16_t>(string.begin(), string.end())) == result);
+
+        return result;
+    };
+
+    CHECK(convert({}).empty());
+    CHECK(convert({u'A', 0x20AC, u'z'}) == "A\xE2\x82\xACz");
+    CHECK(convert({0xD83D, 0xDE00}) == "\xF0\x9F\x98\x80");            // U+1F600
+    CHECK(convert({0xD800, 0xDC00}) == "\xF0\x90\x80\x80");            // U+10000
+    CHECK(convert({u'a', 0xDBFF, 0xDFFF, u'b'}) == "a\xF4\x8F\xBF\xBF" // U+10FFFF
+                                                   "b");
+
+    CHECK(convert({u'a', 0xD83D}).empty());                 // a lead surrogate at the end
+    CHECK(convert({u'a', 0xD83D, u'b'}).empty());           // a lead surrogate before an ordinary character
+    CHECK(convert({u'a', 0xD83D, 0xD83D, 0xDE00}).empty()); // two lead surrogates
+    CHECK(convert({u'a', 0xDE00, u'b'}).empty());           // a trail surrogate alone
+    CHECK(convert({0xDE00, 0xD83D}).empty());               // the surrogates of a pair swapped
+}
+
 namespace {
 
 using Arguments = std::vector<std::string>;

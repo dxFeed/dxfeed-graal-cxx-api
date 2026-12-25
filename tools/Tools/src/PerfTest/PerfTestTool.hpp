@@ -89,17 +89,15 @@ struct PerfTestTool {
             const auto isolate = getIsolateStatistics();
 
             if (dumpCsv_) {
-                fmt::println("{},{},{},{},{:.3f},{:.3f},{:.2f},{:.2f},{},{},{},{},{},{:%H:%M:%S},{}",
-                             formatTimeStampFast(now()), formatDouble(eventsPerSecond),
-                             formatDouble(listenerCallsPerSecond),
-                             formatDouble(eventsPerSecond / listenerCallsPerSecond), currentMemoryUsage,
-                             peakMemoryUsage_, currentCpuUsage * 100.0, peakCpuUsage_ * 100.0,
-                             formatHeapMBytes(isolate.heapUsedBytes, "", ""),
-                             formatRuntimeValue(isolate.youngGcCount, "", ""),
-                             formatRuntimeValue(isolate.fullGcCount, "", ""),
-                             formatRuntimeValue(isolate.youngGcTimeMs, "", ""),
-                             formatRuntimeValue(isolate.fullGcTimeMs, "", ""), runningDiff_.elapsed(),
-                             ApiContext::getInstance().getManager<MetricsManager>()->getAsI64("Entity.Event").value);
+                fmt::print(
+                    "{},{},{},{},{:.3f},{:.3f},{:.2f},{:.2f},{},{},{},{},{},{:%H:%M:%S},{}\n",
+                    formatTimeStampFast(now()), formatDouble(eventsPerSecond), formatDouble(listenerCallsPerSecond),
+                    formatDouble(eventsPerSecond / listenerCallsPerSecond), currentMemoryUsage, peakMemoryUsage_,
+                    currentCpuUsage * 100.0, peakCpuUsage_ * 100.0, formatHeapMBytes(isolate.heapUsedBytes, "", ""),
+                    formatRuntimeValue(isolate.youngGcCount, "", ""), formatRuntimeValue(isolate.fullGcCount, "", ""),
+                    formatRuntimeValue(isolate.youngGcTimeMs, "", ""), formatRuntimeValue(isolate.fullGcTimeMs, "", ""),
+                    runningDiff_.elapsed(),
+                    ApiContext::getInstance().getManager<MetricsManager>()->getAsI64("Entity.Event").value);
             } else {
                 fmt::print("\n{}\n", Platform::getPlatformInfo());
                 std::cout << "----------------------------------------------------\n";
@@ -315,7 +313,7 @@ struct PerfTestTool {
             System::setProperties(parsedProperties);
 
             if (dumpCsv) {
-                fmt::println("{}", Diagnostic::getCsvHeader());
+                fmt::print("{}\n", Diagnostic::getCsvHeader());
             }
 
             auto [parsedTypes, unknownTypes] = CmdArgsUtils::parseTypes(args.types);

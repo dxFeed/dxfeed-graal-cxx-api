@@ -1,0 +1,119 @@
+# Copyright (c) 2026 ttldtor.
+# SPDX-License-Identifier: BSL-1.0
+
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        config:
+          - name: win2022-x64-vs2022
+            image: windows-2022
+            os: windows
+            cores: 4
+            cc: 'cl'
+            cxx: 'cl'
+          - name: win11-aarch64-vs2022
+            image: windows-11-arm
+            os: windows
+            cores: 4
+            cc: 'cl'
+            cxx: 'cl'
+          - name: win2025-x64-vs2026
+            image: windows-2025-vs2026
+            os: windows
+            cores: 4
+            cc: 'cl'
+            cxx: 'cl'
+          - name: win11-aarch64-vs2026
+            image: windows-11-vs2026-arm
+            os: windows
+            cores: 4
+            cc: 'cl'
+            cxx: 'cl'
+          - name: ubuntu-24.04-x64-gcc
+            image: ubuntu-24.04
+            os: linux
+            cores: 4
+            cc: 'gcc'
+            cxx: 'g++'
+          - name: ubuntu-24.04-aarch64-gcc
+            image: ubuntu-24.04-arm
+            os: linux
+            cores: 4
+            cc: 'gcc'
+            cxx: 'g++'
+          - name: ubuntu-24.04-x64-clang
+            image: ubuntu-24.04
+            os: linux
+            cores: 4
+            cc: 'clang'
+            cxx: 'clang++'
+          - name: ubuntu-24.04-aarch64-clang
+            image: ubuntu-24.04-arm
+            os: linux
+            cores: 4
+            cc: 'clang'
+            cxx: 'clang++'
+          - name: macos-15-x64
+            image: macos-15-intel
+            os: macos
+            cores: 4
+            xcode: '16.4'
+            cc: 'clang'
+            cxx: 'clang++'
+          - name: macos-15-aarch64
+            image: macos-15
+            os: macos
+            cores: 3
+            xcode: '16.4'
+            cc: 'clang'
+            cxx: 'clang++'
+        buildType: [ Release ]
+    name: "${{ matrix.config.name }}-${{matrix.buildType}}"
+    runs-on: ${{ matrix.config.image }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Select Xcode version
+        if: ${{ contains(matrix.config.os, 'mac') }}
+        run: sudo xcode-select -s '/Applications/Xcode_${{matrix.config.xcode}}.app/Contents/Developer'
+
+      - name: Prepare build
+        run: |
+          ls
+          mkdir ${{github.workspace}}/build    
+
+      - name: Configure CMake
+        if: ${{ contains(matrix.config.os, 'mac') }}
+        run: >
+          cmake -B ${{github.workspace}}/build
+          -DCMAKE_BUILD_TYPE=${{matrix.buildType}}
+          -DCMAKE_C_COMPILER=${{matrix.config.cc}}
+          -DCMAKE_CXX_COMPILER=${{matrix.config.cxx}}
+
+      - name: Configure CMake
+        if: ${{ contains(matrix.config.os, 'linux') }}
+        run: >
+          cmake -B ${{github.workspace}}/build
+          -DCMAKE_BUILD_TYPE=${{matrix.buildType}}
+          -DCMAKE_C_COMPILER=${{matrix.config.cc}}
+          -DCMAKE_CXX_COMPILER=${{matrix.config.cxx}}
+
+      - name: Configure CMake
+        if: ${{ contains(matrix.config.os, 'win') }}
+        run: >
+          cmake -B ${{github.workspace}}/build
+          -DCMAKE_BUILD_TYPE=${{matrix.buildType}}
+
+      - name: Build
+        run: cmake --build ${{github.workspace}}/build --config ${{matrix.buildType}} --parallel ${{matrix.config.cores}}
+
+      - name: Test
+        run: ctest --test-dir ${{github.workspace}}/build --build-config ${{matrix.buildType}} --output-on-failure

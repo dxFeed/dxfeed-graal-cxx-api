@@ -4,7 +4,7 @@
    SPDX-License-Identifier: BSL-1.0
 2. utfcpp - https://github.com/nemtrif/utfcpp/blob/master/LICENSE  
    SPDX-License-Identifier: BSL-1.0
-3. fmt - https://github.com/fmtlib/fmt/blob/master/LICENSE.rst  
+3. fmt - https://github.com/fmtlib/fmt/blob/master/LICENSE  
    SPDX-License-Identifier: MIT
 4. doctest - https://github.com/doctest/doctest/blob/master/LICENSE.txt  
    SPDX-License-Identifier: MIT

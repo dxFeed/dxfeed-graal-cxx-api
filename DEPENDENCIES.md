@@ -6,15 +6,15 @@
   - [Bundles](https://dxfeed.jfrog.io/artifactory/maven-open/com/dxfeed/graal-native-sdk/) 
 - \[opt] [Boost](https://github.com/boostorg/boost) v1.93.0
   - Boost.Stacktrace 1.0
-- [utfcpp](https://github.com/nemtrif/utfcpp) v3.2.3
-- [fmt](https://github.com/fmtlib/fmt) v12.1.0
+- [utfcpp](https://github.com/nemtrif/utfcpp) v5.0.1
+- [fmt](https://github.com/fmtlib/fmt) v12.2.1
 - [GLFW](https://github.com/glfw/glfw) v3.5.1 (UI Samples)
 - [Dear ImGui](https://github.com/ocornut/imgui) v1.93.1 (UI Samples)
 - [ImPlot](https://github.com/epezent/implot) v1.1 (UI Samples: DXFeedCandleChartSample)
 - [doctest](https://github.com/doctest/doctest) v2.4.11 (Tests)
 - [range-v3](https://github.com/ericniebler/range-v3) v0.12
-- [date](https://github.com/HowardHinnant/date) v3.0.1
-- [Process](https://github.com/ttldtor/Process) v3.0.1 (Tools)
+- [date](https://github.com/HowardHinnant/date) v3.0.6
+- [Process](https://github.com/ttldtor/Process) v3.0.2 (Tools)
 - [Console](https://github.com/ttldtor/Console) v1.0.1 (Tools)
 - [CPM.cmake](https://github.com/cpm-cmake/CPM.cmake) v0.40.2
 - [bits](https://github.com/ttldtor/bits) v1.0.0 (header-only, private: not installed)
