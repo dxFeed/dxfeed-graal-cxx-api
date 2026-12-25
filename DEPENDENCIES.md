@@ -8,7 +8,7 @@
   - Boost.Stacktrace 1.0
 - [utfcpp](https://github.com/nemtrif/utfcpp) v5.0.1
 - [fmt](https://github.com/fmtlib/fmt) v12.2.1
-- [GLFW](https://github.com/glfw/glfw) v3.4 (UI Samples)
+- [GLFW](https://github.com/glfw/glfw) v3.5.1 (UI Samples)
 - [Dear ImGui](https://github.com/ocornut/imgui) v1.93.1 (UI Samples)
 - [ImPlot](https://github.com/epezent/implot) v1.1 (UI Samples: DXFeedCandleChartSample)
 - [doctest](https://github.com/doctest/doctest) v2.4.11 (Tests)
