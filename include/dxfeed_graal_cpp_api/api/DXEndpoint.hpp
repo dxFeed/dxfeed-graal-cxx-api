@@ -139,7 +139,8 @@ struct OnDemandService;
  * Default properties are loaded from the "dxfeed.properties" or "dxpublisher.properties" file depending on
  * the @ref Role "role" of the created endpoint. "dxfeed.properties" is used for @ref Role::FEED "FEED" and
  * @ref Role::ON_DEMAND_FEED "ON_DEMAND_FEED", "dxpublisher.properties" is used for @ref Role::PUBLISHER "PUBLISHER".
- * @ref Role::STREAM_FEED "STREAM_FEED" and @ref Role::LOCAL_HUB "LOCAL_HUB" do not support the properties file.
+ * @ref Role::STREAM_FEED "STREAM_FEED", @ref Role::STREAM_PUBLISHER "STREAM_PUBLISHER" and
+ * @ref Role::LOCAL_HUB "LOCAL_HUB" do not support the properties file.
  *
  * The location of this file can be specified using
  * @ref Builder::withProperty(StringParam, StringParam) "withProperty"(::DXFEED_PROPERTIES_PROPERTY, path)

@@ -91,6 +91,10 @@ constinit const OrderSource OrderSource::BOSS(ConstString::Literal{"BOSS"}, PUB_
 constinit const OrderSource OrderSource::boss(ConstString::Literal{"boss"}, PUB_ORDER);
 constinit const OrderSource OrderSource::NEO(ConstString::Literal{"NEO"}, PUB_ORDER);
 constinit const OrderSource OrderSource::neo(ConstString::Literal{"neo"}, PUB_ORDER);
+constinit const OrderSource OrderSource::TSX(ConstString::Literal{"TSX"}, PUB_ORDER | FULL_ORDER_BOOK);
+constinit const OrderSource OrderSource::tsx(ConstString::Literal{"tsx"}, PUB_ORDER);
+constinit const OrderSource OrderSource::TSXV(ConstString::Literal{"TSXV"}, PUB_ORDER | FULL_ORDER_BOOK);
+constinit const OrderSource OrderSource::tsxv(ConstString::Literal{"tsxv"}, PUB_ORDER);
 
 namespace {
 
@@ -116,7 +120,8 @@ constinit const std::array PREDEFINED{
     std::cref(OrderSource::NUAM),          std::cref(OrderSource::nuam),          std::cref(OrderSource::MOON),
     std::cref(OrderSource::moon),          std::cref(OrderSource::OTCM),          std::cref(OrderSource::otcm),
     std::cref(OrderSource::BOSS),          std::cref(OrderSource::boss),          std::cref(OrderSource::NEO),
-    std::cref(OrderSource::neo),
+    std::cref(OrderSource::neo),           std::cref(OrderSource::TSX),           std::cref(OrderSource::tsx),
+    std::cref(OrderSource::TSXV),          std::cref(OrderSource::tsxv),
 };
 
 } // namespace
@@ -257,6 +262,14 @@ struct OrderSource::PredefinedSources {
         {"NEO", NEO},
         {composeId("neo"), neo},
         {"neo", neo},
+        {composeId("TSX"), TSX},
+        {"TSX", TSX},
+        {composeId("tsx"), tsx},
+        {"tsx", tsx},
+        {composeId("TSXV"), TSXV},
+        {"TSXV", TSXV},
+        {composeId("tsxv"), tsxv},
+        {"tsxv", tsxv},
     });
 
     static_assert(ENTRIES.size() == 2 * std::tuple_size_v<decltype(PREDEFINED)>);

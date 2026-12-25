@@ -1811,6 +1811,8 @@ dxfcpp::v9::OrderSource::REGIONAL
 dxfcpp::v9::OrderSource::REGIONAL_ASK
 dxfcpp::v9::OrderSource::REGIONAL_BID
 dxfcpp::v9::OrderSource::SMFE
+dxfcpp::v9::OrderSource::TSX
+dxfcpp::v9::OrderSource::TSXV
 dxfcpp::v9::OrderSource::XEUR
 dxfcpp::v9::OrderSource::XNFI
 dxfcpp::v9::OrderSource::arca
@@ -1840,6 +1842,8 @@ dxfcpp::v9::OrderSource::publishable(dxfcpp::v9::EventTypeEnum const&)
 dxfcpp::v9::OrderSource::publishableByFlag(unsigned int)
 dxfcpp::v9::OrderSource::smfe
 dxfcpp::v9::OrderSource::throwInvalidName(char const*)
+dxfcpp::v9::OrderSource::tsx
+dxfcpp::v9::OrderSource::tsxv
 dxfcpp::v9::OrderSource::valueOf(dxfcpp::v9::StringParam)
 dxfcpp::v9::OrderSource::valueOf(int)
 dxfcpp::v9::OrderSource::xeur

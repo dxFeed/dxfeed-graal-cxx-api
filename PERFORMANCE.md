@@ -35,20 +35,24 @@ variant of the SDK (−21 % CPU per event), then a little from the allocator (~2
 
 ## The variant of the Graal Native SDK
 
-The SDK built with the `-O3` optimization level is faster on both sides. The CMake option
-`DXFCXX_GRAAL_NATIVE_SDK_VARIANT=oracle` takes such a build from the SDK release (see
-[Graal Native SDK variants](HOW_TO_BUILD.md#graal-native-sdk-variants) for the platforms, the limits and the license).
-The same `Tools.exe` with the library of each variant, three alternated rounds, medians:
+The SDK built with the `-O3` optimization level is faster on both sides. Since the SDK 3.21.0 the regular library (`ce`,
+the default) is such a build. The CMake option `DXFCXX_GRAAL_NATIVE_SDK_VARIANT=oracle` takes a build of Oracle GraalVM
+from the SDK release (see [Graal Native SDK variants](HOW_TO_BUILD.md#graal-native-sdk-variants) for the platforms, the
+limits and the license).
 
-| Measured value               | `ce` (the default) | `oracle`        |
+The numbers below are of the SDK 3.19.0, whose `ce` was built with `-O2`, so they do not tell the difference between
+the variants of 3.21.0. The same `Tools.exe` with the library of each variant, three alternated rounds, medians:
+
+| Measured value               | `ce` (`-O2`)       | `oracle`        |
 |------------------------------|--------------------|-----------------|
 | Producer, events per second  | 1.38M              | 1.70M (+22 %)   |
 | Producer, `publishEvents` per event | 718 ns      | 584 ns          |
 | Consumer, CPU per event      | 1805 ns            | 1451 ns (−21 %) |
 | Consumer, latency p50        | ~450 µs            | ~340 µs         |
 
-The library of the SDK is larger: `DxFeedGraalNativeSdk.dll` of 3.19.0 is 99 MB instead of 56 MB. The rate of the
-consumer did not change (~0.8M events per second for both): there the producer and the connection were the limit.
+The library built with `-O3` is larger: `DxFeedGraalNativeSdk.dll` of 3.19.0 was 56 MB (`ce`) and 99 MB (`oracle`), that
+of 3.21.0 is 94 MB (`ce`). The rate of the consumer did not change (~0.8M events per second for both): there the
+producer and the connection were the limit.
 
 ## Publishing
 
