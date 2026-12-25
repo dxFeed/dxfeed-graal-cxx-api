@@ -1,0 +1,154 @@
+// Scintilla source code edit control
+/** @file OptionSet.h
+ ** Manage descriptive information about an options struct for a lexer.
+ ** Hold the names, positions, and descriptions of boolean, integer and string options and
+ ** allow setting options and retrieving metadata about the options.
+ **/
+// Copyright 2010 by Neil Hodgson <neilh@scintilla.org>
+// The License.txt file describes the conditions under which this software may be distributed.
+
+#ifndef OPTIONSET_H
+#define OPTIONSET_H
+
+namespace portals_code_lexilla {
+
+portals::detail::CodeString JoinWordListDescriptions(const char *const wordListDescriptions[]);
+
+bool SetOptionValue(bool &b, const char *val);
+bool SetOptionValue(int &i, const char *val);
+bool SetOptionValue(portals::detail::CodeString &s, const char *val);
+
+// Allow OptionSet<T> to be called without knowing T
+struct OptionSetInterface {
+	[[nodiscard]] virtual const char *PropertyNames() const noexcept = 0;
+	[[nodiscard]] virtual int PropertyType(const char *name) const = 0;
+	[[nodiscard]] virtual const char *DescribeProperty(const char *name) const = 0;
+	[[nodiscard]] virtual const char *PropertyGet(const char *name) const = 0;
+	[[nodiscard]] virtual const char *DescribeWordListSets() const noexcept = 0;
+};
+
+template <typename T>
+class OptionSet : public OptionSetInterface {
+	using Target = T;
+	using plcob = bool T::*;
+	using plcoi = int T::*;
+	using plcos = portals::detail::CodeString T::*;
+	struct Option {
+		int opType;
+		union {
+			plcob pb;
+			plcoi pi;
+			plcos ps;
+		};
+		portals::detail::CodeString value;
+		portals::detail::CodeString description;
+		Option() :
+			opType(SC_TYPE_BOOLEAN), pb(nullptr) {
+		}
+		explicit Option(plcob pb_, std::string_view description_="") :
+			opType(SC_TYPE_BOOLEAN), pb(pb_), description(description_) {
+		}
+		Option(plcoi pi_, std::string_view description_) :
+			opType(SC_TYPE_INTEGER), pi(pi_), description(description_) {
+		}
+		Option(plcos ps_, std::string_view description_) :
+			opType(SC_TYPE_STRING), ps(ps_), description(description_) {
+		}
+		bool Set(T *base, const char *val) {
+			value = val;
+			switch (opType) {
+			case SC_TYPE_BOOLEAN:
+				return SetOptionValue((*base).*pb, val);
+			case SC_TYPE_INTEGER:
+				return SetOptionValue((*base).*pi, val);
+			case SC_TYPE_STRING:
+				return SetOptionValue((*base).*ps, val);
+			default:
+				break;
+			}
+			return false;
+		}
+		[[nodiscard]] const char *Get() const noexcept {
+			return value.c_str();
+		}
+	};
+	using OptionMap = portals::detail::CodeMap<portals::detail::CodeString, Option, std::less<>> ;
+	OptionMap nameToDef;
+	portals::detail::CodeString names;
+	portals::detail::CodeString wordLists;
+
+	void AppendName(const char *name) {
+		if (!names.empty())
+			names += "\n";
+		names += name;
+	}
+public:
+	virtual ~OptionSet() = default;
+
+	void DefineProperty(const char *name, plcob pb, std::string_view description="") {
+		nameToDef[name] = Option(pb, description);
+		AppendName(name);
+	}
+	void DefineProperty(const char *name, plcoi pi, std::string_view description="") {
+		nameToDef[name] = Option(pi, description);
+		AppendName(name);
+	}
+	void DefineProperty(const char *name, plcos ps, std::string_view description="") {
+		nameToDef[name] = Option(ps, description);
+		AppendName(name);
+	}
+	template <typename E>
+	void DefineProperty(const char *name, E T::*pe, std::string_view description="") {
+		static_assert(std::is_enum_v<E>);
+		plcoi pi {};
+		static_assert(sizeof(pe) == sizeof(pi));
+		memcpy(&pi, &pe, sizeof(pe));
+		nameToDef[name] = Option(pi, description);
+		AppendName(name);
+	}
+	[[nodiscard]] const char *PropertyNames() const noexcept final {
+		return names.c_str();
+	}
+	[[nodiscard]] int PropertyType(const char *name) const final {
+		typename OptionMap::const_iterator const it = nameToDef.find(name);
+		if (it != nameToDef.end()) {
+			return it->second.opType;
+		}
+		return SC_TYPE_BOOLEAN;
+	}
+	[[nodiscard]] const char *DescribeProperty(const char *name) const final {
+		typename OptionMap::const_iterator const it = nameToDef.find(name);
+		if (it != nameToDef.end()) {
+			return it->second.description.c_str();
+		}
+		return "";
+	}
+
+	bool PropertySet(T *base, const char *name, const char *val) {
+		typename OptionMap::iterator const it = nameToDef.find(name);
+		if (it != nameToDef.end()) {
+			return it->second.Set(base, val);
+		}
+		return false;
+	}
+
+	[[nodiscard]] const char *PropertyGet(const char *name) const final {
+		typename OptionMap::const_iterator const it = nameToDef.find(name);
+		if (it != nameToDef.end()) {
+			return it->second.Get();
+		}
+		return nullptr;
+	}
+
+	void DefineWordListSets(const char * const wordListDescriptions[]) {
+		wordLists = JoinWordListDescriptions(wordListDescriptions);
+	}
+
+	[[nodiscard]] const char *DescribeWordListSets() const noexcept final {
+		return wordLists.c_str();
+	}
+};
+
+}
+
+#endif

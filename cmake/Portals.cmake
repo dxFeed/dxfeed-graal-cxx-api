@@ -58,12 +58,13 @@ function(dxfcxx_add_portals result_var)
     else ()
         CPMAddPackage(NAME portals
                 GITHUB_REPOSITORY ttldtor/portals
-                GIT_TAG 45195bc07ed9deacb28a05df3d2abde59efd871b # v0.7.0
+                GIT_TAG d2b401e3f05fe512265080b25348b899aa3f49d2 # v0.14.1
                 EXCLUDE_FROM_ALL YES)
     endif ()
 
     if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR (CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC"))
         SetupStaticRuntimeMSVC(portals_core ${DXFCXX_LINK_STATIC_RUNTIME} ${DXFCXX_NODEFAULTLIB})
+        SetupStaticRuntimeMSVC(portals_code_lexers ${DXFCXX_LINK_STATIC_RUNTIME} ${DXFCXX_NODEFAULTLIB})
         SetupStaticRuntimeMSVC(portals_utf8proc ${DXFCXX_LINK_STATIC_RUNTIME} ${DXFCXX_NODEFAULTLIB})
     endif ()
 

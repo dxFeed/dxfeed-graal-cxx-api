@@ -27,7 +27,7 @@ if (DXFCXX_BUILD_BENCHMARKS)
     FetchContent_Declare(
             nanobench
             GIT_REPOSITORY https://github.com/martinus/nanobench.git
-            GIT_TAG a5a50c2b33eea2ff1fcb355cacdface43eb42b25 # v4.3.11
+            GIT_TAG d01770493c9a1df6a3cd7134c6e753ae5b228c68 # v4.7.0
     )
     FetchContent_MakeAvailable(nanobench)
     dxfcxx_system_includes(nanobench)

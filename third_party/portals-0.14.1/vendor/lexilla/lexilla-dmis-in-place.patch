@@ -1,0 +1,18 @@
+--- a/lexers/LexDMIS.cxx
++++ b/lexers/LexDMIS.cxx
+@@ -252,13 +252,8 @@
+ 					char tmpStr[MAX_STR_LEN];
+ 					memset(tmpStr, 0, MAX_STR_LEN*sizeof(char));
+ 					scCTX.GetCurrent(tmpStr, (MAX_STR_LEN-1));
+-					// The following strncpy is copying from a string back onto itself which is weird and causes warnings
+-					// but is harmless so turn off the warning
+-#if defined(__GNUC__) && !defined(__clang__)
+-// Disable warning for strncpy
+-#pragma GCC diagnostic ignored "-Wrestrict"
+-#endif
+-					strncpy(tmpStr, this->UpperCase(tmpStr), (MAX_STR_LEN-1));
++					// UpperCase updates tmpStr in place; do not copy overlapping ranges.
++					this->UpperCase(tmpStr);
+ 
+ 					if (this->m_minorWords.InList(tmpStr)) {
+ 						scCTX.ChangeState(SCE_DMIS_MINORWORD);

@@ -1,0 +1,2919 @@
+{
+  "archiveSha256": "00f322c3240b709e8c123866acc9d9c421fb56744f8eba821b290116cd686a4c",
+  "dmisPatch": {
+    "appliedHunks": 1,
+    "file": "lexilla-dmis-in-place.patch",
+    "sha256": "2bf4acbda67a311dfc59c3bfea2a2031a41e0706d035f134cb08a24eb1d3ee1c"
+  },
+  "excludedInputs": [
+    {
+      "path": "lexlib/CatalogueModules.h",
+      "reason": "excluded from generated copy; fixed generated module table avoids Lexilla.cxx/CatalogueModules dynamic catalogue",
+      "sha256": "4d5f8246b7f59d254c36acc370860d23cb5ac6395efc0da89e11e528331b8739"
+    },
+    {
+      "path": "src/Lexilla.cxx",
+      "reason": "excluded from generated copy; fixed generated module table avoids Lexilla.cxx/CatalogueModules dynamic catalogue",
+      "sha256": "1156f345faaf22e089fab06ccafbdb063949abd8b5347075989dbcfb7b6924a9"
+    }
+  ],
+  "expectedModuleCount": 139,
+  "generatedFiles": [
+    {
+      "path": "License.txt",
+      "sha256": "ac32743bd464c837e481beae20df65a9207f84d3ff1912f6003000343e9c753d"
+    },
+    {
+      "path": "lexers/LexA68k.cxx",
+      "sha256": "840de8d0a7910c764d3d9eb867c57589908d809b7d45b8746848c28ff4abbd8f"
+    },
+    {
+      "path": "lexers/LexAPDL.cxx",
+      "sha256": "62b3b51694d3e3024e536c4b60b15884ef08f0ba5ccb98c237ebd0ba309566fd"
+    },
+    {
+      "path": "lexers/LexASY.cxx",
+      "sha256": "f586a48288b0990c47b010b0424c041535de040871c56488aca59c99401b3af0"
+    },
+    {
+      "path": "lexers/LexAU3.cxx",
+      "sha256": "aa4f8156d4f89d94cbe99d0bb36281178963da0b07702d1fbe45088622dc1bfb"
+    },
+    {
+      "path": "lexers/LexAVE.cxx",
+      "sha256": "370f7d5b43bef392fa44e0011f437059ab0ee6e7a80a30db40fa1c1506ebd824"
+    },
+    {
+      "path": "lexers/LexAVS.cxx",
+      "sha256": "84c95a59a3ce6098d90286d8e0e058fcac6b154a62244ec2f22380f5a26d6b56"
+    },
+    {
+      "path": "lexers/LexAbaqus.cxx",
+      "sha256": "9dfdbe23b409292eee3cec550296e847d39dfbe574e69327bae87d0c341e2308"
+    },
+    {
+      "path": "lexers/LexAda.cxx",
+      "sha256": "b76370d8a598d5cca4d948637e23dffbee992aedeb709a7d37cfe8a8ae3b4b08"
+    },
+    {
+      "path": "lexers/LexAsciidoc.cxx",
+      "sha256": "9c87ce1444957d479d291bb5bdc7edbea2c7fec998f13ef5b1a2dd80a224cc62"
+    },
+    {
+      "path": "lexers/LexAsm.cxx",
+      "sha256": "7aac7aeddd3cc2d96ace1344c3a5c130eaef4ef58ff4dbf46d24c831cc5b71d4"
+    },
+    {
+      "path": "lexers/LexAsn1.cxx",
+      "sha256": "d3c184e9a86a2807cc7596b103938a223d78b1fb1f3b03a3fb19ecfa29b4270e"
+    },
+    {
+      "path": "lexers/LexBaan.cxx",
+      "sha256": "f3d2db0ea57cd4fc1158e9dea2ad26cd9e86ed7980633f6297159c6d7e8e4b83"
+    },
+    {
+      "path": "lexers/LexBash.cxx",
+      "sha256": "9bbf6384881ad71ab3766799185024034e110324489bbc66e4b9f4aef88caa04"
+    },
+    {
+      "path": "lexers/LexBasic.cxx",
+      "sha256": "47e13689cd0cb67950ac4eb835268026aa6583d1b2f41450c775782049a6ba35"
+    },
+    {
+      "path": "lexers/LexBatch.cxx",
+      "sha256": "b8172db01ded98f6fb3a632f41fd7dd6ea02d72ad120931dc1ac90b8cdaa8ca3"
+    },
+    {
+      "path": "lexers/LexBibTeX.cxx",
+      "sha256": "5e70ad108a25c233b34afafd73beb62651ca9285572ad99f488bbb7678448b66"
+    },
+    {
+      "path": "lexers/LexBullant.cxx",
+      "sha256": "ce56fb81a4ac27b2f93be47f9eb1da1978d612bd925db6086c4194dfdc1f8c7f"
+    },
+    {
+      "path": "lexers/LexCIL.cxx",
+      "sha256": "2ac1397ae49fedbc3760c03250cc59e61942e5c3bba65845370c92e08a4d4dd3"
+    },
+    {
+      "path": "lexers/LexCLW.cxx",
+      "sha256": "43e802a35771f587c6760a784ffa7c0e682c28124c19d4993bbee9293beb9982"
+    },
+    {
+      "path": "lexers/LexCOBOL.cxx",
+      "sha256": "128590bbc252705d30a48f2d1389e3c723f7f4d148dc1d87b2e3e79bc4d0ea08"
+    },
+    {
+      "path": "lexers/LexCPP.cxx",
+      "sha256": "26e1fa8e75ab4ffa065b1c523a6fd36e62d5dd12322d367909c186ec5f4a6a45"
+    },
+    {
+      "path": "lexers/LexCSS.cxx",
+      "sha256": "9398ae071b8ff8887570d4bb5d3595d229e662d27a0f85fc83da10bebfb73356"
+    },
+    {
+      "path": "lexers/LexCaml.cxx",
+      "sha256": "155c4afd341652fb72a3ae93559c2102c55e61bad36a17b5a3fc8331d09fa8d1"
+    },
+    {
+      "path": "lexers/LexCmake.cxx",
+      "sha256": "b9b6e24afa2b527141de67c687967a80c6a7f02efcc14e8f31c1053d599fa42b"
+    },
+    {
+      "path": "lexers/LexCoffeeScript.cxx",
+      "sha256": "527d6da9aa8eda0b3a76a88be248e967b6c8dd026a245c1fc8794184479355db"
+    },
+    {
+      "path": "lexers/LexConf.cxx",
+      "sha256": "fdd3f9319a3a6d81d22eb01c2439d949376c9e0da42a1313b2519b367235b6ff"
+    },
+    {
+      "path": "lexers/LexCrontab.cxx",
+      "sha256": "a929819983dfdc37dcad0b5010bc775be43ff820ed3530dc8bd59eedf9b89847"
+    },
+    {
+      "path": "lexers/LexCsound.cxx",
+      "sha256": "b2f29580082c71302f7926e1be769df7fcbbc38cad577288609a4d141bcd2b34"
+    },
+    {
+      "path": "lexers/LexD.cxx",
+      "sha256": "38657fcafddf6a9b02a661bfdd702dcea429ce60222f0fb6fa4c41f8d3f7dc4e"
+    },
+    {
+      "path": "lexers/LexDMAP.cxx",
+      "sha256": "eee48810198bac8bad652dbce5cb5ce693c10e5ccdd06a4e26056f64a0bf7862"
+    },
+    {
+      "path": "lexers/LexDMIS.cxx",
+      "sha256": "1a9f159af5cb1c21e4794a399206874b68dffea58cc9412162a77a509ce8ddcb"
+    },
+    {
+      "path": "lexers/LexDart.cxx",
+      "sha256": "392478208a1cc0b1c8cfe8e43422a15b65b050946077e9811c857d7088c0fd77"
+    },
+    {
+      "path": "lexers/LexDataflex.cxx",
+      "sha256": "d59e7f90d74861a3f704db0ef9582f9fc18085750242563c82506369e4ce9f42"
+    },
+    {
+      "path": "lexers/LexDiff.cxx",
+      "sha256": "e8207154ca1b11d4cffba3e2cc966718cc54948bb485d7f06ddcd9532a7c5e5b"
+    },
+    {
+      "path": "lexers/LexECL.cxx",
+      "sha256": "22ba0af263949b3e88ade2530d6dec0dd700f02c44c30ff596fc77c4407a8036"
+    },
+    {
+      "path": "lexers/LexEDIFACT.cxx",
+      "sha256": "8940ca2a3d3e1f805226c10b1f69cd05b048231171f3c1fe5c58e097786facb6"
+    },
+    {
+      "path": "lexers/LexEScript.cxx",
+      "sha256": "a483f58e346e155d82f6f81fe353a412b4b0e2cd791a0cf01b82d58c34d08ec9"
+    },
+    {
+      "path": "lexers/LexEiffel.cxx",
+      "sha256": "ce2ade88be0be98fa05d838d5fb077015e816e31fc5227d4325b3a649c4829c7"
+    },
+    {
+      "path": "lexers/LexErlang.cxx",
+      "sha256": "a0ee659aea93b0f248ad3e397e06824962aeca0fafd5d435f9d534c1a06611b1"
+    },
+    {
+      "path": "lexers/LexErrorList.cxx",
+      "sha256": "840334a527470bb12c2b0d9f153d0be4b36bee3f5b4bd4795970c3290fce2e95"
+    },
+    {
+      "path": "lexers/LexEscSeq.cxx",
+      "sha256": "279e6c4188aacae3b9ad67de952f72cb20f9c2527e198bc122ab3bb9c37b630d"
+    },
+    {
+      "path": "lexers/LexFSharp.cxx",
+      "sha256": "a7e554a461f370f6d1febbf8172a90d14aff8cd14d7a9d057b44f579643623f6"
+    },
+    {
+      "path": "lexers/LexFlagship.cxx",
+      "sha256": "92732ed3243533c077d5ddbd0ffc5471f2394e377e7076fc2affe12f4569dda3"
+    },
+    {
+      "path": "lexers/LexForth.cxx",
+      "sha256": "5581f5ac354b573dbc1090860be9d83743dd1cbb37d8ff6e07ab59ff747e8f62"
+    },
+    {
+      "path": "lexers/LexFortran.cxx",
+      "sha256": "7f29e26072fcf03cbd681304d73b01f4c2101ed6ada4b22cc0eb887c2a5d631b"
+    },
+    {
+      "path": "lexers/LexGAP.cxx",
+      "sha256": "054755db47e8da667f132406dec1b74b0fefb8045bd091770254e3d6a8d407c0"
+    },
+    {
+      "path": "lexers/LexGDScript.cxx",
+      "sha256": "b4aabc6f74c08c61e8f05205aa8bc9391cb0a89b76f74d932c35446cf75c4342"
+    },
+    {
+      "path": "lexers/LexGui4Cli.cxx",
+      "sha256": "5322ebe57d330063a78e8608a39ae48725909b09f17c0c6cb546369226a9ecd6"
+    },
+    {
+      "path": "lexers/LexHTML.cxx",
+      "sha256": "a633ea929b78d744255d8a710c4e29558b9ab09545b46078d2b23e9b4a0e8a8a"
+    },
+    {
+      "path": "lexers/LexHaskell.cxx",
+      "sha256": "0bd958771c2bdfcc0a373308855fe66afa07272f4b3967612912814c7c9ea0bd"
+    },
+    {
+      "path": "lexers/LexHex.cxx",
+      "sha256": "e9b3095e071a9070efef9a112760ba3d883079a5b062d483027a7e004aadf7ef"
+    },
+    {
+      "path": "lexers/LexHollywood.cxx",
+      "sha256": "683ab018e233cdc7af09c3567b2d7817cdf1a4e4751a718540da2d178bcb7e35"
+    },
+    {
+      "path": "lexers/LexIndent.cxx",
+      "sha256": "f713818d82cd74f42f7afc0651eed1e6bfd253587b9ee684302677a939c3801c"
+    },
+    {
+      "path": "lexers/LexInno.cxx",
+      "sha256": "fdd5c8b2d8bf5ab14608850a0284c68c9f34f6832ce616e54b81a5a5aca03f1a"
+    },
+    {
+      "path": "lexers/LexJSON.cxx",
+      "sha256": "57da01707eb4838e1681215428677bf38bd49ba20e497c23cc7a498dc1a2a96e"
+    },
+    {
+      "path": "lexers/LexJulia.cxx",
+      "sha256": "8d07867914ebfb6563285ff47b8ac3a902715c93fe4b852eb0c9fc5f4eb37f0b"
+    },
+    {
+      "path": "lexers/LexKVIrc.cxx",
+      "sha256": "3cff81a188df2783bb05d6cd130e61c22a6952005b658d04a53d989730de9430"
+    },
+    {
+      "path": "lexers/LexKix.cxx",
+      "sha256": "c64c49590bf0a19718aad0a71ee48a31d54cb64f2d4116b94ae87bb2e58c0604"
+    },
+    {
+      "path": "lexers/LexLaTeX.cxx",
+      "sha256": "611134906ae35213768a27fff5ed834d7ad118b5f6071220e6c34cca99f7e02d"
+    },
+    {
+      "path": "lexers/LexLisp.cxx",
+      "sha256": "914dde0b7e72a63c72ce4b478cdf97edcf85a0b3cf6a2f60d95dabe98aae2778"
+    },
+    {
+      "path": "lexers/LexLout.cxx",
+      "sha256": "d79e780aee64472d3eaa10536dea65a3b744df00dba8ffe88c98f0a4e7515bf2"
+    },
+    {
+      "path": "lexers/LexLua.cxx",
+      "sha256": "2027e0534519e1ad6904f685daa158d83b9215e34644d00def012cb927f83760"
+    },
+    {
+      "path": "lexers/LexMMIXAL.cxx",
+      "sha256": "b8b9dcf28dfd3067d7936871e9b827e24c03e9d3d667005a60dcfcdceeb5d760"
+    },
+    {
+      "path": "lexers/LexMPT.cxx",
+      "sha256": "c8732a41ad6bd7e7da444ce83723838649c73dd0f658eb21909732a31e2599e5"
+    },
+    {
+      "path": "lexers/LexMSSQL.cxx",
+      "sha256": "d48f3ad6affd43dcb59cbcf575a825793a3b1ec12961d3f30a0de39e07d92201"
+    },
+    {
+      "path": "lexers/LexMagik.cxx",
+      "sha256": "be1805257338a0857efccaf4a51637e3567e18246498429e330942ac78e98926"
+    },
+    {
+      "path": "lexers/LexMake.cxx",
+      "sha256": "e8aae21c3c2f732a290a0a9b4789cf6a6dc5ab7d731fc6811dc290557e8d68c6"
+    },
+    {
+      "path": "lexers/LexMarkdown.cxx",
+      "sha256": "921782e23200c4b67f269bca6baa9217f76dd307052b0a5880aa13fda50261cb"
+    },
+    {
+      "path": "lexers/LexMatlab.cxx",
+      "sha256": "b8937af393d94dd05657d01e70352aeeb439166e6ac5b5a52fc67723a7f76cad"
+    },
+    {
+      "path": "lexers/LexMaxima.cxx",
+      "sha256": "f22424e5f7771759a7cba3c78a1d82f7fa73809c4f379eb635e5d978aa84526e"
+    },
+    {
+      "path": "lexers/LexMetapost.cxx",
+      "sha256": "2fabb4f06ae6208df305555f86af302c57677e4fc663808a61f6fd0dd9e6ad09"
+    },
+    {
+      "path": "lexers/LexModula.cxx",
+      "sha256": "bdcc720bf74951e5ccb1316dc0b87e6b1cdc2f0ac0016569acb66c84e496cdec"
+    },
+    {
+      "path": "lexers/LexMySQL.cxx",
+      "sha256": "fd5a689f72e41f302a84b5ea1bca85356491e065db4f4a4719480be55133a2c8"
+    },
+    {
+      "path": "lexers/LexNim.cxx",
+      "sha256": "c6b4c72e4e034c9aa8ea8df157759888669ace5fa7f01203c423b3c22d678d8e"
+    },
+    {
+      "path": "lexers/LexNimrod.cxx",
+      "sha256": "98487c5dde62d7a0ef0ea06fa74aec8883f48d366e53959ff3c8e82ffa44fb1e"
+    },
+    {
+      "path": "lexers/LexNix.cxx",
+      "sha256": "46d301464f5248d4394feb0b00035787235fb6172fc072b82a71f972c8fd662e"
+    },
+    {
+      "path": "lexers/LexNsis.cxx",
+      "sha256": "98b947c0bfafe3e99e4407e8e01dd2c472c7890d3c994ac7e026417a4e62629e"
+    },
+    {
+      "path": "lexers/LexNull.cxx",
+      "sha256": "526771c05c82cdeddb83816390ac54daf8b03a88786dc086a6780dab724da47e"
+    },
+    {
+      "path": "lexers/LexOScript.cxx",
+      "sha256": "95030f679e5942f7cbbf3e63c863cf77d9e8169822a2f016b64b5eb3c309d5db"
+    },
+    {
+      "path": "lexers/LexOpal.cxx",
+      "sha256": "9dd6b7bbd00d29a50440cdd69ea792cfd899c4ead2bdaa554a6791fed5bbc498"
+    },
+    {
+      "path": "lexers/LexPB.cxx",
+      "sha256": "86b3d7338dfe4512fc2aa1563bed9e0135ef3879b3e9e9c75cb55189cc6356a0"
+    },
+    {
+      "path": "lexers/LexPLM.cxx",
+      "sha256": "7441586de88001caed989712fced7c34e6b161fc661e5a27dd77964f68b6fa21"
+    },
+    {
+      "path": "lexers/LexPO.cxx",
+      "sha256": "6fba0d64b1a09925bc68abb699b7d0628c9c8e91409d0f6e9babe4fe5b881f5e"
+    },
+    {
+      "path": "lexers/LexPOV.cxx",
+      "sha256": "60ac7f44a3c17fb73653c254cb14e124aa98444bd94e7dfee96c8f9ddecd5d6d"
+    },
+    {
+      "path": "lexers/LexPS.cxx",
+      "sha256": "68051768bdc7cf6108e2f855370f94d10f03dcfb6136e1d69cc971a262766754"
+    },
+    {
+      "path": "lexers/LexPascal.cxx",
+      "sha256": "f55348500aea29e5d61b3a67fde032a825a78d2187ff5dbffaf27f8867bf7930"
+    },
+    {
+      "path": "lexers/LexPerl.cxx",
+      "sha256": "6256b6e3f981cfc6a7fdd28142797dc8bfeae39e4a61dd7a403a920fe96586ec"
+    },
+    {
+      "path": "lexers/LexPowerPro.cxx",
+      "sha256": "051604b9e3897821f97a59b2867c071d1a4a716d56083fec3afb6777bae9f2cf"
+    },
+    {
+      "path": "lexers/LexPowerShell.cxx",
+      "sha256": "24700c8e709efb8aa7073c38d1051fe57c9b129ba4a42a50cad5748d4d32d80a"
+    },
+    {
+      "path": "lexers/LexProgress.cxx",
+      "sha256": "fb66160fe78104861a4903399b899a62f9cc283cd4fe4b7c041c98d78e9761f1"
+    },
+    {
+      "path": "lexers/LexProps.cxx",
+      "sha256": "710f2324b262bf32ec6332254d899025be4f693e800b4aaa66d16d9a389eeb0f"
+    },
+    {
+      "path": "lexers/LexPython.cxx",
+      "sha256": "2328c0c54ad26dcbaf42833b497c71c8546effb5b584e5e0f6c012e0a5f08e2e"
+    },
+    {
+      "path": "lexers/LexR.cxx",
+      "sha256": "7b27f200ced83e83cd64870d621497babea55c026a8b7b182ac6f3adc053f80f"
+    },
+    {
+      "path": "lexers/LexRaku.cxx",
+      "sha256": "602acab5283c7595381d86cde9df66f77706bd587383bb1049177118dde241e4"
+    },
+    {
+      "path": "lexers/LexRebol.cxx",
+      "sha256": "c3ffcf906aa8b2fc3ee85d434dca9b8b70df47f5ad10862ad1696de6dd780d4b"
+    },
+    {
+      "path": "lexers/LexRegistry.cxx",
+      "sha256": "1ea8c42957cad502e486952e9d000d6f52f2a98edb6334197eddfea85197bf44"
+    },
+    {
+      "path": "lexers/LexRuby.cxx",
+      "sha256": "518f8829fc1b67d7090e51a28320a3fa37738f78e3475fe4716bf5636dfb6d9d"
+    },
+    {
+      "path": "lexers/LexRust.cxx",
+      "sha256": "796f63a0db4b5fcde07c71611c77022d380d0c5d421af43b244bad15514d887a"
+    },
+    {
+      "path": "lexers/LexSAS.cxx",
+      "sha256": "af0b92586e02c80da268bfe0a876495db593b1902fc4cff10749e1d42be6e5c2"
+    },
+    {
+      "path": "lexers/LexSINEX.cxx",
+      "sha256": "a6545eda7ba4871d505bf0e1fa52b65511e5da24a951f091560ad35769fd9e3e"
+    },
+    {
+      "path": "lexers/LexSML.cxx",
+      "sha256": "f4f9f77bea13f39e9869e259e82c80944ecd51b513d63674af1b1f1d6c38a301"
+    },
+    {
+      "path": "lexers/LexSQL.cxx",
+      "sha256": "ca462f1a584ebb6779cb771409a15cf632101b85512f469b3710005834948aaa"
+    },
+    {
+      "path": "lexers/LexSTTXT.cxx",
+      "sha256": "2f941186e2f5f0c1dc2d7410151e7ff3373887a031e202fd7e4de04d274156b9"
+    },
+    {
+      "path": "lexers/LexScriptol.cxx",
+      "sha256": "07336240b3c61e4870de422fc64609a600089d58fd523efc1faef5c383a1db77"
+    },
+    {
+      "path": "lexers/LexSmalltalk.cxx",
+      "sha256": "acd91250faea12977a14ee0ff89c03bc217b0783fb1f14c90aba04e99e1f111f"
+    },
+    {
+      "path": "lexers/LexSorcus.cxx",
+      "sha256": "1665e820bfd3a1ef499dd1ffcc91f37eeaccdf039409e473c0ac2ea8dd445c36"
+    },
+    {
+      "path": "lexers/LexSpecman.cxx",
+      "sha256": "0924201d99044a8bf6820cbf6ff0c963790711372ecef013d2ce6999549f7832"
+    },
+    {
+      "path": "lexers/LexSpice.cxx",
+      "sha256": "c08be38444699f253defb0bdce46a5dc6010d8ee4c470f9a829109d38b8594bc"
+    },
+    {
+      "path": "lexers/LexStata.cxx",
+      "sha256": "f88bd01d025dca15656490b5a0fd4c305d803daa426da25f8a439e6d4263df8d"
+    },
+    {
+      "path": "lexers/LexTACL.cxx",
+      "sha256": "5c2270fb0c95de8717c7a30e946c4a7047ba2c564e76359794b17ec4d5edad92"
+    },
+    {
+      "path": "lexers/LexTADS3.cxx",
+      "sha256": "4328760136bcdfeac8a78649948e86a2804565ea740f5ed141b5925329b6b947"
+    },
+    {
+      "path": "lexers/LexTAL.cxx",
+      "sha256": "d31770f39f49b23b6fb1fc6d85bb4db4ee884e60f261f9a3a87a6be8b19a24f8"
+    },
+    {
+      "path": "lexers/LexTCL.cxx",
+      "sha256": "4db5e8c92cd9bafb49ab8405c1f373e6e53437e2adc16719b9e1d2229f426c9b"
+    },
+    {
+      "path": "lexers/LexTCMD.cxx",
+      "sha256": "5bb9bc146157608e23c1f7541453f2eacf19bdb06ee191f7c10ff3544201a449"
+    },
+    {
+      "path": "lexers/LexTOML.cxx",
+      "sha256": "7c57ca18920f4f2c78aa4d1d6a691803431c78d5ba1ff3f34cc867cbe77199b3"
+    },
+    {
+      "path": "lexers/LexTeX.cxx",
+      "sha256": "93569a24f93b6deb7aeef524bdaeb297c7f5344f014cdc41bf0a1655bad35711"
+    },
+    {
+      "path": "lexers/LexTroff.cxx",
+      "sha256": "1460bc48a5c499fdac0e9f43f7bd8b6861e1821e3fd1b69df5aefcc8e977b13e"
+    },
+    {
+      "path": "lexers/LexTxt2tags.cxx",
+      "sha256": "37b76628fe904647400ce0f13303dd49ec7cde7a4c955238096ff99d1411808a"
+    },
+    {
+      "path": "lexers/LexVB.cxx",
+      "sha256": "41d6c500968cd5f8ec4a88101804fc77bde0d78dba52b26d970b212c712cda95"
+    },
+    {
+      "path": "lexers/LexVHDL.cxx",
+      "sha256": "d11bed7a6f272bc542e6b511195c08bbe20d9cacc18f6ff6b25d28a91c7dd5a6"
+    },
+    {
+      "path": "lexers/LexVerilog.cxx",
+      "sha256": "9d97279dc29f5de0e39c1b9216bf124ae7741451f6383a53d63a3a081adce4b0"
+    },
+    {
+      "path": "lexers/LexVisualProlog.cxx",
+      "sha256": "38a5cc116f6db3a7b02a6ab9e52b78522689eb7dcce3421a1fd06fa9ef5ecef2"
+    },
+    {
+      "path": "lexers/LexX12.cxx",
+      "sha256": "eb0fc3fbdfcbe382365466057a4f5dea928e9b2e51848e1c5192b43a54812ba3"
+    },
+    {
+      "path": "lexers/LexYAML.cxx",
+      "sha256": "55a58f5d1782df9035e9eceaa02d978b5506e40b28d84e13d3afd047719908f6"
+    },
+    {
+      "path": "lexers/LexZig.cxx",
+      "sha256": "3d1de98f87334f266dbb8b3fe6eeb297d7f896ab4e3c8945c162270917ccb789"
+    },
+    {
+      "path": "lexlib/Accessor.cxx",
+      "sha256": "701dfaf14f86e4e3c5153cf93f7a427f49acdb5e7c27b620682d946a52e53a25"
+    },
+    {
+      "path": "lexlib/Accessor.h",
+      "sha256": "cfe08a35051cbc922a7776511e10d018ec9ffec94a5bfab0183ca4735b363f03"
+    },
+    {
+      "path": "lexlib/CharacterCategory.cxx",
+      "sha256": "72d29ccc492a2d42667a6e97fffe29089e07753176b3e29784fcbb45766a52bb"
+    },
+    {
+      "path": "lexlib/CharacterCategory.h",
+      "sha256": "9c5e91e29e3c99fa8ef616ec2c0f5cbed9ba7867397ad3a2d78f3455eecd5962"
+    },
+    {
+      "path": "lexlib/CharacterSet.cxx",
+      "sha256": "530c8c964656048b43751fb2b72cf51a5c958b382394954046a0733f2ab6c727"
+    },
+    {
+      "path": "lexlib/CharacterSet.h",
+      "sha256": "d929cb2ece02c9ae36b1107f61fcb33b4533910a218aaba5292f19fb3de2811c"
+    },
+    {
+      "path": "lexlib/DefaultLexer.cxx",
+      "sha256": "f1db6931c2d3619ccfa09f8139308d47bd9de71bbb3fb5be72a7754023ee4500"
+    },
+    {
+      "path": "lexlib/DefaultLexer.h",
+      "sha256": "b937866d37c60bc52315da83fda3deb8188388440d3d7aa0ffdc352c300732fe"
+    },
+    {
+      "path": "lexlib/InList.cxx",
+      "sha256": "2286ba34f2570ab52db1dda86c1200db6ac77c1ebd24c59cc8e1d571154386ad"
+    },
+    {
+      "path": "lexlib/InList.h",
+      "sha256": "6f7bd0677cc2508dea5a52728ac153546c9d084bbd57581d86825894fd90de1b"
+    },
+    {
+      "path": "lexlib/LexAccessor.cxx",
+      "sha256": "6bdf9659b164f4b88eba69c0634e5a79a86584189511ebf46b3342615944c340"
+    },
+    {
+      "path": "lexlib/LexAccessor.h",
+      "sha256": "0e69dcc47a692258711f8502cb0413d16ea2c7aed4e693ac76a7039a1c355549"
+    },
+    {
+      "path": "lexlib/LexerBase.cxx",
+      "sha256": "d30fb50ed24d910e423c207ce8834924641fd8ac9bd58f2882899d73c0e98227"
+    },
+    {
+      "path": "lexlib/LexerBase.h",
+      "sha256": "095e3a479732bb69d1f81d55bb5eba6946771502312315b84d2a11109df705d2"
+    },
+    {
+      "path": "lexlib/LexerModule.cxx",
+      "sha256": "a439a94e2dd7fe9f2333e1bd09eb946dcb0c3944a660dfd4591c83bfe93a596e"
+    },
+    {
+      "path": "lexlib/LexerModule.h",
+      "sha256": "0df7cd378587421470a3bf6bc3b710571c605ee615dc7fb02f234bc65a7e4e07"
+    },
+    {
+      "path": "lexlib/LexerSimple.cxx",
+      "sha256": "04220ee1b8f5758d4651e5cf7370d409a9a7366b3877159b45ef2de8528387e9"
+    },
+    {
+      "path": "lexlib/LexerSimple.h",
+      "sha256": "9cb4cf317c667c4f0952fc0d93f85464e933e931c59ac2ad9a6aacd51475f75b"
+    },
+    {
+      "path": "lexlib/OptionSet.cxx",
+      "sha256": "bf7c17e8b58541da80ac4e40303cbfb992038d413e83db0cc009b39fd291b812"
+    },
+    {
+      "path": "lexlib/OptionSet.h",
+      "sha256": "8df6c4c2c0c0caded782b6ec27dcfe0a02c25b010e37da43754bc21ed819fc62"
+    },
+    {
+      "path": "lexlib/PropSetSimple.cxx",
+      "sha256": "67d68feb6af9ad1d8c60f4e80b0008f792855c93a1c5e9eb82efc18fc8bc068e"
+    },
+    {
+      "path": "lexlib/PropSetSimple.h",
+      "sha256": "1046ee247b2bf37acff6821fffcf8a0b7f37146e4281cf59c86f591e5f8a9761"
+    },
+    {
+      "path": "lexlib/SparseState.h",
+      "sha256": "5b1f0572e3e76ffdc3054f8325c490621bf515e2ef823b6d9e2915af37d221f5"
+    },
+    {
+      "path": "lexlib/StringCopy.h",
+      "sha256": "38a39e35689b31cbb1ccc3c3b154209c8cab9b5deafe44ef52a41e258bff96d3"
+    },
+    {
+      "path": "lexlib/StyleContext.cxx",
+      "sha256": "85a6b749eba0712500e0c4465b07cdfeb76ac4812e24c397e4e36504fd78f700"
+    },
+    {
+      "path": "lexlib/StyleContext.h",
+      "sha256": "0c5186832fa8b729a14804bd3f2b6d54426f23a150205af3f3dcecb9fe75bb3a"
+    },
+    {
+      "path": "lexlib/SubStyles.h",
+      "sha256": "e6563231c471f469adef29c6351037bf45d497a81de8218cd72be5be38910c7e"
+    },
+    {
+      "path": "lexlib/WordList.cxx",
+      "sha256": "684bbc4e257a1bb8b01bcb656da5fde63044cbe683c9c3b9cb46a72aaf4955ab"
+    },
+    {
+      "path": "lexlib/WordList.h",
+      "sha256": "a48c2921793260061ce8417e238b67583f0452c66cbb565fa26e91bdac464065"
+    },
+    {
+      "path": "vendor_lexers.cxx",
+      "sha256": "22f15f09978190655e2a426a801c2eca60e7f409b428712506df5d0178fe1313"
+    }
+  ],
+  "inputCount": 154,
+  "inputs": [
+    {
+      "output": "lexlib/Accessor.cxx",
+      "outputSha256": "701dfaf14f86e4e3c5153cf93f7a427f49acdb5e7c27b620682d946a52e53a25",
+      "path": "lexlib/Accessor.cxx",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "8380fe051efd23a2822e52034833e9ed9cdc6cd82e7ec6c6ee805d423af6c260"
+    },
+    {
+      "output": "lexlib/Accessor.h",
+      "outputSha256": "cfe08a35051cbc922a7776511e10d018ec9ffec94a5bfab0183ca4735b363f03",
+      "path": "lexlib/Accessor.h",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "e76f2eeecf517a0fdf6b718df0f6fcdb3fb284e3dc651223035f90c02f6dedb5"
+    },
+    {
+      "output": "lexlib/CharacterCategory.cxx",
+      "outputSha256": "72d29ccc492a2d42667a6e97fffe29089e07753176b3e29784fcbb45766a52bb",
+      "path": "lexlib/CharacterCategory.cxx",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "f4c29bc94e2a1a9554aec52802c5e73dabb0fe8d25840bfc2ef5f965efa237c2"
+    },
+    {
+      "output": "lexlib/CharacterCategory.h",
+      "outputSha256": "9c5e91e29e3c99fa8ef616ec2c0f5cbed9ba7867397ad3a2d78f3455eecd5962",
+      "path": "lexlib/CharacterCategory.h",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1,
+        "std::vector": 1
+      },
+      "sha256": "c7a277f23cd6368ab1f39482b6b6965dea35bacafbcf2ebfaf62b42e68a80ef4"
+    },
+    {
+      "output": "lexlib/CharacterSet.cxx",
+      "outputSha256": "530c8c964656048b43751fb2b72cf51a5c958b382394954046a0733f2ab6c727",
+      "path": "lexlib/CharacterSet.cxx",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 2
+      },
+      "sha256": "f28b48d6b74621585e6b671bb641f116c4dd54c3c6fc373b7e4d5d880047c1d9"
+    },
+    {
+      "output": "lexlib/CharacterSet.h",
+      "outputSha256": "d929cb2ece02c9ae36b1107f61fcb33b4533910a218aaba5292f19fb3de2811c",
+      "path": "lexlib/CharacterSet.h",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "6b9588a5f83cfb4358b4d0c68a18045f4a827bd7d3a837d05041ed9b200204ad"
+    },
+    {
+      "output": "lexlib/DefaultLexer.cxx",
+      "outputSha256": "f1db6931c2d3619ccfa09f8139308d47bd9de71bbb3fb5be72a7754023ee4500",
+      "path": "lexlib/DefaultLexer.cxx",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "053f061b9536739e6ab3378dbb3c64dfbac58f8fe0eb131d87eddfb1b332c09a"
+    },
+    {
+      "output": "lexlib/DefaultLexer.h",
+      "outputSha256": "b937866d37c60bc52315da83fda3deb8188388440d3d7aa0ffdc352c300732fe",
+      "path": "lexlib/DefaultLexer.h",
+      "replacements": {
+        "class_allocator_injection": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "c4868bc767ddea61602a7e949ce77e7edeb77c2d58145c275e4fbe0466dfb308"
+    },
+    {
+      "output": "lexlib/InList.cxx",
+      "outputSha256": "2286ba34f2570ab52db1dda86c1200db6ac77c1ebd24c59cc8e1d571154386ad",
+      "path": "lexlib/InList.cxx",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "246ec46d5005662ac39e9e88dbefffe699b325593d48e06a8cf5a21b41e2e374"
+    },
+    {
+      "output": "lexlib/InList.h",
+      "outputSha256": "6f7bd0677cc2508dea5a52728ac153546c9d084bbd57581d86825894fd90de1b",
+      "path": "lexlib/InList.h",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "3b5d395d21152050cd863ca238f77147dd9e4d08445de285d769ace398772b3c"
+    },
+    {
+      "output": "lexlib/LexAccessor.cxx",
+      "outputSha256": "6bdf9659b164f4b88eba69c0634e5a79a86584189511ebf46b3342615944c340",
+      "path": "lexlib/LexAccessor.cxx",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 2,
+        "std::string": 6
+      },
+      "sha256": "21932aa8bb1c84ce0190602c5ec5111716fc98880ef4b6cf4d36336cf74165fe"
+    },
+    {
+      "output": "lexlib/LexAccessor.h",
+      "outputSha256": "0e69dcc47a692258711f8502cb0413d16ea2c7aed4e693ac76a7039a1c355549",
+      "path": "lexlib/LexAccessor.h",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 4
+      },
+      "sha256": "51f937693e33f7fe2292c4e97e2099cf980eafe81b4650a485fce010ca030433"
+    },
+    {
+      "output": "lexlib/LexerBase.cxx",
+      "outputSha256": "d30fb50ed24d910e423c207ce8834924641fd8ac9bd58f2882899d73c0e98227",
+      "path": "lexlib/LexerBase.cxx",
+      "replacements": {
+        "lexerbase_constructor_unwind": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "91d69d40e1cfdcfa8361ab5390e5828df7d8b01ba992a1e4502a7c754313ffc5"
+    },
+    {
+      "output": "lexlib/LexerBase.h",
+      "outputSha256": "095e3a479732bb69d1f81d55bb5eba6946771502312315b84d2a11109df705d2",
+      "path": "lexlib/LexerBase.h",
+      "replacements": {
+        "class_allocator_injection": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "5c834e5354e9864213e2c2b2d5e314f2ac20b793766f8b947daa17db893bb934"
+    },
+    {
+      "output": "lexlib/LexerModule.cxx",
+      "outputSha256": "a439a94e2dd7fe9f2333e1bd09eb946dcb0c3944a660dfd4591c83bfe93a596e",
+      "path": "lexlib/LexerModule.cxx",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "fdd949f772e1ecfcddf65d2a5a7006b0bf676b4239c691314f7dc7ae457a29f8"
+    },
+    {
+      "output": "lexlib/LexerModule.h",
+      "outputSha256": "0df7cd378587421470a3bf6bc3b710571c605ee615dc7fb02f234bc65a7e4e07",
+      "path": "lexlib/LexerModule.h",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "c9e8058b5c1fa3076a700f378075377b11ac6522cc3cb1f9d42eab767ce2434c"
+    },
+    {
+      "output": "lexlib/LexerSimple.cxx",
+      "outputSha256": "04220ee1b8f5758d4651e5cf7370d409a9a7366b3877159b45ef2de8528387e9",
+      "path": "lexlib/LexerSimple.cxx",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "62253afc4e215b297d1880e5967e92e79decee24cec507a97a52b7e02c5ab01b"
+    },
+    {
+      "output": "lexlib/LexerSimple.h",
+      "outputSha256": "9cb4cf317c667c4f0952fc0d93f85464e933e931c59ac2ad9a6aacd51475f75b",
+      "path": "lexlib/LexerSimple.h",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 1
+      },
+      "sha256": "54478865d5e425c17c2917bef0e8d5e59d045f5d46bcac666bbcb2a09d9c762b"
+    },
+    {
+      "output": "lexlib/OptionSet.cxx",
+      "outputSha256": "bf7c17e8b58541da80ac4e40303cbfb992038d413e83db0cc009b39fd291b812",
+      "path": "lexlib/OptionSet.cxx",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 3
+      },
+      "sha256": "10798684b958603d06a7bc950296689d6f39b5caaf3cb3bc26a8a2078d8ed04f"
+    },
+    {
+      "output": "lexlib/OptionSet.h",
+      "outputSha256": "8df6c4c2c0c0caded782b6ec27dcfe0a02c25b010e37da43754bc21ed819fc62",
+      "path": "lexlib/OptionSet.h",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1,
+        "std::map": 1,
+        "std::string": 8
+      },
+      "sha256": "4d2f59f283615d8002bdde06aca4a807c2131c26493783b7839687877ab7754d"
+    },
+    {
+      "output": "lexlib/PropSetSimple.cxx",
+      "outputSha256": "67d68feb6af9ad1d8c60f4e80b0008f792855c93a1c5e9eb82efc18fc8bc068e",
+      "path": "lexlib/PropSetSimple.cxx",
+      "replacements": {
+        "delete_mapss": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "new_mapss": 1,
+        "std::map": 1,
+        "std::string": 2
+      },
+      "sha256": "ca4925249398a647702a01ca8495801a42efcc664603e8885165951fa852f45b"
+    },
+    {
+      "output": "lexlib/PropSetSimple.h",
+      "outputSha256": "1046ee247b2bf37acff6821fffcf8a0b7f37146e4281cf59c86f591e5f8a9761",
+      "path": "lexlib/PropSetSimple.h",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "6c27b0bb10b21fc9b3d263a4b6ee005edd2e6bc6f25415805291e8363ea769fa"
+    },
+    {
+      "output": "lexlib/SparseState.h",
+      "outputSha256": "5b1f0572e3e76ffdc3054f8325c490621bf515e2ef823b6d9e2915af37d221f5",
+      "path": "lexlib/SparseState.h",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1,
+        "std::vector": 1
+      },
+      "sha256": "4cdc518167f7b59609f2c78dcb6534b8ce8e225abd8a15363578a14509751199"
+    },
+    {
+      "output": "lexlib/StringCopy.h",
+      "outputSha256": "38a39e35689b31cbb1ccc3c3b154209c8cab9b5deafe44ef52a41e258bff96d3",
+      "path": "lexlib/StringCopy.h",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "6b09fa7929d60a0d73b14dde813c6b16e80187e0e09602ca3da3d91e26715e31"
+    },
+    {
+      "output": "lexlib/StyleContext.cxx",
+      "outputSha256": "85a6b749eba0712500e0c4465b07cdfeb76ac4812e24c397e4e36504fd78f700",
+      "path": "lexlib/StyleContext.cxx",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 1
+      },
+      "sha256": "35ad248fc69de184c2d72764b60c6b7e4001fb64867d40e94991a53836f71a86"
+    },
+    {
+      "output": "lexlib/StyleContext.h",
+      "outputSha256": "0c5186832fa8b729a14804bd3f2b6d54426f23a150205af3f3dcecb9fe75bb3a",
+      "path": "lexlib/StyleContext.h",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 1
+      },
+      "sha256": "f639d0976652d90c3737b66a7bc97bfdf38e75938bde6f062861ad809b5c11c6"
+    },
+    {
+      "output": "lexlib/SubStyles.h",
+      "outputSha256": "e6563231c471f469adef29c6351037bf45d497a81de8218cd72be5be38910c7e",
+      "path": "lexlib/SubStyles.h",
+      "replacements": {
+        "lexilla_namespace_identifier_renames": 1,
+        "std::map": 1,
+        "std::string": 2,
+        "std::vector": 1
+      },
+      "sha256": "a13147f5128508bc3013f12a9158f11a45c27afdf96ee8148b7666f2cab9c0b5"
+    },
+    {
+      "output": "lexlib/WordList.cxx",
+      "outputSha256": "684bbc4e257a1bb8b01bcb656da5fde63044cbe683c9c3b9cb46a72aaf4955ab",
+      "path": "lexlib/WordList.cxx",
+      "replacements": {
+        "array_make_unique": 2,
+        "array_unique_ptr": 4,
+        "lexilla_namespace_identifier_renames": 1,
+        "raw_array_delete": 2,
+        "wordlist_code_array_index_rewrites": 5
+      },
+      "sha256": "105d9723cded0ff42442772f6974bfd72ab2863956a2571ce1660043201b6716"
+    },
+    {
+      "output": "lexlib/WordList.h",
+      "outputSha256": "a48c2921793260061ce8417e238b67583f0452c66cbb565fa26e91bdac464065",
+      "path": "lexlib/WordList.h",
+      "replacements": {
+        "class_allocator_injection": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "b154231db0863cee271da2becf8d08f9852e449b19f0778c9849f4c4225e05a5"
+    },
+    {
+      "output": "lexers/LexA68k.cxx",
+      "outputSha256": "840de8d0a7910c764d3d9eb867c57589908d809b7d45b8746848c28ff4abbd8f",
+      "path": "lexers/LexA68k.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "1bb890a93779831577c8cc81eba4d3a23b3f0b5d2856a811a3953104739a8a97"
+    },
+    {
+      "output": "lexers/LexAbaqus.cxx",
+      "outputSha256": "9dfdbe23b409292eee3cec550296e847d39dfbe574e69327bae87d0c341e2308",
+      "path": "lexers/LexAbaqus.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "caf72f59d50c7fa6c443643a2ddbca84475a8f4d00c40d8710910c00299c7f4a"
+    },
+    {
+      "output": "lexers/LexAda.cxx",
+      "outputSha256": "b76370d8a598d5cca4d948637e23dffbee992aedeb709a7d37cfe8a8ae3b4b08",
+      "path": "lexers/LexAda.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 8
+      },
+      "sha256": "c5d92e839b5d3509fd9a68203b648c95cd862c34cfe0c296ee67ef712b1de2a4"
+    },
+    {
+      "output": "lexers/LexAPDL.cxx",
+      "outputSha256": "62b3b51694d3e3024e536c4b60b15884ef08f0ba5ccb98c237ebd0ba309566fd",
+      "path": "lexers/LexAPDL.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "1bc328ad3aecc169edae85d1b1cc65086fbd80138935727a5d53e23229c68c5f"
+    },
+    {
+      "output": "lexers/LexAsciidoc.cxx",
+      "outputSha256": "9c87ce1444957d479d291bb5bdc7edbea2c7fec998f13ef5b1a2dd80a224cc62",
+      "path": "lexers/LexAsciidoc.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "bb373f636e1d263aae0a59157e2151843976d37a5a0f767842f5971017d9708e"
+    },
+    {
+      "output": "lexers/LexAsm.cxx",
+      "outputSha256": "7aac7aeddd3cc2d96ace1344c3a5c130eaef4ef58ff4dbf46d24c831cc5b71d4",
+      "path": "lexers/LexAsm.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 5
+      },
+      "sha256": "7fac1a922eb506cff8d5d9fb7c349d096b9c0fbcec5bc1c3de105bec70ef9153"
+    },
+    {
+      "output": "lexers/LexAsn1.cxx",
+      "outputSha256": "d3c184e9a86a2807cc7596b103938a223d78b1fb1f3b03a3fb19ecfa29b4270e",
+      "path": "lexers/LexAsn1.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "1264e04ab23989a5b73953799a3e5193b124a4a7786d5c6b3a53a2e8b208ff23"
+    },
+    {
+      "output": "lexers/LexASY.cxx",
+      "outputSha256": "f586a48288b0990c47b010b0424c041535de040871c56488aca59c99401b3af0",
+      "path": "lexers/LexASY.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "pinned_lexer_grammar_asy": 3
+      },
+      "sha256": "5b329974dcc4cdcdb220f0d8dde22013db1957912fac73d7038b2dfd20f0db94"
+    },
+    {
+      "output": "lexers/LexAU3.cxx",
+      "outputSha256": "aa4f8156d4f89d94cbe99d0bb36281178963da0b07702d1fbe45088622dc1bfb",
+      "path": "lexers/LexAU3.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "01806ff6c31fc71de9acf6be456a206eb5e4f7788fa6adc89bacd5f712277052"
+    },
+    {
+      "output": "lexers/LexAVE.cxx",
+      "outputSha256": "370f7d5b43bef392fa44e0011f437059ab0ee6e7a80a30db40fa1c1506ebd824",
+      "path": "lexers/LexAVE.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "8ba86f9207458226d85c1682ff91bc11316554c15f037af0219b7e1e3aba104d"
+    },
+    {
+      "output": "lexers/LexAVS.cxx",
+      "outputSha256": "84c95a59a3ce6098d90286d8e0e058fcac6b154a62244ec2f22380f5a26d6b56",
+      "path": "lexers/LexAVS.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "b1e16a07994d7829c1039abd558e8e92f40083e87c1bfc708727b79c88a4929e"
+    },
+    {
+      "output": "lexers/LexBaan.cxx",
+      "outputSha256": "f3d2db0ea57cd4fc1158e9dea2ad26cd9e86ed7980633f6297159c6d7e8e4b83",
+      "path": "lexers/LexBaan.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 6
+      },
+      "sha256": "f9ee4b59295f7875c5e4809be92073744f087879fdbb46766dc7c06a3942e9d9"
+    },
+    {
+      "output": "lexers/LexBash.cxx",
+      "outputSha256": "9bbf6384881ad71ab3766799185024034e110324489bbc66e4b9f4aef88caa04",
+      "path": "lexers/LexBash.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 1
+      },
+      "sha256": "ba9f679ea3a4a24ac7a42af8bed0d3c282826c99eed0304120a25d87b6c5d6ad"
+    },
+    {
+      "output": "lexers/LexBasic.cxx",
+      "outputSha256": "47e13689cd0cb67950ac4eb835268026aa6583d1b2f41450c775782049a6ba35",
+      "path": "lexers/LexBasic.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 2
+      },
+      "sha256": "f4362e0fba1e9b93eaf3f798a719ec46d005a2d817da86d95774a706ae68bd71"
+    },
+    {
+      "output": "lexers/LexBatch.cxx",
+      "outputSha256": "b8172db01ded98f6fb3a632f41fd7dd6ea02d72ad120931dc1ac90b8cdaa8ca3",
+      "path": "lexers/LexBatch.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 8
+      },
+      "sha256": "158185f35fb28365ca4c1aa1b7ac5e5680cc7f4cf837325e095b65813304cb9e"
+    },
+    {
+      "output": "lexers/LexBibTeX.cxx",
+      "outputSha256": "5e70ad108a25c233b34afafd73beb62651ca9285572ad99f488bbb7678448b66",
+      "path": "lexers/LexBibTeX.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 1
+      },
+      "sha256": "f60ebd94f3ee47143f648982cd25cd0a0de64b62d5c60c5ad8db52939e45699b"
+    },
+    {
+      "output": "lexers/LexBullant.cxx",
+      "outputSha256": "ce56fb81a4ac27b2f93be47f9eb1da1978d612bd925db6086c4194dfdc1f8c7f",
+      "path": "lexers/LexBullant.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "0c84e7366c8292292d9cfc2ee1f0cd96ce536e76e18310eb03360ccd2012453a"
+    },
+    {
+      "output": "lexers/LexCaml.cxx",
+      "outputSha256": "155c4afd341652fb72a3ae93559c2102c55e61bad36a17b5a3fc8331d09fa8d1",
+      "path": "lexers/LexCaml.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "a4ea1a9bf530fedb1fb73696b7c91139fbae4aa2039eff66ecfa33ab4363fbe7"
+    },
+    {
+      "output": "lexers/LexCIL.cxx",
+      "outputSha256": "2ac1397ae49fedbc3760c03250cc59e61942e5c3bba65845370c92e08a4d4dd3",
+      "path": "lexers/LexCIL.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "beee2defec29d2edb2da92302afcc166a96e71b6a84af48bc9335544eec079e1"
+    },
+    {
+      "output": "lexers/LexCLW.cxx",
+      "outputSha256": "43e802a35771f587c6760a784ffa7c0e682c28124c19d4993bbee9293beb9982",
+      "path": "lexers/LexCLW.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "dd49535755fb4f60bbc246de2be6d1b921b12667b71e35a25ffc016aabc12ada"
+    },
+    {
+      "output": "lexers/LexCmake.cxx",
+      "outputSha256": "b9b6e24afa2b527141de67c687967a80c6a7f02efcc14e8f31c1053d599fa42b",
+      "path": "lexers/LexCmake.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "19d91814f3f3e49396fdf8d8f63fdf46d6ba13822defe515482f681ba0a206ba"
+    },
+    {
+      "output": "lexers/LexCOBOL.cxx",
+      "outputSha256": "128590bbc252705d30a48f2d1389e3c723f7f4d148dc1d87b2e3e79bc4d0ea08",
+      "path": "lexers/LexCOBOL.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "494e350bba53bf7b7232c50758e1c22df6a31dd105ab68d74cb14cea346e396d"
+    },
+    {
+      "output": "lexers/LexCoffeeScript.cxx",
+      "outputSha256": "527d6da9aa8eda0b3a76a88be248e967b6c8dd026a245c1fc8794184479355db",
+      "path": "lexers/LexCoffeeScript.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "3125dae434caac543f6aec053405fad9927f6a71f4d67b1da7322992a0b90206"
+    },
+    {
+      "output": "lexers/LexConf.cxx",
+      "outputSha256": "fdd3f9319a3a6d81d22eb01c2439d949376c9e0da42a1313b2519b367235b6ff",
+      "path": "lexers/LexConf.cxx",
+      "replacements": {
+        "lazy_token_buffer_c_str_rewrites": 5,
+        "lazy_token_buffer_clears": 2,
+        "lazy_token_buffer_counters_removed": 1,
+        "lazy_token_buffer_declarations": 1,
+        "lazy_token_buffer_deletes_removed": 1,
+        "lazy_token_buffer_null_terminators_removed": 2,
+        "lazy_token_buffer_pushes": 4,
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 1
+      },
+      "sha256": "b72dbbcbe69b743e9a6b778076b276054d00dc795e96dd8bd2d2c9b6cda09865"
+    },
+    {
+      "output": "lexers/LexCPP.cxx",
+      "outputSha256": "26e1fa8e75ab4ffa065b1c523a6fd36e62d5dd12322d367909c186ec5f4a6a45",
+      "path": "lexers/LexCPP.cxx",
+      "replacements": {
+        "class_allocator_injection": 1,
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "single_pass_history_guard": 11,
+        "std::map": 4,
+        "std::string": 38,
+        "std::to_string": 1,
+        "std::vector": 6
+      },
+      "sha256": "00de80ee17792c4b22e7687d19d15db985944442fa5d4a481fd5a262c1c513c4"
+    },
+    {
+      "output": "lexers/LexCrontab.cxx",
+      "outputSha256": "a929819983dfdc37dcad0b5010bc775be43ff820ed3530dc8bd59eedf9b89847",
+      "path": "lexers/LexCrontab.cxx",
+      "replacements": {
+        "lazy_token_buffer_c_str_rewrites": 3,
+        "lazy_token_buffer_clears": 2,
+        "lazy_token_buffer_counters_removed": 1,
+        "lazy_token_buffer_declarations": 1,
+        "lazy_token_buffer_deletes_removed": 1,
+        "lazy_token_buffer_null_terminators_removed": 2,
+        "lazy_token_buffer_pushes": 4,
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 1
+      },
+      "sha256": "c2868076b65bcae6141b7e7dad1ea14fe9908bd14ad6ff8194a934de56d3b427"
+    },
+    {
+      "output": "lexers/LexCsound.cxx",
+      "outputSha256": "b2f29580082c71302f7926e1be769df7fcbbc38cad577288609a4d141bcd2b34",
+      "path": "lexers/LexCsound.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "7dc739894358dc7623a1df1d5f03b617c01447eff154e00f1116265bb70a480d"
+    },
+    {
+      "output": "lexers/LexCSS.cxx",
+      "outputSha256": "9398ae071b8ff8887570d4bb5d3595d229e662d27a0f85fc83da10bebfb73356",
+      "path": "lexers/LexCSS.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "e00fccb593d1cbf7014a2ee3adadad508b0a75efcbc3dec18b3e51052638bd31"
+    },
+    {
+      "output": "lexers/LexD.cxx",
+      "outputSha256": "38657fcafddf6a9b02a661bfdd702dcea429ce60222f0fb6fa4c41f8d3f7dc4e",
+      "path": "lexers/LexD.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 2
+      },
+      "sha256": "a5bf8dba2c85ea19d2c3a6e5e83b728c8fca3096289c45518cc0082139ec90df"
+    },
+    {
+      "output": "lexers/LexDart.cxx",
+      "outputSha256": "392478208a1cc0b1c8cfe8e43422a15b65b050946077e9811c857d7088c0fd77",
+      "path": "lexers/LexDart.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::vector": 1
+      },
+      "sha256": "9c4faea75dc2b125c71029287567b9b679982dcff012290b61dd99dacec64852"
+    },
+    {
+      "output": "lexers/LexDataflex.cxx",
+      "outputSha256": "d59e7f90d74861a3f704db0ef9582f9fc18085750242563c82506369e4ce9f42",
+      "path": "lexers/LexDataflex.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "50651d59139a49daad73f564d95a7dac09c131e47763820a4c8cd4e854135cfc"
+    },
+    {
+      "output": "lexers/LexDiff.cxx",
+      "outputSha256": "e8207154ca1b11d4cffba3e2cc966718cc54948bb485d7f06ddcd9532a7c5e5b",
+      "path": "lexers/LexDiff.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 5
+      },
+      "sha256": "91fab07fae8a47e5561a1751dbe591fef85e9f0e8a1a156b4c9ec0d83ea98f7b"
+    },
+    {
+      "output": "lexers/LexDMAP.cxx",
+      "outputSha256": "eee48810198bac8bad652dbce5cb5ce693c10e5ccdd06a4e26056f64a0bf7862",
+      "path": "lexers/LexDMAP.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "e1f8285057148676ee5179111ebe3794e8879f5141e784a100b247acba64c06d"
+    },
+    {
+      "dmisPatchHunks": 1,
+      "dmisPatchedSha256": "df130551e2b5e9d1a84d1114ab99618ad423d10d35972c68124b723e9a5e3d39",
+      "output": "lexers/LexDMIS.cxx",
+      "outputSha256": "1a9f159af5cb1c21e4794a399206874b68dffea58cc9412162a77a509ce8ddcb",
+      "path": "lexers/LexDMIS.cxx",
+      "replacements": {
+        "dmis_fold_uppercase_rewrite": 1,
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "local_array_declaration": 1,
+        "local_array_default_init": 1,
+        "local_array_delete_removed": 1,
+        "local_identifier_rewrites": 8,
+        "raw_array_delete": 1,
+        "raw_array_new:char": 1
+      },
+      "sha256": "85588c695969a49ae1ebb7ee1f821adcb652a3a9b265004851b595e7e4a19bee"
+    },
+    {
+      "output": "lexers/LexECL.cxx",
+      "outputSha256": "22ba0af263949b3e88ade2530d6dec0dd700f02c44c30ff596fc77c4407a8036",
+      "path": "lexers/LexECL.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "51cbbaef2b64f719d0fb3a28f5bd0d87098a5b1da20cc1c2429c7bb466b2be60"
+    },
+    {
+      "output": "lexers/LexEDIFACT.cxx",
+      "outputSha256": "8940ca2a3d3e1f805226c10b1f69cd05b048231171f3c1fe5c58e097786facb6",
+      "path": "lexers/LexEDIFACT.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 1
+      },
+      "sha256": "ce3d327d36b3c3c1687b80fef40eb14856cf99ad01321c8c2f6cd54acc3fda85"
+    },
+    {
+      "output": "lexers/LexEiffel.cxx",
+      "outputSha256": "ce2ade88be0be98fa05d838d5fb077015e816e31fc5227d4325b3a649c4829c7",
+      "path": "lexers/LexEiffel.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "428588ebca495b529acb6a51c2b8d34656cf0dd4f834166f6b4c179b62f5c781"
+    },
+    {
+      "output": "lexers/LexErlang.cxx",
+      "outputSha256": "a0ee659aea93b0f248ad3e397e06824962aeca0fafd5d435f9d534c1a06611b1",
+      "path": "lexers/LexErlang.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "9ec0c7b0df27c1a08d0a8250afc3db77f91155fc9f6f3657922bd01dd20d5e43"
+    },
+    {
+      "output": "lexers/LexErrorList.cxx",
+      "outputSha256": "840334a527470bb12c2b0d9f153d0be4b36bee3f5b4bd4795970c3290fce2e95",
+      "path": "lexers/LexErrorList.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 3
+      },
+      "sha256": "2b9838c6416f1feeefcdbd6f32d8a42024a892832a49f7d4ee62a8f85bcc5c87"
+    },
+    {
+      "output": "lexers/LexEScript.cxx",
+      "outputSha256": "a483f58e346e155d82f6f81fe353a412b4b0e2cd791a0cf01b82d58c34d08ec9",
+      "path": "lexers/LexEScript.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "29e4c6bb66e84dea1f72beeaf3237113f914ed6b0a2f9e8fe2dd804f0c2aca73"
+    },
+    {
+      "output": "lexers/LexEscSeq.cxx",
+      "outputSha256": "279e6c4188aacae3b9ad67de952f72cb20f9c2527e198bc122ab3bb9c37b630d",
+      "path": "lexers/LexEscSeq.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 2
+      },
+      "sha256": "f0c27846d35d0a832334340d19b68e1593337c073ae7d9d8c3cab4c50ace1e89"
+    },
+    {
+      "output": "lexers/LexFlagship.cxx",
+      "outputSha256": "92732ed3243533c077d5ddbd0ffc5471f2394e377e7076fc2affe12f4569dda3",
+      "path": "lexers/LexFlagship.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "330084352a041646aee52f24125db6b699330a244c1fef0ebe4bef85b22927b8"
+    },
+    {
+      "output": "lexers/LexForth.cxx",
+      "outputSha256": "5581f5ac354b573dbc1090860be9d83743dd1cbb37d8ff6e07ab59ff747e8f62",
+      "path": "lexers/LexForth.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "6a1ffacfb04e5cb259845f52eb124ef4457b88934691e33c02d61e800f3c94a4"
+    },
+    {
+      "output": "lexers/LexFortran.cxx",
+      "outputSha256": "7f29e26072fcf03cbd681304d73b01f4c2101ed6ada4b22cc0eb887c2a5d631b",
+      "path": "lexers/LexFortran.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "local_array_declaration": 2,
+        "local_array_default_init": 2,
+        "local_array_delete_removed": 2,
+        "local_identifier_rewrites": 14
+      },
+      "sha256": "8b564c93b70c2ea4a00fe260abec4214fbd8ccbb04609c526eb467c0f8f7097d"
+    },
+    {
+      "output": "lexers/LexFSharp.cxx",
+      "outputSha256": "a7e554a461f370f6d1febbf8172a90d14aff8cd14d7a9d057b44f579643623f6",
+      "path": "lexers/LexFSharp.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::map": 1,
+        "std::string": 1
+      },
+      "sha256": "4514cb49c57fb27f2dcc119474b129b819e554fb159ef6387b9fd55c1f10640a"
+    },
+    {
+      "output": "lexers/LexGAP.cxx",
+      "outputSha256": "054755db47e8da667f132406dec1b74b0fefb8045bd091770254e3d6a8d407c0",
+      "path": "lexers/LexGAP.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "989108517c7bf589005b5ddebda844eae7694c9293859de4b70ebdf3f0c17d50"
+    },
+    {
+      "output": "lexers/LexGDScript.cxx",
+      "outputSha256": "b4aabc6f74c08c61e8f05205aa8bc9391cb0a89b76f74d932c35446cf75c4342",
+      "path": "lexers/LexGDScript.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "27b5f68aea19b09607a3b8faabbb3a1bc11d1d99784580fd32b69f4650fb49a0"
+    },
+    {
+      "output": "lexers/LexGui4Cli.cxx",
+      "outputSha256": "5322ebe57d330063a78e8608a39ae48725909b09f17c0c6cb546369226a9ecd6",
+      "path": "lexers/LexGui4Cli.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "pinned_lexer_grammar_gui4cli_eof": 19
+      },
+      "sha256": "ba232c80da7dc7f8e1a68dd12e0c5c45cfece51df6a57d21e5b4883e34751092"
+    },
+    {
+      "output": "lexers/LexHaskell.cxx",
+      "outputSha256": "0bd958771c2bdfcc0a373308855fe66afa07272f4b3967612912814c7c9ea0bd",
+      "path": "lexers/LexHaskell.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "d09c9ebbb635164927954cd7bb54345a53c161cebcc02248e5990c0ec0c08f35"
+    },
+    {
+      "output": "lexers/LexHex.cxx",
+      "outputSha256": "e9b3095e071a9070efef9a112760ba3d883079a5b062d483027a7e004aadf7ef",
+      "path": "lexers/LexHex.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "55cf524952b739ecdb19f44d20dbab1faaa570649b7bef09980d97ab0e95f602"
+    },
+    {
+      "output": "lexers/LexHollywood.cxx",
+      "outputSha256": "683ab018e233cdc7af09c3567b2d7817cdf1a4e4751a718540da2d178bcb7e35",
+      "path": "lexers/LexHollywood.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "3646af39285f106e7d01181ef099f503bf67d20b82e087bee57fe5e36a0e37f1"
+    },
+    {
+      "output": "lexers/LexHTML.cxx",
+      "outputSha256": "a633ea929b78d744255d8a710c4e29558b9ab09545b46078d2b23e9b4a0e8a8a",
+      "path": "lexers/LexHTML.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::map": 1,
+        "std::set": 2,
+        "std::string": 26,
+        "std::vector": 2
+      },
+      "sha256": "7b3dd0791d17e74ba5efb068b2daa7f2c3a8212713520488f89e549bbc76b4e1"
+    },
+    {
+      "output": "lexers/LexIndent.cxx",
+      "outputSha256": "f713818d82cd74f42f7afc0651eed1e6bfd253587b9ee684302677a939c3801c",
+      "path": "lexers/LexIndent.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "c75f01f27102f4aacbdb9b8324a33b534fe2a4454cce9ad115cd0a10c0f101b4"
+    },
+    {
+      "output": "lexers/LexInno.cxx",
+      "outputSha256": "fdd5c8b2d8bf5ab14608850a0284c68c9f34f6832ce616e54b81a5a5aca03f1a",
+      "path": "lexers/LexInno.cxx",
+      "replacements": {
+        "lazy_token_buffer_c_str_rewrites": 9,
+        "lazy_token_buffer_clears": 3,
+        "lazy_token_buffer_counters_removed": 1,
+        "lazy_token_buffer_declarations": 1,
+        "lazy_token_buffer_deletes_removed": 1,
+        "lazy_token_buffer_null_terminators_removed": 3,
+        "lazy_token_buffer_pushes": 4,
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 1
+      },
+      "sha256": "830ca3d2ba80d33265297233212563d29df2b0e8d9313900f41e8c0207c4f8a1"
+    },
+    {
+      "output": "lexers/LexJSON.cxx",
+      "outputSha256": "57da01707eb4838e1681215428677bf38bd49ba20e497c23cc7a498dc1a2a96e",
+      "path": "lexers/LexJSON.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "a537d45e4ae033d2aa4993fd97c702e5fd88a68e97345800820cc5ac92b5f924"
+    },
+    {
+      "output": "lexers/LexJulia.cxx",
+      "outputSha256": "8d07867914ebfb6563285ff47b8ac3a902715c93fe4b852eb0c9fc5f4eb37f0b",
+      "path": "lexers/LexJulia.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "25e339fdc64cfed47e20d30e5b4c7f9afbffb99055ddf321ac8473a8792df68a"
+    },
+    {
+      "output": "lexers/LexKix.cxx",
+      "outputSha256": "c64c49590bf0a19718aad0a71ee48a31d54cb64f2d4116b94ae87bb2e58c0604",
+      "path": "lexers/LexKix.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "b7dc34e6329c93520fa3c1e25b1381f9ec1ecc534fa94ec77ed15da0163c9fb0"
+    },
+    {
+      "output": "lexers/LexKVIrc.cxx",
+      "outputSha256": "3cff81a188df2783bb05d6cd130e61c22a6952005b658d04a53d989730de9430",
+      "path": "lexers/LexKVIrc.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "523807633668180e6fb9c468f6e7f4de1723f3679e9fd1b3a49c188236c6390b"
+    },
+    {
+      "output": "lexers/LexLaTeX.cxx",
+      "outputSha256": "611134906ae35213768a27fff5ed834d7ad118b5f6071220e6c34cca99f7e02d",
+      "path": "lexers/LexLaTeX.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "98e81ead5e70ab776293de09bd6f0ffa44e8359db4cc038645ec87c5fc37c18a"
+    },
+    {
+      "output": "lexers/LexLisp.cxx",
+      "outputSha256": "914dde0b7e72a63c72ce4b478cdf97edcf85a0b3cf6a2f60d95dabe98aae2778",
+      "path": "lexers/LexLisp.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "d2c9a4c608344dfe2ca4c9f56d86321340e1d979738050b2499dfc921e3921e8"
+    },
+    {
+      "output": "lexers/LexLout.cxx",
+      "outputSha256": "d79e780aee64472d3eaa10536dea65a3b744df00dba8ffe88c98f0a4e7515bf2",
+      "path": "lexers/LexLout.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "c60a1f991b92630177a6b83e64ee20dc9fb8d30b156dc010d8a274e67a770da8"
+    },
+    {
+      "output": "lexers/LexLua.cxx",
+      "outputSha256": "2027e0534519e1ad6904f685daa158d83b9215e34644d00def012cb927f83760",
+      "path": "lexers/LexLua.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 5
+      },
+      "sha256": "671e4874fc3f78903e7207038c45d3438430c8b46667511198407eda5ceea59c"
+    },
+    {
+      "output": "lexers/LexMagik.cxx",
+      "outputSha256": "be1805257338a0857efccaf4a51637e3567e18246498429e330942ac78e98926",
+      "path": "lexers/LexMagik.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "pinned_lexer_grammar_magik": 3
+      },
+      "sha256": "f1cb278eb87c270c0c8561566d707ae4b68bf9c60b99f5d03e22c1ef6cad39b7"
+    },
+    {
+      "output": "lexers/LexMake.cxx",
+      "outputSha256": "e8aae21c3c2f732a290a0a9b4789cf6a6dc5ab7d731fc6811dc290557e8d68c6",
+      "path": "lexers/LexMake.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 2
+      },
+      "sha256": "369247f60c1eebf327afe7cc2dca5a59381b9835a4e3c2804b26341d92a2500d"
+    },
+    {
+      "output": "lexers/LexMarkdown.cxx",
+      "outputSha256": "921782e23200c4b67f269bca6baa9217f76dd307052b0a5880aa13fda50261cb",
+      "path": "lexers/LexMarkdown.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "8e80996fc0d1f2052af4d317834a16651bde0f568c221e7a6235042c6c6252ce"
+    },
+    {
+      "output": "lexers/LexMatlab.cxx",
+      "outputSha256": "b8937af393d94dd05657d01e70352aeeb439166e6ac5b5a52fc67723a7f76cad",
+      "path": "lexers/LexMatlab.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "6cc7c8dece6e062f2fb259224fe0c3fcd7ec4beb83ed3dfb1d590990511e409c"
+    },
+    {
+      "output": "lexers/LexMaxima.cxx",
+      "outputSha256": "f22424e5f7771759a7cba3c78a1d82f7fa73809c4f379eb635e5d978aa84526e",
+      "path": "lexers/LexMaxima.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "7b29892e508bb1b2c85e7df8be8c477048876306d0fad90f4e6445faa11236da"
+    },
+    {
+      "output": "lexers/LexMetapost.cxx",
+      "outputSha256": "2fabb4f06ae6208df305555f86af302c57677e4fc663808a61f6fd0dd9e6ad09",
+      "path": "lexers/LexMetapost.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "pinned_lexer_grammar_metapost": 5
+      },
+      "sha256": "44ba72e1a7911b7ef983a599e47dee6e14a11843fbd660a3ecb232a28d2034d7"
+    },
+    {
+      "output": "lexers/LexMMIXAL.cxx",
+      "outputSha256": "b8b9dcf28dfd3067d7936871e9b827e24c03e9d3d667005a60dcfcdceeb5d760",
+      "path": "lexers/LexMMIXAL.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "4added888a1cb3fdacc14b99e76875eff14802801a96d86d71fecdf398aa2a49"
+    },
+    {
+      "output": "lexers/LexModula.cxx",
+      "outputSha256": "bdcc720bf74951e5ccb1316dc0b87e6b1cdc2f0ac0016569acb66c84e496cdec",
+      "path": "lexers/LexModula.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "74f5870856377621c5337e8542c28ebcd0bcadce4cd0eea3184509a5a66d3ae4"
+    },
+    {
+      "output": "lexers/LexMPT.cxx",
+      "outputSha256": "c8732a41ad6bd7e7da444ce83723838649c73dd0f658eb21909732a31e2599e5",
+      "path": "lexers/LexMPT.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 5
+      },
+      "sha256": "a663a4850c6efba4c170735decffcb06af2bdce6e6cb9862d35ffe490a648a04"
+    },
+    {
+      "output": "lexers/LexMSSQL.cxx",
+      "outputSha256": "d48f3ad6affd43dcb59cbcf575a825793a3b1ec12961d3f30a0de39e07d92201",
+      "path": "lexers/LexMSSQL.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "4320d51d95eeef846cb2b0116ec9cd5683088d5372f0ee4df46a22d694bfb82e"
+    },
+    {
+      "output": "lexers/LexMySQL.cxx",
+      "outputSha256": "fd5a689f72e41f302a84b5ea1bca85356491e065db4f4a4719480be55133a2c8",
+      "path": "lexers/LexMySQL.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "local_array_declaration": 2,
+        "local_array_default_init": 2,
+        "local_array_delete_removed": 2,
+        "local_identifier_rewrites": 11
+      },
+      "sha256": "d0886164a775c75f88f43ac4aa7d3e4e0149d278b3615cd3248d1d47eb49cb62"
+    },
+    {
+      "output": "lexers/LexNim.cxx",
+      "outputSha256": "c6b4c72e4e034c9aa8ea8df157759888669ace5fa7f01203c423b3c22d678d8e",
+      "path": "lexers/LexNim.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "2389ed9c51abba9316a2da7025ecc778a1a2079c96399c66d391031eab312984"
+    },
+    {
+      "output": "lexers/LexNimrod.cxx",
+      "outputSha256": "98487c5dde62d7a0ef0ea06fa74aec8883f48d366e53959ff3c8e82ffa44fb1e",
+      "path": "lexers/LexNimrod.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "1f420bb1bd2d257cf5618a641fca2b9298bee5237efab12cfbc1d33e198be1c5"
+    },
+    {
+      "output": "lexers/LexNix.cxx",
+      "outputSha256": "46d301464f5248d4394feb0b00035787235fb6172fc072b82a71f972c8fd662e",
+      "path": "lexers/LexNix.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::vector": 1
+      },
+      "sha256": "b9e336f7528036d473e1767a92bf10d93c1673e07e4a2cb14948d3b6053d3418"
+    },
+    {
+      "output": "lexers/LexNsis.cxx",
+      "outputSha256": "98b947c0bfafe3e99e4407e8e01dd2c472c7890d3c994ac7e026417a4e62629e",
+      "path": "lexers/LexNsis.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "023df122da7f65f7f671aa14a431e22727aca21d2736782fc8cb00d03abb69ca"
+    },
+    {
+      "output": "lexers/LexNull.cxx",
+      "outputSha256": "526771c05c82cdeddb83816390ac54daf8b03a88786dc086a6780dab724da47e",
+      "path": "lexers/LexNull.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "979d43104ae324f5f4b4d4202f152330d9d2f58992bc1bdcd75eb04a27fbcaef"
+    },
+    {
+      "output": "lexers/LexOpal.cxx",
+      "outputSha256": "9dd6b7bbd00d29a50440cdd69ea792cfd899c4ead2bdaa554a6791fed5bbc498",
+      "path": "lexers/LexOpal.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "local_array_declaration": 1,
+        "local_array_default_init": 1,
+        "local_array_delete_removed": 4,
+        "local_identifier_rewrites": 5
+      },
+      "sha256": "1769e7aabbafee64c9585eb35b3cad6ca114f1f206213305da9edbbe845828d6"
+    },
+    {
+      "output": "lexers/LexOScript.cxx",
+      "outputSha256": "95030f679e5942f7cbbf3e63c863cf77d9e8169822a2f016b64b5eb3c309d5db",
+      "path": "lexers/LexOScript.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "843a7d10a96093ff6a4a0b03456f67f3a238758a5e731339e24cfd1de4fe7f1a"
+    },
+    {
+      "output": "lexers/LexPascal.cxx",
+      "outputSha256": "f55348500aea29e5d61b3a67fde032a825a78d2187ff5dbffaf27f8867bf7930",
+      "path": "lexers/LexPascal.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "b390986ec74533e05dcbba4df6d3e7827575402ecbab3ba00902718b65c2d937"
+    },
+    {
+      "output": "lexers/LexPB.cxx",
+      "outputSha256": "86b3d7338dfe4512fc2aa1563bed9e0135ef3879b3e9e9c75cb55189cc6356a0",
+      "path": "lexers/LexPB.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "pinned_lexer_grammar_powerbasic": 3
+      },
+      "sha256": "3986fe964695ad5406877ce7f0fcaf0d65396b52a3a7e6d6f002fc0499ee0631"
+    },
+    {
+      "output": "lexers/LexPerl.cxx",
+      "outputSha256": "6256b6e3f981cfc6a7fdd28142797dc8bfeae39e4a61dd7a403a920fe96586ec",
+      "path": "lexers/LexPerl.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "636e08330556122b5153a076be2a9c6c7adad7fe98022ae07fb32dec8a580035"
+    },
+    {
+      "output": "lexers/LexPLM.cxx",
+      "outputSha256": "7441586de88001caed989712fced7c34e6b161fc661e5a27dd77964f68b6fa21",
+      "path": "lexers/LexPLM.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "a06191e38776ce66ceb9b690e718e1f07211d8c6c46f85732b84e62b66112b53"
+    },
+    {
+      "output": "lexers/LexPO.cxx",
+      "outputSha256": "6fba0d64b1a09925bc68abb699b7d0628c9c8e91409d0f6e9babe4fe5b881f5e",
+      "path": "lexers/LexPO.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "1094c9c288d5141a4ba152a30695117c76e95ce65e7e8b57e64b80d4538df2f6"
+    },
+    {
+      "output": "lexers/LexPOV.cxx",
+      "outputSha256": "60ac7f44a3c17fb73653c254cb14e124aa98444bd94e7dfee96c8f9ddecd5d6d",
+      "path": "lexers/LexPOV.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "7724a82fcda29a4c4b850df07b8a5e173cbfd8cbfb9ce5ec41b0d6540d042b46"
+    },
+    {
+      "output": "lexers/LexPowerPro.cxx",
+      "outputSha256": "051604b9e3897821f97a59b2867c071d1a4a716d56083fec3afb6777bae9f2cf",
+      "path": "lexers/LexPowerPro.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "bc7541bcd307b24e2209e44d8b4f5ad5cae7501fdd2a4fbf0f174076d0990f64"
+    },
+    {
+      "output": "lexers/LexPowerShell.cxx",
+      "outputSha256": "24700c8e709efb8aa7073c38d1051fe57c9b129ba4a42a50cad5748d4d32d80a",
+      "path": "lexers/LexPowerShell.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "1bd85e09e7a90eb30b00baa0013bd47c390a2091185d8c6e74c73f52a0bda724"
+    },
+    {
+      "output": "lexers/LexProgress.cxx",
+      "outputSha256": "fb66160fe78104861a4903399b899a62f9cc283cd4fe4b7c041c98d78e9761f1",
+      "path": "lexers/LexProgress.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "85229d3311ef89e0cb82bc2f03acf5d276ffc11691afaa0bb1869b771bae2e96"
+    },
+    {
+      "output": "lexers/LexProps.cxx",
+      "outputSha256": "710f2324b262bf32ec6332254d899025be4f693e800b4aaa66d16d9a389eeb0f",
+      "path": "lexers/LexProps.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 3
+      },
+      "sha256": "d65e2deb390ec5853e9dbb07b54923126262689cde4fa263bd64cbfdf207c481"
+    },
+    {
+      "output": "lexers/LexPS.cxx",
+      "outputSha256": "68051768bdc7cf6108e2f855370f94d10f03dcfb6136e1d69cc971a262766754",
+      "path": "lexers/LexPS.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "20a687ece42f2af2743885bc06a19721e926ef2eac0e8d5f9682578a88588852"
+    },
+    {
+      "output": "lexers/LexPython.cxx",
+      "outputSha256": "2328c0c54ad26dcbaf42833b497c71c8546effb5b584e5e0f6c012e0a5f08e2e",
+      "path": "lexers/LexPython.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "single_pass_history_guard": 1,
+        "std::map": 2,
+        "std::vector": 7
+      },
+      "sha256": "9835ea030332242d6fe20f697e492771e162b6631f5afa1a16f015b7221cb553"
+    },
+    {
+      "output": "lexers/LexR.cxx",
+      "outputSha256": "7b27f200ced83e83cd64870d621497babea55c026a8b7b182ac6f3adc053f80f",
+      "path": "lexers/LexR.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "628ae4e079f8f622e3d8a2e24a1bd8c9fbce50b2d142fa5b72867aa66b1b536b"
+    },
+    {
+      "output": "lexers/LexRaku.cxx",
+      "outputSha256": "602acab5283c7595381d86cde9df66f77706bd587383bb1049177118dde241e4",
+      "path": "lexers/LexRaku.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 8
+      },
+      "sha256": "7f9cf001a362d1e1aa1e057c9225487062337de62d8541e2d2dd934e6716c93b"
+    },
+    {
+      "output": "lexers/LexRebol.cxx",
+      "outputSha256": "c3ffcf906aa8b2fc3ee85d434dca9b8b70df47f5ad10862ad1696de6dd780d4b",
+      "path": "lexers/LexRebol.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "10c6025a4ac6ce56c6c8a4b2050be122740d9e12825c2253f3cbfa9f0ed9164b"
+    },
+    {
+      "output": "lexers/LexRegistry.cxx",
+      "outputSha256": "1ea8c42957cad502e486952e9d000d6f52f2a98edb6334197eddfea85197bf44",
+      "path": "lexers/LexRegistry.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "71e1eeb0196ac32e87e2f2050937e2c13b4a5a736de0d883e31b2db9c43fea53"
+    },
+    {
+      "output": "lexers/LexRuby.cxx",
+      "outputSha256": "518f8829fc1b67d7090e51a28320a3fa37738f78e3475fe4716bf5636dfb6d9d",
+      "path": "lexers/LexRuby.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 14
+      },
+      "sha256": "90729bbb962c731477def3efb2f38dae2f16a22c6fe9e75d5798e50ab355d01c"
+    },
+    {
+      "output": "lexers/LexRust.cxx",
+      "outputSha256": "796f63a0db4b5fcde07c71611c77022d380d0c5d421af43b244bad15514d887a",
+      "path": "lexers/LexRust.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 2
+      },
+      "sha256": "d96ac9af5ab87f3091193b532378dfd8a8ca66e2de16b8082794de489acd1e62"
+    },
+    {
+      "output": "lexers/LexSAS.cxx",
+      "outputSha256": "af0b92586e02c80da268bfe0a876495db593b1902fc4cff10749e1d42be6e5c2",
+      "path": "lexers/LexSAS.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "2a42d695d793460a59accc1655da5bd5d6cc477ead5a1bea6d7ba59fb5293eb4"
+    },
+    {
+      "output": "lexers/LexScriptol.cxx",
+      "outputSha256": "07336240b3c61e4870de422fc64609a600089d58fd523efc1faef5c383a1db77",
+      "path": "lexers/LexScriptol.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "292c4b5fb8af3bfea269fa5c7f51d9f781f5d5ccf1435f85575c7a6a707b0600"
+    },
+    {
+      "output": "lexers/LexSINEX.cxx",
+      "outputSha256": "a6545eda7ba4871d505bf0e1fa52b65511e5da24a951f091560ad35769fd9e3e",
+      "path": "lexers/LexSINEX.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 1
+      },
+      "sha256": "7230875b2d8a36bd63947f1a573b8ddc01e1664331cec50a06f9d5695b5bd50d"
+    },
+    {
+      "output": "lexers/LexSmalltalk.cxx",
+      "outputSha256": "acd91250faea12977a14ee0ff89c03bc217b0783fb1f14c90aba04e99e1f111f",
+      "path": "lexers/LexSmalltalk.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "528ada527e7ffc7583dd7f93dd16bb4d51c6ca5779e736ddd8f2d58b990ce7d1"
+    },
+    {
+      "output": "lexers/LexSML.cxx",
+      "outputSha256": "f4f9f77bea13f39e9869e259e82c80944ecd51b513d63674af1b1f1d6c38a301",
+      "path": "lexers/LexSML.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "pinned_lexer_grammar_sml_eof": 1
+      },
+      "sha256": "fab8eb37e6964c69eea90d45d8223050b0514d428d1e90bb397bcf785d127038"
+    },
+    {
+      "output": "lexers/LexSorcus.cxx",
+      "outputSha256": "1665e820bfd3a1ef499dd1ffcc91f37eeaccdf039409e473c0ac2ea8dd445c36",
+      "path": "lexers/LexSorcus.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "03c25f20b272c60b59fec972868f25f3b941bd58b92fe94fd999b55368a31dc1"
+    },
+    {
+      "output": "lexers/LexSpecman.cxx",
+      "outputSha256": "0924201d99044a8bf6820cbf6ff0c963790711372ecef013d2ce6999549f7832",
+      "path": "lexers/LexSpecman.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "9cff7e9adbb692b1a14dcf22c301838a74a5c1ad48dd1af0d91ae5df5293d5de"
+    },
+    {
+      "output": "lexers/LexSpice.cxx",
+      "outputSha256": "c08be38444699f253defb0bdce46a5dc6010d8ee4c470f9a829109d38b8594bc",
+      "path": "lexers/LexSpice.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 2
+      },
+      "sha256": "8924d4d09f20014573ffdbf671baf751366d3939a51af147d10d990526af187c"
+    },
+    {
+      "output": "lexers/LexSQL.cxx",
+      "outputSha256": "ca462f1a584ebb6779cb771409a15cf632101b85512f469b3710005834948aaa",
+      "path": "lexers/LexSQL.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "bb8ceea5ee010887072cc9957bb7437ac9300aa7e5f4595f563a3a50069b85ca"
+    },
+    {
+      "output": "lexers/LexStata.cxx",
+      "outputSha256": "f88bd01d025dca15656490b5a0fd4c305d803daa426da25f8a439e6d4263df8d",
+      "path": "lexers/LexStata.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "b0d3a7c1c6cad226b16ec9be95425bd025f9b417811161707cdc99a0476c7b0d"
+    },
+    {
+      "output": "lexers/LexSTTXT.cxx",
+      "outputSha256": "2f941186e2f5f0c1dc2d7410151e7ff3373887a031e202fd7e4de04d274156b9",
+      "path": "lexers/LexSTTXT.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "80ae75e2664ab17fe3c2a7db8285f39b95ebb06c8c4edfb80e5382e5483d0bb5"
+    },
+    {
+      "output": "lexers/LexTACL.cxx",
+      "outputSha256": "5c2270fb0c95de8717c7a30e946c4a7047ba2c564e76359794b17ec4d5edad92",
+      "path": "lexers/LexTACL.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "c0ff4b53140fcb42ebe8eccaf842e8c9a73a334c213628aa550835e03c8d6b4e"
+    },
+    {
+      "output": "lexers/LexTADS3.cxx",
+      "outputSha256": "4328760136bcdfeac8a78649948e86a2804565ea740f5ed141b5925329b6b947",
+      "path": "lexers/LexTADS3.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "1dffc7a850d9177fa70fb8df6ecf42d5d1c590d4b100f14def3ab0b45431fc59"
+    },
+    {
+      "output": "lexers/LexTAL.cxx",
+      "outputSha256": "d31770f39f49b23b6fb1fc6d85bb4db4ee884e60f261f9a3a87a6be8b19a24f8",
+      "path": "lexers/LexTAL.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "ab3cff5cb67204ed757ca7ca8672ac2090b42fdc762f1eea3b12ff3e957a3363"
+    },
+    {
+      "output": "lexers/LexTCL.cxx",
+      "outputSha256": "4db5e8c92cd9bafb49ab8405c1f373e6e53437e2adc16719b9e1d2229f426c9b",
+      "path": "lexers/LexTCL.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "f86ae43dd613fda7fef558275bba1ac1fed22be89885b29cc220ce7887f564c0"
+    },
+    {
+      "output": "lexers/LexTCMD.cxx",
+      "outputSha256": "5bb9bc146157608e23c1f7541453f2eacf19bdb06ee191f7c10ff3544201a449",
+      "path": "lexers/LexTCMD.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "fb25658180a43ed51d6474f52080b7e0fa791c322492bd670cd8d5b989a32d96"
+    },
+    {
+      "output": "lexers/LexTeX.cxx",
+      "outputSha256": "93569a24f93b6deb7aeef524bdaeb297c7f5344f014cdc41bf0a1655bad35711",
+      "path": "lexers/LexTeX.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "23b3ef11158be76178ec200752d2e04fa468be58010f68030b987a347c51828c"
+    },
+    {
+      "output": "lexers/LexTOML.cxx",
+      "outputSha256": "7c57ca18920f4f2c78aa4d1d6a691803431c78d5ba1ff3f34cc867cbe77199b3",
+      "path": "lexers/LexTOML.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "3f28287244bee69a5eeb974a4bddb8119e9ed776ce1540784b7fec751fd3abb3"
+    },
+    {
+      "output": "lexers/LexTroff.cxx",
+      "outputSha256": "1460bc48a5c499fdac0e9f43f7bd8b6861e1821e3fd1b69df5aefcc8e977b13e",
+      "path": "lexers/LexTroff.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 6
+      },
+      "sha256": "d6324c2b7afc8e00df49628cb77a6f9da865bbebbb834fcc08d446f5b7491609"
+    },
+    {
+      "output": "lexers/LexTxt2tags.cxx",
+      "outputSha256": "37b76628fe904647400ce0f13303dd49ec7cde7a4c955238096ff99d1411808a",
+      "path": "lexers/LexTxt2tags.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "e531f6c5edbe1653817ffb23a7b79babd4fdcf19582ad412decc80a1c07ea3f2"
+    },
+    {
+      "output": "lexers/LexVB.cxx",
+      "outputSha256": "41d6c500968cd5f8ec4a88101804fc77bde0d78dba52b26d970b212c712cda95",
+      "path": "lexers/LexVB.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 2
+      },
+      "sha256": "ff6e1c0f91f7fe960b358eb31d7d2122e5da7249b93f4d2bd5005baf9d173495"
+    },
+    {
+      "output": "lexers/LexVerilog.cxx",
+      "outputSha256": "9d97279dc29f5de0e39c1b9216bf124ae7741451f6383a53d63a3a081adce4b0",
+      "path": "lexers/LexVerilog.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "single_pass_history_guard": 8,
+        "std::map": 4,
+        "std::string": 38,
+        "std::vector": 8
+      },
+      "sha256": "53f011ee3d206e4630a05757682d8447af0953eca1d01aa0096c417b66b75696"
+    },
+    {
+      "output": "lexers/LexVHDL.cxx",
+      "outputSha256": "d11bed7a6f272bc542e6b511195c08bbe20d9cacc18f6ff6b25d28a91c7dd5a6",
+      "path": "lexers/LexVHDL.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "cfc8e58ca2949c1565688e2a1bacc7406e8e30b41049b617030d8401de0acce6"
+    },
+    {
+      "output": "lexers/LexVisualProlog.cxx",
+      "outputSha256": "38a5cc116f6db3a7b02a6ab9e52b78522689eb7dcce3421a1fd06fa9ef5ecef2",
+      "path": "lexers/LexVisualProlog.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "849a2aab8c34f870aa3b948f9b43b3e96164e9d364a660c6eb1281061fc51bef"
+    },
+    {
+      "output": "lexers/LexX12.cxx",
+      "outputSha256": "eb0fc3fbdfcbe382365466057a4f5dea928e9b2e51848e1c5192b43a54812ba3",
+      "path": "lexers/LexX12.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 6,
+        "std::vector": 1
+      },
+      "sha256": "438f0357e6c4ecbb4ef46afc94d9d7fd6d2a3b8e17b670c7e76fa48e1532a0b2"
+    },
+    {
+      "output": "lexers/LexYAML.cxx",
+      "outputSha256": "55a58f5d1782df9035e9eceaa02d978b5506e40b28d84e13d3afd047719908f6",
+      "path": "lexers/LexYAML.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1,
+        "std::string": 1
+      },
+      "sha256": "0bfb6506db583a3bc3ba9cec14e8bd708e0c268b5ecd4e06788a1da5fb6cbb7b"
+    },
+    {
+      "output": "lexers/LexZig.cxx",
+      "outputSha256": "3d1de98f87334f266dbb8b3fe6eeb297d7f896ab4e3c8945c162270917ccb789",
+      "path": "lexers/LexZig.cxx",
+      "replacements": {
+        "lexer_namespace_wrappers": 1,
+        "lexilla_namespace_identifier_renames": 1
+      },
+      "sha256": "77ccc3d8a8fd4d04cc306dda619f9ae51ab12bf9cb53d7a6301395ac541f3ea9"
+    }
+  ],
+  "moduleCount": 139,
+  "modules": [
+    {
+      "languageName": "COBOL",
+      "symbol": "lmCOBOL"
+    },
+    {
+      "languageName": "DMAP",
+      "symbol": "lmDMAP"
+    },
+    {
+      "languageName": "DMIS",
+      "symbol": "lmDMIS"
+    },
+    {
+      "languageName": "PL/M",
+      "symbol": "lmPLM"
+    },
+    {
+      "languageName": "SML",
+      "symbol": "lmSML"
+    },
+    {
+      "languageName": "TACL",
+      "symbol": "lmTACL"
+    },
+    {
+      "languageName": "TAL",
+      "symbol": "lmTAL"
+    },
+    {
+      "languageName": "a68k",
+      "symbol": "lmA68k"
+    },
+    {
+      "languageName": "abaqus",
+      "symbol": "lmAbaqus"
+    },
+    {
+      "languageName": "abl",
+      "symbol": "lmProgress"
+    },
+    {
+      "languageName": "ada",
+      "symbol": "lmAda"
+    },
+    {
+      "languageName": "apdl",
+      "symbol": "lmAPDL"
+    },
+    {
+      "languageName": "as",
+      "symbol": "lmAs"
+    },
+    {
+      "languageName": "asciidoc",
+      "symbol": "lmAsciidoc"
+    },
+    {
+      "languageName": "asm",
+      "symbol": "lmAsm"
+    },
+    {
+      "languageName": "asn1",
+      "symbol": "lmAsn1"
+    },
+    {
+      "languageName": "asy",
+      "symbol": "lmASY"
+    },
+    {
+      "languageName": "au3",
+      "symbol": "lmAU3"
+    },
+    {
+      "languageName": "ave",
+      "symbol": "lmAVE"
+    },
+    {
+      "languageName": "avs",
+      "symbol": "lmAVS"
+    },
+    {
+      "languageName": "baan",
+      "symbol": "lmBaan"
+    },
+    {
+      "languageName": "bash",
+      "symbol": "lmBash"
+    },
+    {
+      "languageName": "batch",
+      "symbol": "lmBatch"
+    },
+    {
+      "languageName": "bib",
+      "symbol": "lmBibTeX"
+    },
+    {
+      "languageName": "blitzbasic",
+      "symbol": "lmBlitzBasic"
+    },
+    {
+      "languageName": "bullant",
+      "symbol": "lmBullant"
+    },
+    {
+      "languageName": "caml",
+      "symbol": "lmCaml"
+    },
+    {
+      "languageName": "cil",
+      "symbol": "lmCIL"
+    },
+    {
+      "languageName": "clarion",
+      "symbol": "lmClw"
+    },
+    {
+      "languageName": "clarionnocase",
+      "symbol": "lmClwNoCase"
+    },
+    {
+      "languageName": "cmake",
+      "symbol": "lmCmake"
+    },
+    {
+      "languageName": "coffeescript",
+      "symbol": "lmCoffeeScript"
+    },
+    {
+      "languageName": "conf",
+      "symbol": "lmConf"
+    },
+    {
+      "languageName": "cpp",
+      "symbol": "lmCPP"
+    },
+    {
+      "languageName": "cppnocase",
+      "symbol": "lmCPPNoCase"
+    },
+    {
+      "languageName": "csound",
+      "symbol": "lmCsound"
+    },
+    {
+      "languageName": "css",
+      "symbol": "lmCss"
+    },
+    {
+      "languageName": "d",
+      "symbol": "lmD"
+    },
+    {
+      "languageName": "dart",
+      "symbol": "lmDart"
+    },
+    {
+      "languageName": "dataflex",
+      "symbol": "lmDataflex"
+    },
+    {
+      "languageName": "diff",
+      "symbol": "lmDiff"
+    },
+    {
+      "languageName": "ecl",
+      "symbol": "lmECL"
+    },
+    {
+      "languageName": "edifact",
+      "symbol": "lmEDIFACT"
+    },
+    {
+      "languageName": "eiffel",
+      "symbol": "lmEiffel"
+    },
+    {
+      "languageName": "eiffelkw",
+      "symbol": "lmEiffelkw"
+    },
+    {
+      "languageName": "erlang",
+      "symbol": "lmErlang"
+    },
+    {
+      "languageName": "errorlist",
+      "symbol": "lmErrorList"
+    },
+    {
+      "languageName": "escript",
+      "symbol": "lmESCRIPT"
+    },
+    {
+      "languageName": "escseq",
+      "symbol": "lmEscSeq"
+    },
+    {
+      "languageName": "f77",
+      "symbol": "lmF77"
+    },
+    {
+      "languageName": "fcST",
+      "symbol": "lmSTTXT"
+    },
+    {
+      "languageName": "flagship",
+      "symbol": "lmFlagShip"
+    },
+    {
+      "languageName": "forth",
+      "symbol": "lmForth"
+    },
+    {
+      "languageName": "fortran",
+      "symbol": "lmFortran"
+    },
+    {
+      "languageName": "freebasic",
+      "symbol": "lmFreeBasic"
+    },
+    {
+      "languageName": "fsharp",
+      "symbol": "lmFSharp"
+    },
+    {
+      "languageName": "gap",
+      "symbol": "lmGAP"
+    },
+    {
+      "languageName": "gdscript",
+      "symbol": "lmGDScript"
+    },
+    {
+      "languageName": "gui4cli",
+      "symbol": "lmGui4Cli"
+    },
+    {
+      "languageName": "haskell",
+      "symbol": "lmHaskell"
+    },
+    {
+      "languageName": "hollywood",
+      "symbol": "lmHollywood"
+    },
+    {
+      "languageName": "hypertext",
+      "symbol": "lmHTML"
+    },
+    {
+      "languageName": "ihex",
+      "symbol": "lmIHex"
+    },
+    {
+      "languageName": "indent",
+      "symbol": "lmIndent"
+    },
+    {
+      "languageName": "inno",
+      "symbol": "lmInno"
+    },
+    {
+      "languageName": "json",
+      "symbol": "lmJSON"
+    },
+    {
+      "languageName": "julia",
+      "symbol": "lmJulia"
+    },
+    {
+      "languageName": "kix",
+      "symbol": "lmKix"
+    },
+    {
+      "languageName": "kvirc",
+      "symbol": "lmKVIrc"
+    },
+    {
+      "languageName": "latex",
+      "symbol": "lmLatex"
+    },
+    {
+      "languageName": "lisp",
+      "symbol": "lmLISP"
+    },
+    {
+      "languageName": "literatehaskell",
+      "symbol": "lmLiterateHaskell"
+    },
+    {
+      "languageName": "lot",
+      "symbol": "lmLot"
+    },
+    {
+      "languageName": "lout",
+      "symbol": "lmLout"
+    },
+    {
+      "languageName": "lua",
+      "symbol": "lmLua"
+    },
+    {
+      "languageName": "magiksf",
+      "symbol": "lmMagikSF"
+    },
+    {
+      "languageName": "makefile",
+      "symbol": "lmMake"
+    },
+    {
+      "languageName": "markdown",
+      "symbol": "lmMarkdown"
+    },
+    {
+      "languageName": "matlab",
+      "symbol": "lmMatlab"
+    },
+    {
+      "languageName": "maxima",
+      "symbol": "lmMaxima"
+    },
+    {
+      "languageName": "metapost",
+      "symbol": "lmMETAPOST"
+    },
+    {
+      "languageName": "mmixal",
+      "symbol": "lmMMIXAL"
+    },
+    {
+      "languageName": "modula",
+      "symbol": "lmModula"
+    },
+    {
+      "languageName": "mssql",
+      "symbol": "lmMSSQL"
+    },
+    {
+      "languageName": "mysql",
+      "symbol": "lmMySQL"
+    },
+    {
+      "languageName": "nim",
+      "symbol": "lmNim"
+    },
+    {
+      "languageName": "nimrod",
+      "symbol": "lmNimrod"
+    },
+    {
+      "languageName": "nix",
+      "symbol": "lmNix"
+    },
+    {
+      "languageName": "nncrontab",
+      "symbol": "lmNncrontab"
+    },
+    {
+      "languageName": "nsis",
+      "symbol": "lmNsis"
+    },
+    {
+      "languageName": "null",
+      "symbol": "lmNull"
+    },
+    {
+      "languageName": "octave",
+      "symbol": "lmOctave"
+    },
+    {
+      "languageName": "opal",
+      "symbol": "lmOpal"
+    },
+    {
+      "languageName": "oscript",
+      "symbol": "lmOScript"
+    },
+    {
+      "languageName": "pascal",
+      "symbol": "lmPascal"
+    },
+    {
+      "languageName": "perl",
+      "symbol": "lmPerl"
+    },
+    {
+      "languageName": "phpscript",
+      "symbol": "lmPHPSCRIPT"
+    },
+    {
+      "languageName": "po",
+      "symbol": "lmPO"
+    },
+    {
+      "languageName": "pov",
+      "symbol": "lmPOV"
+    },
+    {
+      "languageName": "powerbasic",
+      "symbol": "lmPB"
+    },
+    {
+      "languageName": "powerpro",
+      "symbol": "lmPowerPro"
+    },
+    {
+      "languageName": "powershell",
+      "symbol": "lmPowerShell"
+    },
+    {
+      "languageName": "props",
+      "symbol": "lmProps"
+    },
+    {
+      "languageName": "ps",
+      "symbol": "lmPS"
+    },
+    {
+      "languageName": "purebasic",
+      "symbol": "lmPureBasic"
+    },
+    {
+      "languageName": "python",
+      "symbol": "lmPython"
+    },
+    {
+      "languageName": "r",
+      "symbol": "lmR"
+    },
+    {
+      "languageName": "raku",
+      "symbol": "lmRaku"
+    },
+    {
+      "languageName": "rebol",
+      "symbol": "lmREBOL"
+    },
+    {
+      "languageName": "registry",
+      "symbol": "lmRegistry"
+    },
+    {
+      "languageName": "ruby",
+      "symbol": "lmRuby"
+    },
+    {
+      "languageName": "rust",
+      "symbol": "lmRust"
+    },
+    {
+      "languageName": "sas",
+      "symbol": "lmSAS"
+    },
+    {
+      "languageName": "scriptol",
+      "symbol": "lmScriptol"
+    },
+    {
+      "languageName": "sinex",
+      "symbol": "lmSINEX"
+    },
+    {
+      "languageName": "smalltalk",
+      "symbol": "lmSmalltalk"
+    },
+    {
+      "languageName": "sorcins",
+      "symbol": "lmSorc"
+    },
+    {
+      "languageName": "specman",
+      "symbol": "lmSpecman"
+    },
+    {
+      "languageName": "spice",
+      "symbol": "lmSpice"
+    },
+    {
+      "languageName": "sql",
+      "symbol": "lmSQL"
+    },
+    {
+      "languageName": "srec",
+      "symbol": "lmSrec"
+    },
+    {
+      "languageName": "stata",
+      "symbol": "lmStata"
+    },
+    {
+      "languageName": "tads3",
+      "symbol": "lmTADS3"
+    },
+    {
+      "languageName": "tcl",
+      "symbol": "lmTCL"
+    },
+    {
+      "languageName": "tcmd",
+      "symbol": "lmTCMD"
+    },
+    {
+      "languageName": "tehex",
+      "symbol": "lmTEHex"
+    },
+    {
+      "languageName": "tex",
+      "symbol": "lmTeX"
+    },
+    {
+      "languageName": "toml",
+      "symbol": "lmTOML"
+    },
+    {
+      "languageName": "troff",
+      "symbol": "lmTroff"
+    },
+    {
+      "languageName": "txt2tags",
+      "symbol": "lmTxt2tags"
+    },
+    {
+      "languageName": "vb",
+      "symbol": "lmVB"
+    },
+    {
+      "languageName": "vbscript",
+      "symbol": "lmVBScript"
+    },
+    {
+      "languageName": "verilog",
+      "symbol": "lmVerilog"
+    },
+    {
+      "languageName": "vhdl",
+      "symbol": "lmVHDL"
+    },
+    {
+      "languageName": "visualprolog",
+      "symbol": "lmVisualProlog"
+    },
+    {
+      "languageName": "x12",
+      "symbol": "lmX12"
+    },
+    {
+      "languageName": "xml",
+      "symbol": "lmXML"
+    },
+    {
+      "languageName": "yaml",
+      "symbol": "lmYAML"
+    },
+    {
+      "languageName": "zig",
+      "symbol": "lmZig"
+    }
+  ],
+  "pinnedLexillaCommit": "4f0cf899f01497e7f45ab4c5ffee1cdbf27f86b8",
+  "replacementTotals": {
+    "array_make_unique": 2,
+    "array_unique_ptr": 4,
+    "class_allocator_injection": 4,
+    "delete_mapss": 1,
+    "dmis_fold_uppercase_rewrite": 1,
+    "factory_private_module_declarations": 139,
+    "factory_private_qualified_refs": 141,
+    "lazy_token_buffer_c_str_rewrites": 17,
+    "lazy_token_buffer_clears": 7,
+    "lazy_token_buffer_counters_removed": 3,
+    "lazy_token_buffer_declarations": 3,
+    "lazy_token_buffer_deletes_removed": 3,
+    "lazy_token_buffer_null_terminators_removed": 7,
+    "lazy_token_buffer_pushes": 12,
+    "lexer_namespace_wrappers": 125,
+    "lexerbase_constructor_unwind": 1,
+    "lexilla_namespace_identifier_renames": 157,
+    "local_array_declaration": 6,
+    "local_array_default_init": 6,
+    "local_array_delete_removed": 9,
+    "local_identifier_rewrites": 38,
+    "new_mapss": 1,
+    "pinned_lexer_grammar_asy": 3,
+    "pinned_lexer_grammar_gui4cli_eof": 19,
+    "pinned_lexer_grammar_magik": 3,
+    "pinned_lexer_grammar_metapost": 5,
+    "pinned_lexer_grammar_powerbasic": 3,
+    "pinned_lexer_grammar_sml_eof": 1,
+    "raw_array_delete": 3,
+    "raw_array_new:char": 1,
+    "single_pass_history_guard": 20,
+    "std::map": 15,
+    "std::set": 2,
+    "std::string": 233,
+    "std::to_string": 1,
+    "std::vector": 29,
+    "wordlist_code_array_index_rewrites": 5
+  },
+  "schemaVersion": 1,
+  "trustedBaseline": {
+    "archiveSha256": "00f322c3240b709e8c123866acc9d9c421fb56744f8eba821b290116cd686a4c",
+    "archiveUrl": "https://codeload.github.com/ScintillaOrg/lexilla/tar.gz/4f0cf899f01497e7f45ab4c5ffee1cdbf27f86b8",
+    "excludedInputs": [
+      {
+        "path": "lexlib/CatalogueModules.h",
+        "reason": "excluded from generated copy; fixed generated module table avoids Lexilla.cxx/CatalogueModules dynamic catalogue",
+        "sha256": "4d5f8246b7f59d254c36acc370860d23cb5ac6395efc0da89e11e528331b8739"
+      },
+      {
+        "path": "src/Lexilla.cxx",
+        "reason": "excluded from generated copy; fixed generated module table avoids Lexilla.cxx/CatalogueModules dynamic catalogue",
+        "sha256": "1156f345faaf22e089fab06ccafbdb063949abd8b5347075989dbcfb7b6924a9"
+      }
+    ],
+    "file": "trusted-inputs.json",
+    "includeInputs": [
+      {
+        "path": "include/LexicalStyles.iface",
+        "sha256": "8f246faf33b606d4e5d47ad2cb5b51fe34f577acf84cdd3b8dec1d41cb63c997"
+      },
+      {
+        "path": "include/Lexilla.h",
+        "sha256": "fcf13f9ea145bebebca108b77c4165223c3a566964b3b4e349d6195322cb1c98"
+      },
+      {
+        "path": "include/SciLexer.h",
+        "sha256": "dd972ca3f4f6318036176356134fd3ea3e59ba60ec0940c434798684ac1252e7"
+      }
+    ],
+    "schemaVersion": 1,
+    "selectedInputCount": 154,
+    "sha256": "909132ecaaff84a18f11b9e76fd0c8b47b66b32bc2146592c24df4f94cb58489",
+    "validatedInputCount": 160
+  },
+  "trustedBaselineSha256": "909132ecaaff84a18f11b9e76fd0c8b47b66b32bc2146592c24df4f94cb58489"
+}
