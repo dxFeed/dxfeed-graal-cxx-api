@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "profiles": {
+    "dart": {
+      "sources": [
+        "https://dart.dev/language/keywords",
+        "https://dart.dev/language/built-in-types"
+      ],
+      "wordLists": {
+        "0": "abstract as assert async await base break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory false final finally for Function get hide if implements import in interface is late library mixin new null of on operator part required rethrow return sealed set show static super switch sync this throw true try type typedef var void when while with yield",
+        "3": "Function Never Null Object String bool double dynamic int num void"
+      }
+    },
+    "julia": {
+      "sources": [
+        "https://docs.julialang.org/en/v1/base/base/#Keywords"
+      ],
+      "wordLists": {
+        "0": "baremodule begin break catch const continue do else elseif end export false finally for function global if import let local macro module quote return struct true try using while abstract type mutable primitive where in isa public outer as"
+      }
+    },
+    "zig": {
+      "sources": [
+        "https://raw.githubusercontent.com/ziglang/zig/master/lib/std/zig/tokenizer.zig",
+        "https://ziglang.org/documentation/master/#Keyword-Reference"
+      ],
+      "wordLists": {
+        "0": "addrspace align allowzero and anyframe anytype asm bitpack break callconv catch comptime const continue defer else enum errdefer error export extern fn for if inline noalias noinline nosuspend opaque or orelse packed pub resume return linksection struct suspend switch test threadlocal try union unreachable var volatile while"
+      }
+    },
+    "nix": {
+      "sources": [
+        "https://nix.dev/manual/nix/2.33/language/identifiers"
+      ],
+      "wordLists": {
+        "0": "assert else if in inherit let or rec then with"
+      }
+    },
+    "gdscript": {
+      "sources": [
+        "https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_basics.html#keywords"
+      ],
+      "wordLists": {
+        "0": "if elif else for while match when break continue pass return class class_name extends is in as self super signal func static const enum var await breakpoint preload assert void true false null"
+      }
+    },
+    "makefile": {
+      "sources": [
+        "https://www.gnu.org/software/make/manual/make.pdf#page=191"
+      ],
+      "wordLists": {
+        "0": "define endef undefine ifdef ifndef ifeq ifneq else endif include -include sinclude override export unexport vpath"
+      }
+    },
+    "tcmd": {
+      "sources": [
+        "https://github.com/ScintillaOrg/lexilla/blob/4f0cf899f01497e7f45ab4c5ffee1cdbf27f86b8/test/examples/tcmd/SciTE.properties"
+      ],
+      "wordLists": {
+        "0": "echo else endif endiff endlocal eq goto if iff quit set setlocal then"
+      },
+      "coverage": "Representative upstream lexer-test vocabulary; not an exhaustive language keyword or command table."
+    },
+    "gui4cli": {
+      "sources": [
+        "https://github.com/ScintillaOrg/lexilla/blob/4f0cf899f01497e7f45ab4c5ffee1cdbf27f86b8/test/examples/gui4cli/SciTE.properties"
+      ],
+      "wordLists": {
+        "0": "G4C WINDOW XBUTTON",
+        "1": "XONCLOSE XONLVDIR XONLOAD",
+        "2": "ATTR",
+        "3": "IF ELSE ENDIF GOSUB",
+        "4": "GUIOPEN GUIQUIT INPUT MSGBOX SETWINTITLE"
+      },
+      "coverage": "Representative upstream lexer-test vocabulary; not an exhaustive language keyword or command table."
+    },
+    "abl": {
+      "sources": [
+        "https://github.com/ScintillaOrg/lexilla/blob/4f0cf899f01497e7f45ab4c5ffee1cdbf27f86b8/test/examples/progress/SciTE.properties"
+      ],
+      "wordLists": {
+        "0": "as define display message name object progress run using variable visible"
+      },
+      "coverage": "Representative upstream lexer-test vocabulary; not an exhaustive language keyword or command table."
+    },
+    "raku": {
+      "sources": [
+        "https://docs.raku.org/language/variables"
+      ],
+      "wordLists": {
+        "0": "my our has anon state constant augment supersede temp let"
+      },
+      "coverage": "Declarator/keyword corrections supplement the pinned broad SciTE lists."
+    },
+    "tads3": {
+      "sources": [
+        "https://www.tads.org/t3doc/doc/sysman/proccode.htm",
+        "https://www.tads.org/t3doc/doc/sysman/except.htm"
+      ],
+      "wordLists": {
+        "0": "local return if else for foreach while do switch goto break continue throw try catch finally"
+      },
+      "coverage": "Source-reviewed procedural and exception core; not a complete reserved-word table."
+    },
+    "stata": {
+      "sources": [
+        "https://www.stata.com/manuals/u28.pdf",
+        "https://www.stata.com/manuals17/dclear.pdf"
+      ],
+      "wordLists": {
+        "0": "help search pwd cd save use compress import edit describe codebook list browse count inspect table tabulate summarize append merge generate replace egen rename clear drop keep sort encode decode order by reshape frames"
+      },
+      "coverage": "Official Commands everyone should know subset; canonical commands, not a complete table or Mata reserved words."
+    },
+    "fcst": {
+      "sources": [
+        "https://www.fernhillsoftware.com/help/iec-61131/common-elements/program-unit/function-block.html"
+      ],
+      "wordLists": {
+        "0": "function_block",
+        "1": "int"
+      },
+      "coverage": "Vendor-reference-confirmed declaration/type subset; not the licensed IEC standard keyword table."
+    },
+    "pl/m": {
+      "sources": [
+        "https://www.bitsavers.org/pdf/intel/MDS3/9800466C_PLM-86_Programming_Manual_for_8080_8085-Based_Development_Systems_198302.pdf"
+      ],
+      "wordLists": {
+        "0": "procedure return"
+      },
+      "coverage": "Intel PL/M-86 declaration/return facts from a manual mirror; not an exhaustive vocabulary."
+    },
+    "clarion": {
+      "sources": [
+        "https://www.clarion.help/doku.php?id=program_declare_a_program_.htm",
+        "https://www.clarion.help/doku.php?id=procedure_define_a_procedure_.htm"
+      ],
+      "wordLists": {
+        "0": "PROGRAM PROCEDURE RETURN"
+      },
+      "coverage": "Source-reviewed declaration/return core; exact uppercase for the case-sensitive pinned module."
+    },
+    "powerbasic": {
+      "sources": [
+        "https://www.logosfoundation.org/instrum_gwr/rumo/datasheets/PowerBASIC%20Compiler%20for%20Windows%20v10.0.pdf"
+      ],
+      "wordLists": {
+        "0": "function end"
+      },
+      "coverage": "PowerBASIC for Windows v10 function-declaration facts from a manual mirror; not a complete keyword list."
+    }
+  },
+  "description": "Primary language facts and explicitly scoped pinned upstream lexer-test vocabularies supplement SciTE. Contextual words are lexical hints; completeness is not asserted."
+}

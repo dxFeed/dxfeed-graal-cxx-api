@@ -1,0 +1,14 @@
+{
+  "scintilla": {
+    "revision": "c4f161912f4afff81b0697f52f78ad7f0620ac25",
+    "archive_url": "https://codeload.github.com/mirror/scintilla/tar.gz/c4f161912f4afff81b0697f52f78ad7f0620ac25",
+    "archive_sha256": "a2c29f976062f3431efeed8c5b9ee49a0ee5a0fca328a9da272f3ec48e539b84"
+  },
+  "files": {
+    "include/ILexer.h": "6a5d3f18245c12c7b562a84d1304e622e6f17340efa9427118a6f9769ecb9dc7",
+    "include/Scintilla.h": "dee686aa4fc46a9ecb1b58718201f125c833d3a32178a8942fec95f4378026f1",
+    "include/Sci_Position.h": "8ced46cc693fa97be3758cac799fa2631631317573ec4f178ee8dd179f07eef5",
+    "License-scintilla.txt": "ac32743bd464c837e481beae20df65a9207f84d3ff1912f6003000343e9c753d",
+    "include/SciLexer.h": "dd972ca3f4f6318036176356134fd3ea3e59ba60ec0940c434798684ac1252e7"
+  }
+}

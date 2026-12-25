@@ -11,18 +11,19 @@
 - [GLFW](https://github.com/glfw/glfw) v3.5.1 (UI Samples)
 - [Dear ImGui](https://github.com/ocornut/imgui) v1.93.1 (UI Samples)
 - [ImPlot](https://github.com/epezent/implot) v1.1 (UI Samples: DXFeedCandleChartSample)
-- [doctest](https://github.com/doctest/doctest) v2.4.11 (Tests)
+- [doctest](https://github.com/doctest/doctest) v2.5.3 (Tests)
 - [range-v3](https://github.com/ericniebler/range-v3) v0.12
 - [date](https://github.com/HowardHinnant/date) v3.0.6
 - [Process](https://github.com/ttldtor/Process) v3.0.2 (Tools)
 - [Console](https://github.com/ttldtor/Console) v1.0.1 (Tools)
 - [CPM.cmake](https://github.com/cpm-cmake/CPM.cmake) v0.40.2
 - [bits](https://github.com/ttldtor/bits) v1.0.0 (header-only, private: not installed)
-- [Portals](https://github.com/ttldtor/portals) v0.7.0 (the terminal samples: MarketDepthModelSample, DXFeedCandleChartTuiSample and
+- [Portals](https://github.com/ttldtor/portals) v0.14.1 (the terminal samples: MarketDepthModelSample, DXFeedCandleChartTuiSample and
   DXFeedTimeAndSalesTuiSample; needs Windows or Linux, CMake 3.24 and C++23, the samples are skipped otherwise)
-  - utf8proc v2.12.0, Boost.PFR 1.92.0, Lyra 1.8.0 and Monocypher 4.0.3 (bundled with Portals)
+  - utf8proc v2.12.0, Boost.PFR 1.92.0, Lyra 1.8.0, Monocypher 4.0.3, the lexers of Lexilla, the WHATWG Encoding
+    indexes and the Textual palettes (bundled with Portals)
 - [config](https://github.com/ttldtor/config) v1.0.3
-- [nanobench](https://github.com/martinus/nanobench) v4.3.11 (Tests::Benchmarks)
+- [nanobench](https://github.com/martinus/nanobench) v4.7.0 (Tests::Benchmarks)
 
 
 - On Windows:
@@ -109,8 +110,8 @@ GITHUB_TOKEN=$(gh auth token) python3 scripts/update_dependency.py --pending
 ## Run-time
 
 - [dxFeed Graal Native SDK](https://github.com/dxFeed/dxfeed-graal-native-sdk) v3.21.0
-- [doctest](https://github.com/doctest/doctest) v2.4.11 (Tests)
-- [nanobench](https://github.com/martinus/nanobench) v4.3.11 (Tests::Benchmarks)
+- [doctest](https://github.com/doctest/doctest) v2.5.3 (Tests)
+- [nanobench](https://github.com/martinus/nanobench) v4.7.0 (Tests::Benchmarks)
 
 
 - On Windows: 

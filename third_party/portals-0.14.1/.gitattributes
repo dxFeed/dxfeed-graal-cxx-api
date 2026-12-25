@@ -1,0 +1,32 @@
+# Copyright (c) 2026 ttldtor.
+# SPDX-License-Identifier: BSL-1.0
+*.sh text eol=lf
+
+/vendor/utf8proc/** -text
+/vendor/doctest/doctest.h -text
+/vendor/pfr/** -text
+/vendor/lyra/** -text
+/vendor/monocypher/** -text
+# Preserve checksum-pinned upstream CSS, including its original whitespace.
+/vendor/doxygen-awesome/*.css -text -whitespace
+/vendor/doxygen-awesome/LICENSE -text
+/tests/fixtures/unicode/** -text
+
+# Generated documentation exports use byte-stable UTF-8/LF on every checkout.
+/docs/architecture/** text eol=lf
+
+# Preserve exact provenance hashes and upstream notices for encoding data.
+/vendor/whatwg-encoding/** -text
+/tests/fixtures/encoding/** -text
+
+# Preserve checksum-pinned upstream compression sources and notices.
+/vendor/zlib/** -text
+
+/docs/examples/editable_document/fixture.txt text eol=lf
+
+/examples/document_view/archive.sql text eol=lf
+/examples/document_view/archive.sql.gz -text
+
+# Preserve exact bytes of checksum-pinned native drawing resources.
+/libs/drawing/vendor/stb_truetype.h -text
+/libs/drawing/assets/NotoSerif-Regular.ttf -text

@@ -1,0 +1,15 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+if(@PORTALS_PACKAGE_NEEDS_THREADS@)
+  find_dependency(Threads)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/PortalsTargets.cmake")
+set(Portals_gzip_FOUND @PORTALS_ENABLE_GZIP@)
+set(Portals_sixel_FOUND @PORTALS_ENABLE_SIXEL@)
+set(Portals_drawing_FOUND @PORTALS_ENABLE_DRAWING@)
+if(Portals_drawing_FOUND AND NOT TARGET portals::drawing)
+  include("${CMAKE_CURRENT_LIST_DIR}/../PortalsDrawing/PortalsDrawingTargets.cmake")
+endif()
+check_required_components(Portals)
