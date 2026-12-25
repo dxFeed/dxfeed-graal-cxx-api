@@ -175,7 +175,8 @@ jobs:
 
     name: "${{ matrix.config.name }}-${{matrix.buildType}}-${{matrix.sanitizers}}"
     runs-on: ${{ matrix.config.image }}
-    timeout-minutes: 90
+    # Two Release builds in a row on Windows (Build and Build (Win MT)), without ccache: over 90 minutes on a slow runner.
+    timeout-minutes: 120
     env:
       # The rows that make the packages (Release, NO_SAN) export only the API. The others also export the internal
       # classes, so the shared variants of the StaticInit, Exit and IsolateArgs tests run in Debug and with sanitizers.
