@@ -561,6 +561,9 @@ else ()
     add_subdirectory(third_party/utfcpp-${UTFCPP_VERSION} EXCLUDE_FROM_ALL)
 
     set(FMT_INSTALL OFF)
+    # Nothing here uses the C++20 module of fmt. fmt turns it on by the version of the compiler, but CMake before 4.4
+    # does not support the modules of clang-cl and fails to generate the build.
+    set(FMT_MODULE OFF)
 
     if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fmt-${FMTLIB_VERSION}/CMakeLists.txt")
         add_subdirectory(third_party/fmt-${FMTLIB_VERSION})
