@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <string>
@@ -368,10 +369,6 @@ TEST_CASE("The writer is moved, the source holds no tape") {
     REQUIRE(findQuote(test::readTape(path), "MOVED"));
 }
 
-// TODO: MDAPI-748: with SDK 3.20.0 dxfg_v4_tape_writer_open() crashes (an access violation on Windows, SIGSEGV on
-// Linux, also with a NULL error buffer) for a file in a directory that does not exist. The constructor of TapeWriter
-// checks the directory itself (a guard) and this test passes only because of it. When the SDK is fixed, check that the
-// SDK reports the missing directory with an error and decide whether the guard is still needed.
 TEST_CASE("A tape in a missing directory is an exception that names the address and the directory") {
     const auto badDirectory = freshPath("no-such-directory");
     const auto address = "tape:" + badDirectory + "/tape.txt[format=text]";
@@ -388,9 +385,38 @@ TEST_CASE("A tape in a missing directory is an exception that names the address 
         }(),
         RuntimeException);
 
-    CHECK(message.find(address) != std::string::npos);
-    CHECK(message.find(badDirectory) != std::string::npos);
-    CHECK(message.find("does not exist") != std::string::npos);
+    const auto addressPosition = message.find(address);
+
+    REQUIRE(addressPosition != std::string::npos);
+    // The reason that the SDK gives comes after the address.
+    CHECK(message.find(badDirectory, addressPosition + address.size()) != std::string::npos);
+}
+
+TEST_CASE("A text tape does not take the records with a serialized object") {
+    const auto path = freshPath("serialized-object.txt");
+    TapeWriter writer{"tape:" + path + "[format=text]"};
+
+    for (const auto *name : {"Message", "Configuration"}) {
+        const auto record = TapeWriter::findRecord(name);
+
+        CAPTURE(name);
+        CHECK_THROWS_AS(writer.beginRecord(record, "AAPL"), InvalidArgumentException);
+    }
+
+    CHECK(writer.close() == TapeWriter::CloseOutcome::OK);
+}
+
+// The SDK takes `(...)(...)` for several addresses, and `host:port` for a network connection.
+TEST_CASE("An address without the prefix is the name of one file") {
+    const std::string name = "(tape-writer-first.txt)(tape-writer-second.txt)";
+
+    {
+        TapeWriter writer{name};
+    }
+
+    CHECK(std::filesystem::remove(name));
+    CHECK_FALSE(std::filesystem::remove("tape-writer-first.txt"));
+    CHECK_FALSE(std::filesystem::remove("tape-writer-second.txt"));
 }
 
 TEST_CASE("A tape with an unsupported option is an exception") {

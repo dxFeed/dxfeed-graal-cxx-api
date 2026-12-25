@@ -11,7 +11,7 @@ and [dxFeed Java API](https://docs.dxfeed.com/dxfeed/api/overview-summary.html) 
 the [Overview](#overview) section.<br>
 
 [![Build](https://github.com/dxFeed/dxfeed-graal-cxx-api/actions/workflows/build.yml/badge.svg?branch=main&event=push)](https://github.com/dxFeed/dxfeed-graal-cxx-api/actions/workflows/build.yml?query=branch%3Amain+event%3Apush)
-![Graal Native SDK](https://img.shields.io/badge/Graal%20Native%20SDK-v3.20.0-yellow)
+![Graal Native SDK](https://img.shields.io/badge/Graal%20Native%20SDK-v3.21.0-yellow)
 ![Platform](https://img.shields.io/badge/platform-win--x64%20%7C%20linux--x64%20%7C%20linux--aarch64%20%7C%20osx--x64%20%7C%20osx--aarch64-lightgrey)
 ![](https://img.shields.io/badge/C++%20standard-C++20-blueviolet) ![](https://img.shields.io/badge/C%20standard-C11-blueviolet)
 [![Release](https://img.shields.io/github/v/release/dxFeed/dxfeed-graal-cxx-api)](https://github.com/dxFeed/dxfeed-graal-cxx-api/releases/latest)
@@ -125,7 +125,7 @@ Find useful information in our self-service dxFeed Knowledge Base or CXX API doc
 
 - [dxFeed Graal C/C++ API documentation](https://dxfeed.github.io/dxfeed-graal-cxx-api/)
 - [Troubleshooting](TROUBLESHOOTING.md): no data, connection errors, latency, what is restored after a reconnect
-- [Performance](PERFORMANCE.md): where the time goes, the `-O3` variant of the SDK, batches, threads, the allocator
+- [Performance](PERFORMANCE.md): where the time goes, the variants of the SDK, batches, threads, the allocator
 - [Data Model](DATA_MODEL.md): conflated events, event flags and snapshots, `NaN`, time precision, order sources
 - [C API Design](C_API.md): the contract of the preliminary C API: errors, handles, callbacks, `NULL` arguments,
   endpoint states
@@ -304,7 +304,7 @@ not link the static libraries of the archive. Link the static C++ API in one of 
 | Static C++ API, SDK DLL | `lib\dxFeedGraalCxxApi_static.lib`, `lib\DxFeedGraalNativeSdk.lib`                                               | `bin\DxFeedGraalNativeSdk.dll` |
 | Single exe or dll       | `lib\dxFeedGraalCxxApi_static.lib`, `lib\DxFeedGraalNativeSdk_static.lib`, the libraries of `lib\link-flags.txt` | nothing                        |
 
-The single exe or dll depends only on Windows DLLs and adds about 55 MB. `lib\link-flags.txt` lists the Windows
+The single exe or dll depends only on Windows DLLs and adds about 90 MB. `lib\link-flags.txt` lists the Windows
 libraries one per line (`psapi.lib`, `winhttp.lib`, `ws2_32.lib`, etc.), so `cl` takes it as a response file:
 `@lib\link-flags.txt`. The `Debug` archive contains the same SDK libraries as the other archives: they do not depend
 on the C runtime variant.
@@ -528,7 +528,7 @@ what the endpoint restores after a reconnect are in [Troubleshooting](TROUBLESHO
 
 When a question goes to the support, start with these lines of the output of the program:
 
-- `[dxfcpp] INFO #1 DXEndpoint: dxFeed Graal C++ API v9.0.0, dxFeed Graal Native SDK 3.20.0, Windows x86_64(16 cores)`:
+- `[dxfcpp] INFO #1 DXEndpoint: dxFeed Graal C++ API v9.0.0, dxFeed Graal Native SDK 3.21.0, Windows x86_64(16 cores)`:
   the versions and the platform, written to `stderr` once per process when the first
   endpoint is created (through `ErrorManager`, see its documentation to redirect or turn off the output);
 - `Using QDS-<version>, (C) Devexperts`: the version of QD inside the SDK;

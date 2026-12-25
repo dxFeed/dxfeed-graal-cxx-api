@@ -4,7 +4,7 @@
   "doctest": "2.5.3",
   "fmt": "12.2.1",
   "glfw": "3.5.1",
-  "graal-native-sdk": "3.20.0",
+  "graal-native-sdk": "3.21.0",
   "imgui": "1.93.1",
   "implot": "1.1",
   "Process": "3.0.2",

@@ -33,3 +33,8 @@
 # compiler (VTT, typeinfo, vtable symbols of std:: classes); they are not declared in the public headers.
 [suppress_variable]
   symbol_name_regexp = ^_ZT[VTIS]N?St
+
+# The table behind OrderSource::PREDEFINED_SOURCES grows with every new order source. Its struct is private, the public
+# header only declares it and OrderSource.cpp defines it, so no program can name the table or depend on its size.
+[suppress_variable]
+  symbol_name_regexp = ^_ZN6dxfcpp[0-9]+v[0-9]+OrderSource17PredefinedSources7ENTRIESE$
