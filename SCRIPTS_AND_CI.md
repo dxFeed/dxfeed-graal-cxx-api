@@ -40,7 +40,7 @@ The helpers of the workflows in `.github/ci/`. Most of them can be run locally o
 | Path | What it does | Run locally | Used by |
 |------|--------------|-------------|---------|
 | `.github/ci/build_matrix.py` | Prints the matrices of `build.yml` (the full one or the subset for a pull request) from `.github/ci/build-matrix.json`. | `python3 .github/ci/build_matrix.py <full\|pr> [--without-macos]` | `build.yml` (`plan`) |
-| `.github/ci/build-matrix.json` | The rows of the build matrix: the compilers, the images, the build types and the sanitizers. | | `.github/ci/build_matrix.py` |
+| `.github/ci/build-matrix.json` | The rows of the build matrix: the compilers, the images, the build types, the sanitizers and which of them build with ccache. | | `.github/ci/build_matrix.py` |
 | `.github/ci/msvc-dev-env.ps1` | Sets the x64 Visual Studio developer environment for the next steps of a job. | | `build.yml` (`build`, Windows rows) |
 | `.github/ci/installed-headers-check/` | Checks that an installation has no internal or third-party headers and that every installed header compiles on its own. See [HOW_TO_BUILD.md](HOW_TO_BUILD.md#header-check). | `cmake -S .github/ci/installed-headers-check -B <dir> -DDXFCXX_INSTALL_PREFIX=<prefix>`, then `cmake --build <dir>` | `build.yml` (`headers`) |
 | `.github/ci/package-consumer-check/` | A consumer project that builds and runs programs with the library as a package, a subdirectory or through FetchContent. See its [README](.github/ci/package-consumer-check/README.md). | `cmake -S .github/ci/package-consumer-check -B <dir> -DDXFCXX_CONSUMER_MODE=package -DCMAKE_PREFIX_PATH=<prefix>` | `build.yml` (`headers`, `package-mode`, `vcpkg-port`), `release.yml` (`check_packages`) |
@@ -58,7 +58,7 @@ pinned by commit SHA, and Dependabot updates them together with the workflows.
 | Path | What it does | Used by |
 |------|--------------|---------|
 | `.github/actions/restore-dependency-sources/` | Restores and saves the CPM source cache of the dependencies; every job uses the same key, keyed by `CMakeLists.txt` and `cmake/Portals.cmake`. | `build.yml` (`build`, `tsan`, `headers`, `dynamic-link-tests`, `sdk-variant`) |
-| `.github/actions/setup-ccache/` | Restores and saves the ccache directory of a job, installs ccache (apt on Linux, the release binary with a pinned SHA-256 on macOS) and zeroes its statistics; the job prints them after the build. | `build.yml` (`build`, `tsan`, `headers`, `dynamic-link-tests`, `sdk-variant`, `package-mode`) |
+| `.github/actions/setup-ccache/` | Restores and saves the ccache directory of a job, installs ccache (apt on Linux, the release binary with a pinned SHA-256 on macOS and Windows) and zeroes its statistics; the job prints them after the build. | `build.yml` (`build`, `tsan`, `headers`, `dynamic-link-tests`, `sdk-variant`, `package-mode`) |
 | `.github/actions/install-llvm/` | Installs packages of one LLVM version from apt.llvm.org. | `build.yml` (`build`, clang rows), `static-analysis.yml` (`clang-tidy`) |
 | `.github/actions/setup-vcpkg-dependencies/` | Checks out dxFeed/vcpkg-registry at `VCPKG_REGISTRY_REF`, restores the vcpkg binary cache and installs the dependencies of the library. | `build.yml` (`package-mode`, `vcpkg-port`) |
 
