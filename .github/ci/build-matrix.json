@@ -40,6 +40,15 @@
     {"name": "macos-15-xcode-16-4", "buildType": "Release", "sanitizers": "NO_SAN"},
     {"name": "macos-15-xcode-16-4", "buildType": "Debug", "sanitizers": "UBSAN"}
   ],
+  "ccache": {
+    "also": [
+      {"name": "win2025-vs2026", "buildType": "Release", "sanitizers": "NO_SAN", "reason": "two builds in a row, the longest job of the full matrix"}
+    ],
+    "never": [
+      {"name": "win2022-vs2022-clang-cl", "reason": "ccache does not support the dependency options that CMake passes to clang-cl with Ninja"},
+      {"name": "win2022-vs2022", "buildType": "Debug", "sanitizers": "ASAN", "reason": "a cache of about 500 MB for a build that is much shorter than the Release ones"}
+    ]
+  },
   "jobs": {
     "symbols": [
       {"name": "oraclelinux-8-gcc-toolset-14", "image": "ubuntu-24.04", "container": "oraclelinux:8", "os": "linux", "cc": "gcc", "cxx": "g++", "python": "python3.11", "library": "build/libdxFeedGraalCxxApi.so", "dxfc": "build/libdxFeedGraalCApi.so", "symbols": "linux"},
