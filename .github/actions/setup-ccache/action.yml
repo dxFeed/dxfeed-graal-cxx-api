@@ -1,12 +1,13 @@
 # Copyright (c) 2026 Devexperts LLC.
 # SPDX-License-Identifier: MPL-2.0
 
-# Restores the ccache directory of a job, installs ccache on a Linux or macOS runner and zeroes its statistics. The
-# cache is saved at the end of the job. A fix for the runner images goes here once instead of into every job that
-# builds with ccache. The job prints the statistics itself (`ccache --show-stats`) after the build.
+# Restores the ccache directory of a job, installs ccache on the runner and zeroes its statistics. The cache is saved
+# at the end of the job. A fix for the runner images goes here once instead of into every job that builds with ccache.
+# The job prints the statistics itself (`ccache --show-stats`) after the build.
 name: Set up ccache
 description: >-
-  Restore the ccache directory, install ccache (apt on Linux, the release binary on macOS) and zero its statistics.
+  Restore the ccache directory, install ccache (apt on Linux, the release binary on macOS and Windows) and zero its
+  statistics.
 inputs:
   path:
     description: The ccache directory (CCACHE_DIR).
@@ -29,13 +30,16 @@ runs:
         key: ${{ inputs.key-prefix }}${{ github.sha }}
         restore-keys: ${{ inputs.key-prefix }}
 
-    # On macOS the universal binary of the ccache release (Intel and Apple silicon): Homebrew builds no bottles for
-    # Intel macOS any more, and building ccache and its dependencies from source takes longer than the step.
+    # On macOS and Windows the binary of the ccache release, with a pinned version and SHA-256. The macOS one is
+    # universal: Homebrew builds no bottles for Intel macOS any more. On Windows GITHUB_PATH puts it before the ccache
+    # that may come with other tools of the runner, and the tar of Windows unpacks the archive: not every Git Bash has
+    # unzip.
     - shell: bash
       env:
         APT_OPTIONS: ${{ inputs.apt-options }}
         CCACHE_VERSION: 4.14.4
         CCACHE_DARWIN_SHA256: de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72
+        CCACHE_WINDOWS_SHA256: e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e
       run: |
         if [ "$RUNNER_OS" = macOS ]; then
           archive="ccache-${CCACHE_VERSION}-darwin.tar.gz"
@@ -48,6 +52,16 @@ runs:
           "$dir/ccache" --version | head -n 1
           echo "$dir" >> "$GITHUB_PATH"
           export PATH="$dir:$PATH"
+        elif [ "$RUNNER_OS" = Windows ]; then
+          name="ccache-${CCACHE_VERSION}-windows-x86_64"
+          temp=$(cygpath -u "$RUNNER_TEMP")
+          curl -fsSL --retry 3 --max-time 120 -o "$temp/$name.zip" \
+            "https://github.com/ccache/ccache/releases/download/v${CCACHE_VERSION}/$name.zip"
+          echo "$CCACHE_WINDOWS_SHA256  $temp/$name.zip" | sha256sum -c -
+          "$(cygpath -S)/tar.exe" -xf "$temp/$name.zip" -C "$temp"
+          "$temp/$name/ccache.exe" --version | head -n 1
+          cygpath -w "$temp/$name" >> "$GITHUB_PATH"
+          export PATH="$temp/$name:$PATH"
         else
           sudo apt-get $APT_OPTIONS update
           sudo apt-get $APT_OPTIONS install -y ccache
