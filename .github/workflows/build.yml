@@ -32,8 +32,9 @@ concurrency:
 # so a stalled mirror or PPA fails the step instead of holding the job.
 env:
   APT_OPTIONS: -o Acquire::Retries=3 -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60
-  # The compiler cache (Linux and macOS jobs) and the cache of the sources that CPM downloads (Boost and others). Both
-  # directories are in the workspace so that the same path is used on every run, and the paths in the cache keys match.
+  # The compiler cache (the jobs with the step `Set up ccache`) and the cache of the sources that CPM downloads (Boost
+  # and others). Both directories are in the workspace so that the same path is used on every run, and the paths in the
+  # cache keys match.
   # The sloppiness is needed for the precompiled headers: without it ccache does not cache a compilation that uses
   # a precompiled header. CMake passes -fpch-preprocess to GCC itself when a compiler launcher is set.
   CCACHE_DIR: ${{ github.workspace }}/.ccache
@@ -175,12 +176,16 @@ jobs:
 
     name: "${{ matrix.config.name }}-${{matrix.buildType}}-${{matrix.sanitizers}}"
     runs-on: ${{ matrix.config.image }}
-    # Two Release builds in a row on Windows (Build and Build (Win MT)), without ccache: over 90 minutes on a slow runner.
+    # Two Release builds in a row on Windows (Build and Build (Win MT)): over 90 minutes on a slow runner when ccache
+    # has nothing for them (a change of a common header or of the compiler).
     timeout-minutes: 120
     env:
       # The rows that make the packages (Release, NO_SAN) export only the API. The others also export the internal
       # classes, so the shared variants of the StaticInit, Exit and IsolateArgs tests run in Debug and with sanitizers.
       EXPORT_INTERNALS: ${{ (matrix.buildType == 'Release' && matrix.sanitizers == 'NO_SAN') && 'OFF' || 'ON' }}
+      # The two Release builds of a Windows row share one cache, about 220 MB each. The room above that keeps the first
+      # one from evicting the objects of the second when a part of the sources has changed.
+      CCACHE_MAXSIZE: ${{ matrix.config.os == 'windows' && '700M' || '500M' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -193,8 +198,9 @@ jobs:
         with:
           path: ${{ env.CPM_SOURCE_CACHE }}
 
+      # Not every row: see `ccache` in .github/ci/build-matrix.json.
       - name: Set up ccache
-        if: ${{ matrix.config.os != 'windows' }}
+        if: ${{ matrix.ccache }}
         timeout-minutes: 15
         uses: ./.github/actions/setup-ccache
         with:
@@ -302,7 +308,7 @@ jobs:
         if: ${{ contains(matrix.config.os, 'mac') }}
         run: >
           cmake -B ${{github.workspace}}/build
-          ${{ env.CCACHE_LAUNCHER }}
+          ${{ matrix.ccache && env.CCACHE_LAUNCHER || '' }}
           -DCMAKE_BUILD_TYPE=${{matrix.buildType}}
           -DDXFCXX_WARNINGS_AS_ERRORS=ON
           -DCMAKE_C_COMPILER=${{matrix.config.cc}}
@@ -318,7 +324,7 @@ jobs:
         if: ${{ contains(matrix.config.os, 'linux') }}
         run: >
           cmake -B ${{github.workspace}}/build
-          ${{ env.CCACHE_LAUNCHER }}
+          ${{ matrix.ccache && env.CCACHE_LAUNCHER || '' }}
           -DCMAKE_BUILD_TYPE=${{matrix.buildType}}
           -DDXFCXX_WARNINGS_AS_ERRORS=ON
           -DCMAKE_C_COMPILER=${{matrix.config.cc}}
@@ -340,6 +346,7 @@ jobs:
         if: ${{ contains(matrix.config.os, 'win') }}
         run: >
           cmake -B ${{github.workspace}}/build -G Ninja
+          ${{ matrix.ccache && env.CCACHE_LAUNCHER || '' }}
           -DCMAKE_BUILD_TYPE=${{matrix.buildType}}
           -DDXFCXX_WARNINGS_AS_ERRORS=ON
           -DDXFCXX_PACKAGE_SUFFIX=-${{matrix.buildType}}
@@ -353,6 +360,7 @@ jobs:
         if: ${{ contains(matrix.config.os, 'win') && matrix.buildType == 'Release' && matrix.sanitizers == 'NO_SAN' }}
         run: >
           cmake -B ${{github.workspace}}/build-mt -G Ninja
+          ${{ matrix.ccache && env.CCACHE_LAUNCHER || '' }}
           -DCMAKE_BUILD_TYPE=${{matrix.buildType}}
           -DDXFCXX_WARNINGS_AS_ERRORS=ON
           -DDXFCXX_PACKAGE_SUFFIX=-${{matrix.buildType}}-static-mt
@@ -411,7 +419,7 @@ jobs:
         run: ctest -C ${{matrix.buildType}} --output-on-failure --parallel ${{matrix.config.cores}}
 
       - name: ccache statistics
-        if: ${{ always() && matrix.config.os != 'windows' }}
+        if: ${{ always() && matrix.ccache }}
         run: ccache --show-stats
 
   release-script:
