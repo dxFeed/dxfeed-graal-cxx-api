@@ -1,5 +1,5 @@
 * **\[MDAPI-825]\[C++]** Migrated to Graal Native SDK
-  [v3.21.0](https://github.com/dxFeed/dxfeed-graal-native-sdk/releases/tag/v3.21.0) (QDS 3.360). It is the minimum
+  [v3.21.1](https://github.com/dxFeed/dxfeed-graal-native-sdk/releases/tag/v3.21.1) (QDS 3.360). It is the minimum
   version of the SDK now.
     * New order sources of the TMX exchanges: `OrderSource::TSX`, `OrderSource::tsx`, `OrderSource::TSXV` and
       `OrderSource::tsxv`. `TSX` and `TSXV` are full order books.
