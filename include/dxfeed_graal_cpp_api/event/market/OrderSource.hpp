@@ -660,6 +660,38 @@ class DXFCPP_EXPORT OrderSource final : public IndexedEventSource {
     static const OrderSource neo;
 
     /**
+     * TMX Toronto Stock Exchange (TSX) book.
+     *
+     * Order events are @ref isPublishable() "publishable" on this source and the corresponding subscription can be
+     * observed via DXPublisher.
+     */
+    static const OrderSource TSX;
+
+    /**
+     * TMX Toronto Stock Exchange (TSX) book. Record for a price level book.
+     *
+     * Order events are @ref isPublishable() "publishable" on this source and the corresponding subscription can be
+     * observed via DXPublisher.
+     */
+    static const OrderSource tsx;
+
+    /**
+     * TMX TSX Venture Exchange (TSXV) book.
+     *
+     * Order events are @ref isPublishable() "publishable" on this source and the corresponding subscription can be
+     * observed via DXPublisher.
+     */
+    static const OrderSource TSXV;
+
+    /**
+     * TMX TSX Venture Exchange (TSXV) book. Record for a price level book.
+     *
+     * Order events are @ref isPublishable() "publishable" on this source and the corresponding subscription can be
+     * observed via DXPublisher.
+     */
+    static const OrderSource tsxv;
+
+    /**
      * Determines whether the specified source identifier refers to a special order source.
      * Special order sources are used for wrapping non-order events into order events.
      *

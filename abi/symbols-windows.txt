@@ -1703,6 +1703,8 @@ static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::REGIONAL
 static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::REGIONAL_ASK
 static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::REGIONAL_BID
 static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::SMFE
+static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::TSX
+static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::TSXV
 static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::XEUR
 static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::XNFI
 static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::arca
@@ -1723,6 +1725,8 @@ static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::ocea
 static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::otcm
 static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::pink
 static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::smfe
+static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::tsx
+static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::tsxv
 static class dxfcpp::v9::OrderSource const dxfcpp::v9::OrderSource::xeur
 static class dxfcpp::v9::TimeSeriesSubscriptionSymbol dxfcpp::v9::TimeSeriesSubscriptionSymbol::fromGraal(void *)
 static class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> > dxfcpp::v9::CandleAlignment::normalizeAttributeForSymbol(struct dxfcpp::v9::StringParam)

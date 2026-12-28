@@ -102,6 +102,9 @@ class DXFCPP_EXPORT TapeWriter final {
      * Returns the names of the records that the writer writes, in the order of the scheme: `Quote`, `Quote&Q`,
      * `Trade.1min` and so on.
      *
+     * The records `Message` and `Configuration` are in the list too, but this class cannot set their field with a
+     * serialized Java object, and a text tape does not take them at all (see beginRecord()).
+     *
      * @return The names of the records.
      * @throws RuntimeException if the library has no tape writer.
      */
@@ -129,24 +132,28 @@ class DXFCPP_EXPORT TapeWriter final {
     static std::int32_t findRecord(StringParam name);
 
     /**
-     * Opens a writer of a tape: creates or truncates its file.
+     * Opens a writer of a tape: creates or truncates its file (a tape with `split` creates its files later).
      *
      * The address is the one of a QD tape: an optional `tape:` prefix, the name of the file and its options in square
      * brackets, e.g. `quotes.qds[format=text,time=none]`:
-     *  - `format`: `binary` (the default) or `text`;
-     *  - `time`: `message` (heartbeats, the default of the binary format), `none`, or `field` (the fields `EventTime`
-     *    and `EventSequence` in front of the fields of each record, the default of the text format);
-     *  - `saveAs`: `raw_data`;
+     *  - `format`: `binary` (the default), `text`, `csv` or `blob:<record>:<symbol>`;
+     *  - `time`: `message` (heartbeats, the default of the binary format), `none`, `field` (the fields `EventTime` and
+     *    `EventSequence` in front of the fields of each record, the default of the text and csv formats), `long` or
+     *    `text` (a file of the times next to the tape);
      *  - `opt`: `hs` (the default: the event flags are written) or empty.
      *
-     * Another option or value, a compressed file (`.gz`, `.zip`) and the `~` marker of split tapes are errors, and so
-     * is a file that cannot be created. The constructor checks that the directory of the file exists and throws
-     * RuntimeException if it does not (the SDK 3.20.0 crashes on such an address).
+     * The other options (`saveAs`, `compression`, `split` and so on) and the details are those of
+     * dxfg_v4_qtp_writer_open() of the dxFeed Graal Native SDK; a file name that ends in `.gz` or `.zip` compresses the
+     * tape. An unknown option or value is an error, and so is a file that cannot be created: its directory must exist.
+     * A tape with `split` creates its files on the thread of the writer, the first one with the first record, so their
+     * errors come at a later call or at close(), as the other errors of the file do.
+     *
+     * The address is always the one of one tape: `localhost:7400` is a file name here, not a network address.
      *
      * @param address The address of the tape.
-     * @throws InvalidArgumentException if the address is malformed or has an unsupported option.
-     * @throws RuntimeException if the file cannot be created, its directory does not exist or the library has no tape
-     * writer.
+     * @throws InvalidArgumentException if the address has a NUL character.
+     * @throws RuntimeException if the address is malformed or has an unsupported option, the file cannot be created or
+     * the library has no tape writer.
      */
     explicit TapeWriter(StringParam address);
 
@@ -195,7 +202,8 @@ class DXFCPP_EXPORT TapeWriter final {
      * @param timeMillis The time of the event in milliseconds since the epoch, 0 for none. With `time=message` the
      * heartbeats of the tape carry it (the wall clock until a record has a time); with `time=field` it sets the fields
      * `EventTime` and `EventSequence`.
-     * @throws InvalidArgumentException if the record is out of range or the symbol is not valid UTF-8.
+     * @throws InvalidArgumentException if the record is out of range, the symbol is not valid UTF-8, or the tape is a
+     * text one and the record is `Message` or `Configuration`.
      * @throws RuntimeException if a record is already open (that record fails at its end), the writer is closed, or an
      * error of the file comes.
      */

@@ -247,6 +247,10 @@ const std::vector<PredefinedSource> &javaPredefinedSources() {
         {"boss", 0x626F7373, PUB_ORDER},
         {"NEO", 0x4E454F, PUB_ORDER},
         {"neo", 0x6E656F, PUB_ORDER},
+        {"TSX", 0x545358, PUB_ORDER | FULL_ORDER_BOOK},
+        {"tsx", 0x747378, PUB_ORDER},
+        {"TSXV", 0x54535856, PUB_ORDER | FULL_ORDER_BOOK},
+        {"tsxv", 0x74737876, PUB_ORDER},
     };
 
     return SOURCES;
@@ -314,7 +318,7 @@ TEST_CASE("OrderSource::publishable and OrderSource::fullOrderBook list the sour
     CHECK(names(OrderSource::publishable(EventTypeEnum::SPREAD_ORDER)) == javaNamesWithFlag(PUB_SPREAD_ORDER));
     CHECK(names(OrderSource::publishable(EventTypeEnum::NUAM_ORDER)) == javaNamesWithFlag(PUB_NUAM_ORDER));
     CHECK(names(OrderSource::publishable(EventTypeEnum::ORDER_IMBALANCE)) == javaNamesWithFlag(PUB_ORDER_IMBALANCE));
-    CHECK(names(OrderSource::fullOrderBook()) == std::vector<std::string>{"DEFAULT", "NTV", "NUAM"});
+    CHECK(names(OrderSource::fullOrderBook()) == std::vector<std::string>{"DEFAULT", "NTV", "NUAM", "TSX", "TSXV"});
 
     CHECK(names(OrderSource::publishable(EventTypeEnum::SPREAD_ORDER)) == std::vector<std::string>{"DEFAULT", "ISE"});
     CHECK(names(OrderSource::publishable(EventTypeEnum::NUAM_ORDER)) ==

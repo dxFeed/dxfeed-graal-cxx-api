@@ -10,9 +10,12 @@
 #include "../support/TestSupport.hpp"
 
 #include <algorithm>
+#include <condition_variable>
 #include <cstdint>
+#include <functional>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -538,4 +541,139 @@ TEST_CASE("DXEndpoint::Builder::withProperty: invalid UTF-8 throws, the user and
 
     builder->withProperty("custom.property", VALID_MULTIBYTE);
     builder->build()->close();
+}
+
+namespace {
+
+// Sets a system property for a test case and restores it at the end.
+struct SystemProperty {
+    SystemProperty(std::string key, const std::string &value, std::string defaultValue)
+        : key_{std::move(key)}, previous_{System::getProperty(key_)} {
+        if (previous_.empty()) {
+            previous_ = std::move(defaultValue);
+        }
+
+        REQUIRE(System::setProperty(key_, value));
+    }
+
+    ~SystemProperty() {
+        System::setProperty(key_, previous_);
+    }
+
+    SystemProperty(const SystemProperty &) = delete;
+    SystemProperty &operator=(const SystemProperty &) = delete;
+
+    private:
+    std::string key_;
+    std::string previous_;
+};
+
+constexpr std::int64_t EVENT_TIME = 1700000000000;
+
+std::shared_ptr<Quote> quoteWithEventTime() {
+    auto quote = std::make_shared<Quote>("AAPL");
+
+    quote->setEventTime(EVENT_TIME);
+    quote->setBidPrice(100.5);
+
+    return quote;
+}
+
+// An endpoint with its own value of the property `dxendpoint.eventTime`, or without it when the value is empty.
+// The wildcard lets a tape take all the published events.
+std::shared_ptr<DXEndpoint> endpointWithEventTime(DXEndpoint::Role role, const std::string &builderValue) {
+    const auto builder =
+        DXEndpoint::newBuilder()->withRole(role)->withProperty(DXEndpoint::DXFEED_WILDCARD_ENABLE_PROPERTY, "true");
+
+    if (!builderValue.empty()) {
+        builder->withProperty(DXEndpoint::DXENDPOINT_EVENT_TIME_PROPERTY, builderValue);
+    }
+
+    return builder->build();
+}
+
+// Subscribes to the quote, runs the action that delivers it, and returns the event time of the quote, or -1.
+std::int64_t receivedEventTime(const std::shared_ptr<DXEndpoint> &endpoint, const std::function<void()> &deliver) {
+    std::mutex mutex{};
+    std::condition_variable received{};
+    std::int64_t eventTime = -1;
+    const auto subscription = endpoint->getFeed()->createSubscription(Quote::TYPE);
+
+    subscription->addEventListener<Quote>([&](const std::vector<std::shared_ptr<Quote>> &quotes) {
+        std::lock_guard lock{mutex};
+
+        eventTime = quotes.back()->getEventTime();
+        received.notify_all();
+    });
+    subscription->addSymbols("AAPL");
+    deliver();
+
+    {
+        std::unique_lock lock{mutex};
+
+        received.wait_for(lock, 10s, [&] {
+            return eventTime != -1;
+        });
+    }
+
+    endpoint->closeAndAwaitTermination();
+
+    std::lock_guard lock{mutex};
+
+    return eventTime;
+}
+
+std::int64_t eventTimeOfLocalHub(const std::string &builderValue) {
+    const auto endpoint = endpointWithEventTime(DXEndpoint::Role::LOCAL_HUB, builderValue);
+
+    return receivedEventTime(endpoint, [&] {
+        endpoint->getPublisher()->publishEvents(quoteWithEventTime());
+    });
+}
+
+std::int64_t eventTimeOfTape(const std::string &path, const std::string &feedValue) {
+    const auto endpoint = endpointWithEventTime(DXEndpoint::Role::STREAM_FEED, feedValue);
+
+    return receivedEventTime(endpoint, [&] {
+        endpoint->connect("file:" + path + "[speed=max]");
+    });
+}
+
+// The tape is written by a STREAM_PUBLISHER and read by a STREAM_FEED endpoint, each with its own value.
+// A publisher without the event time writes the current time, which is later than EVENT_TIME.
+std::int64_t eventTimeThroughTape(const std::string &publisherValue, const std::string &feedValue) {
+    const auto path = test::temporaryFilePath("system-property.txt");
+    const auto endpoint = endpointWithEventTime(DXEndpoint::Role::STREAM_PUBLISHER, publisherValue);
+
+    endpoint->connect("tape:" + path + "[format=text]");
+    endpoint->getPublisher()->publishEvents(quoteWithEventTime());
+    endpoint->awaitProcessed();
+    endpoint->closeAndAwaitTermination();
+
+    return eventTimeOfTape(path, feedValue);
+}
+
+} // namespace
+
+TEST_CASE("DXEndpoint: the stream roles and the local hub take a default from a system property") {
+    const std::string key{DXEndpoint::DXENDPOINT_EVENT_TIME_PROPERTY};
+
+    {
+        const SystemProperty property{key, "false", "false"};
+
+        CHECK(eventTimeOfLocalHub("") == 0);
+        CHECK(eventTimeThroughTape("", "true") > EVENT_TIME);
+        CHECK(eventTimeThroughTape("true", "") == 0);
+        CHECK(eventTimeThroughTape("true", "true") == EVENT_TIME);
+    }
+
+    const SystemProperty property{key, "true", "false"};
+
+    CHECK(eventTimeOfLocalHub("") == EVENT_TIME);
+    CHECK(eventTimeThroughTape("", "") == EVENT_TIME);
+
+    // A property of the builder takes precedence.
+    CHECK(eventTimeOfLocalHub("false") == 0);
+    CHECK(eventTimeThroughTape("false", "") > EVENT_TIME);
+    CHECK(eventTimeThroughTape("", "false") == 0);
 }

@@ -19,8 +19,8 @@ or use the `scripts/build.sh` or `scripts/build.cmd`. Make sure that you use `co
 
 ## Graal Native SDK variants
 
-The releases of the Graal Native SDK have, besides the regular archives, variants built by Oracle GraalVM with the
-`-O3` optimization level. `DXFCXX_GRAAL_NATIVE_SDK_VARIANT` selects the variant that CMake downloads:
+The releases of the Graal Native SDK have, besides the regular archives (GraalVM Community), variants built by Oracle
+GraalVM. `DXFCXX_GRAAL_NATIVE_SDK_VARIANT` selects the variant that CMake downloads:
 
 | Value              | Archive                                               | Platforms                                                                |
 |--------------------|-------------------------------------------------------|--------------------------------------------------------------------------|
@@ -32,9 +32,11 @@ The releases of the Graal Native SDK have, besides the regular archives, variant
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DDXFCXX_GRAAL_NATIVE_SDK_VARIANT=oracle
 ```
 
-- On NetTest with the SDK 3.19.0 on Windows x64, the `oracle` variant publishes ~20 % more events per second and
-  spends ~20 % less CPU per received event than `ce`, with ~30 % lower latency.
-- The library of the SDK is larger: `DxFeedGraalNativeSdk.dll` of 3.19.0 is 99 MB instead of 56 MB.
+- On NetTest with the SDK 3.19.0 on Windows x64, the `oracle` variant published ~20 % more events per second and
+  spent ~20 % less CPU per received event than `ce`, with ~30 % lower latency. That `ce` was built with the `-O2`
+  optimization level. Since the SDK 3.21.0 `ce` is built with `-O3`, as the other variants are, so the difference is
+  not the same: measure it with your load.
+- With `-O3` the library of `ce` is larger too: `DxFeedGraalNativeSdk.dll` is 94 MB in 3.21.0 and 56 MB in 3.20.0.
 - The variants have no Debug SDK (`DXFCXX_USE_DEBUG_DXFEED_GRAAL_NATIVE_SDK`) and, on Windows, no static C runtime
   (`DXFCXX_LINK_STATIC_RUNTIME`); such a combination, an unknown value or a platform without the variant fails the
   configuration. The archive of a variant is always checked against its SHA-256.
