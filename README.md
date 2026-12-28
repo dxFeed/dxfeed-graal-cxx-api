@@ -32,6 +32,7 @@ the [Overview](#overview) section.<br>
 - [Requirements](#requirements)
 - [Installation](#installation)
   * [With CMake](#with-cmake)
+  * [With vcpkg or Conan](#with-vcpkg-or-conan)
   * [Without CMake](#without-cmake)
   * [Windows without the Visual C++ Redistributable](#windows-without-the-visual-c-redistributable)
   * [Verifying a download](#verifying-a-download)
@@ -272,6 +273,103 @@ add_custom_command(TARGET app POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_dif
 
 On Linux and macOS, the programs of your build tree find the libraries by `RUNPATH`; install them with your program and
 set its `INSTALL_RPATH` (for example, `$ORIGIN/../lib`).
+
+### With vcpkg or Conan
+
+[vcpkg](https://vcpkg.io) and [Conan 2](https://conan.io) build the API from its sources and bring its dependencies,
+the dxFeed Graal Native SDK included. The packages support Windows x64, Linux and macOS (x64 and arm64). A package has
+one kind of library, shared or static, and the [C API](#c-api) of the same kind when you ask for it:
+
+|                | Shared library                                | Static library                                          | C API               |
+|----------------|-----------------------------------------------|---------------------------------------------------------|---------------------|
+| vcpkg          | a dynamic triplet, such as `x64-windows`      | a static triplet, such as `x64-windows-static`, `x64-linux`, `arm64-osx` | the feature `c-api` |
+| Conan          | the option `shared=True`                      | by default                                              | the option `with_c_api=True` |
+| CMake targets  | `dxfcxx::dxfcxx`, `dxfcxx::dxfc`              | `dxfcxx::static`, `dxfcxx::dxfc_static`                 |                     |
+
+In both cases your `CMakeLists.txt` finds the same package:
+
+```cmake
+find_package(dxFeedGraalCxxApi CONFIG REQUIRED)
+target_link_libraries(app PRIVATE dxfcxx::static) # or dxfcxx::dxfcxx
+```
+
+**vcpkg.** Put two files next to your `CMakeLists.txt`. `vcpkg-configuration.json` adds the
+[dxFeed registry](https://github.com/dxFeed/vcpkg-registry):
+
+```json
+{
+  "default-registry": {
+    "kind": "git",
+    "repository": "https://github.com/microsoft/vcpkg",
+    "baseline": "5cad5d02c2d9e42995c440b56e9a99a9e164fe05"
+  },
+  "registries": [
+    {
+      "kind": "git",
+      "repository": "https://github.com/dxFeed/vcpkg-registry",
+      "baseline": "124daef7e34c32f4cd38df1bef0b9ef162640919",
+      "packages": ["dxfeed-*", "ttldtor-*"]
+    }
+  ]
+}
+```
+
+`vcpkg.json` names the package (without the C API, just `"dependencies": ["dxfeed-graal-cxx-api"]`):
+
+```json
+{
+  "dependencies": [
+    { "name": "dxfeed-graal-cxx-api", "features": ["c-api"] }
+  ]
+}
+```
+
+A baseline is a commit of the registry, which sets the versions of the packages: `vcpkg x-update-baseline` moves both
+to the latest ones. Build with the toolchain file of vcpkg, which installs the packages:
+
+```shell
+cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake"
+cmake --build build --config Release
+```
+
+The default triplet is `x64-windows` on Windows, so link `dxfcxx::dxfcxx` there, and a static one on Linux and macOS;
+`-DVCPKG_TARGET_TRIPLET=<triplet>` chooses another. `x64-windows-static` has the static C runtime: set
+`CMAKE_MSVC_RUNTIME_LIBRARY` to `MultiThreaded$<$<CONFIG:Debug>:Debug>` in your project.
+
+**Conan.** The [dxFeed recipes](https://github.com/dxFeed/conan-recipes) need no server: Conan (2.2 or newer) reads
+them from a clone. Keep the `conancenter` remote, the other dependencies come from it.
+
+```shell
+git clone https://github.com/dxFeed/conan-recipes.git
+conan remote add dxfeed ./conan-recipes --type=local-recipes-index
+```
+
+`conanfile.txt` next to your `CMakeLists.txt`:
+
+```ini
+[requires]
+dxfeed-graal-cxx-api/[>=9.2 <10]
+
+[options]
+dxfeed-graal-cxx-api/*:with_c_api=True
+
+[generators]
+CMakeDeps
+CMakeToolchain
+```
+
+The API needs C++20, in your Conan profile or on the command line (no profile yet: run `conan profile detect` first):
+
+```shell
+conan install . --output-folder=build --build=missing -s compiler.cppstd=20
+cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake"
+cmake --build build --config Release
+```
+
+The SDK library is shared in every package, and your program loads it at run time. In the build tree, vcpkg copies the
+DLLs next to the program on Windows and sets the `RUNPATH` on Linux and macOS. With Conan, first load the environment
+that finds the library: `. build/conanrun.sh`, or `build\conanrun.bat` in the Windows command prompt. The READMEs of the
+two repositories tell more.
 
 ### Without CMake
 
