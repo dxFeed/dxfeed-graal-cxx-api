@@ -72,6 +72,7 @@ pinned by commit SHA, and Dependabot updates them together with the workflows.
 | `.github/workflows/fuzz.yml` | pull requests that touch the code, nightly, by hand | Builds the fuzz targets and runs them (`fuzz/run-fuzzers.sh`). See [fuzz/README.md](fuzz/README.md). |
 | `.github/workflows/release.yml` | a `vX.Y.Z` tag, by hand | Builds, checks and publishes the release: the packages, the documentation, the Full Source Bundles, the SBOMs, GitHub Pages. See [HOW_TO_RELEASE.md](HOW_TO_RELEASE.md). |
 | `.github/workflows/update-dependencies.yml` | weekly, by hand (one dependency and version, optionally a dry run) | Opens a pull request per dependency and version (`scripts/update_dependency.py`) and starts `build.yml` on its branch; keeps the issue "Dependency updates" with the dependencies that are updated by hand. See [DEPENDENCIES.md](DEPENDENCIES.md#updating-a-dependency). |
+| `.github/workflows/delete-caches.yml` | a closed pull request, every six hours, by hand (optionally a dry run) | Deletes the caches of closed pull requests, the automatic updates included, so that they do not push out the caches of `main` and of the open pull requests (10 GB per repository). |
 
 Dependabot (`.github/dependabot.yml`) proposes the updates of the actions weekly.
 

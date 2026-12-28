@@ -1,0 +1,74 @@
+# Copyright (c) 2026 Devexperts LLC.
+# SPDX-License-Identifier: MPL-2.0
+
+# Deletes the caches of closed pull requests. GitHub keeps 10 GB of caches per repository and evicts the ones that were
+# not used for the longest time. Only the runs of a pull request can read its caches, so after it is closed they only
+# push out the caches of main and of the open pull requests.
+#
+# Every run looks at all the caches of pull requests, not only at the ones of the pull request that started it: the
+# scheduled run deletes what a CI run saved after its pull request was closed, and the caches of the pull requests from
+# forks, whose token may not delete anything. The CI of an automatic update (update-dependencies.yml) runs on the branch
+# of its pull request, so the caches of an update/ branch without an open pull request are deleted too.
+name: Delete caches
+
+on:
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: '30 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: List the caches without deleting them
+        type: boolean
+        default: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash  # with -o pipefail
+
+jobs:
+  closed-pull-requests:
+    if: >-
+      ${{ github.event_name != 'pull_request'
+      || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Delete the caches of closed pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          # The key comes last and as JSON: a pull request chooses it, and a line break in it must not make a new row.
+          caches=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/caches?per_page=100" --jq '.actions_caches[]
+            | select(.ref | test("^refs/(pull/[0-9]+/merge|heads/update/.+)$"))
+            | "\(.ref) \(.id) \(.size_in_bytes) \(.key | @json)"')
+          for ref in $(cut -d ' ' -f 1 <<< "$caches" | sort -u); do
+            if [[ "$ref" == refs/pull/* ]]; then
+              number=${ref#refs/pull/}
+              open=$(gh api "repos/$GITHUB_REPOSITORY/pulls/${number%/merge}" \
+                --jq 'if .state == "closed" then 0 else 1 end')
+            else
+              open=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open \
+                -f head="$GITHUB_REPOSITORY_OWNER:${ref#refs/heads/}" --jq length)
+            fi
+            if [ "$open" != 0 ]; then
+              echo "$ref: the pull request is open, its caches stay"
+              continue
+            fi
+            echo "$ref: no open pull request, $([ "$DRY_RUN" = true ] && echo 'would delete' || echo 'deleting')"
+            while read -r cache_ref id size key; do
+              [ "$cache_ref" = "$ref" ] || continue
+              echo "- $((size / 1000000)) MB $key"
+              [ "$DRY_RUN" != true ] || continue
+              # GitHub or another run may have deleted the cache since it was listed.
+              error=$(gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" 2>&1 > /dev/null) \
+                || grep -q 'HTTP 404' <<< "$error" || { echo "::error::cache $id: $error"; exit 1; }
+            done <<< "$caches"
+          done
