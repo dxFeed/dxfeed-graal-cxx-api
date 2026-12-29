@@ -1,19 +1,26 @@
 # Copyright (c) 2026 Devexperts LLC.
 # SPDX-License-Identifier: MPL-2.0
 
-# Deletes the caches of closed pull requests. GitHub keeps 10 GB of caches per repository and evicts the ones that were
-# not used for the longest time. Only the runs of a pull request can read its caches, so after it is closed they only
-# push out the caches of main and of the open pull requests.
+# Deletes the caches that no run needs any more, so that they do not push out the others: GitHub keeps 10 GB of caches
+# per repository and evicts the ones that were not used for the longest time.
 #
-# Every run looks at all the caches of pull requests, not only at the ones of the pull request that started it: the
-# scheduled run deletes what a CI run saved after its pull request was closed, and the caches of the pull requests from
-# forks, whose token may not delete anything. The CI of an automatic update (update-dependencies.yml) runs on the branch
-# of its pull request, so the caches of an update/ branch without an open pull request are deleted too.
+# The caches of closed pull requests: only the runs of a pull request can read them. Every run looks at all of them, not
+# only at the ones of the pull request that started it: the scheduled run deletes what a CI run saved after its pull
+# request was closed, and the caches of the pull requests from forks, whose token may not delete anything. The CI of an
+# automatic update (update-dependencies.yml) runs on the branch of its pull request, so the caches of an update/ branch
+# without an open pull request are deleted too.
+#
+# The outdated compilation caches of main: every commit saves a new one of each job (.github/actions/setup-ccache), and
+# the next runs restore only the newest. So this workflow also runs after each CI run on main.
 name: Delete caches
 
 on:
   pull_request:
     types: [closed]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '30 */6 * * *'
   workflow_dispatch:
@@ -30,7 +37,7 @@ defaults:
     shell: bash  # with -o pipefail
 
 jobs:
-  closed-pull-requests:
+  delete-caches:
     if: >-
       ${{ github.event_name != 'pull_request'
       || github.event.pull_request.head.repo.full_name == github.repository }}
@@ -40,11 +47,21 @@ jobs:
       actions: write
       pull-requests: read
     steps:
-      - name: Delete the caches of closed pull requests
+      - name: Delete the caches
         env:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run || false }}
         run: |
+          delete_cache() { # <id> <size> <key>
+            echo "- $(($2 / 1000000)) MB $3"
+            [ "$DRY_RUN" != true ] || return 0
+            # GitHub or another run may have deleted the cache since it was listed.
+            local error
+            error=$(gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$1" 2>&1 > /dev/null) \
+              || grep -q 'HTTP 404' <<< "$error" || { echo "::error::cache $1: $error"; exit 1; }
+          }
+          action=$([ "$DRY_RUN" = true ] && echo 'would delete' || echo 'deleting')
+
           # The key comes last and as JSON: a pull request chooses it, and a line break in it must not make a new row.
           caches=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/caches?per_page=100" --jq '.actions_caches[]
             | select(.ref | test("^refs/(pull/[0-9]+/merge|heads/update/.+)$"))
@@ -62,13 +79,25 @@ jobs:
               echo "$ref: the pull request is open, its caches stay"
               continue
             fi
-            echo "$ref: no open pull request, $([ "$DRY_RUN" = true ] && echo 'would delete' || echo 'deleting')"
+            echo "$ref: no open pull request, $action"
             while read -r cache_ref id size key; do
-              [ "$cache_ref" = "$ref" ] || continue
-              echo "- $((size / 1000000)) MB $key"
-              [ "$DRY_RUN" != true ] || continue
-              # GitHub or another run may have deleted the cache since it was listed.
-              error=$(gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" 2>&1 > /dev/null) \
-                || grep -q 'HTTP 404' <<< "$error" || { echo "::error::cache $id: $error"; exit 1; }
+              [ "$cache_ref" != "$ref" ] || delete_cache "$id" "$size" "$key"
             done <<< "$caches"
           done
+
+          # The key of a compilation cache is the prefix of its job and the commit. Newest first. The version is a hash
+          # of the cached path and the compression: a run finds only the caches of its own version.
+          caches=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/caches?ref=refs/heads/main&per_page=100" --jq '
+            .actions_caches[] | select(.key | test("^ccache-.+-[0-9a-f]{40}$"))
+            | "\(.created_at) \(.id) \(.size_in_bytes) \(.version) \(.key | @json)"' | sort -ru)
+          echo "refs/heads/main: outdated compilation caches, $action"
+          declare -A newest
+          while read -r _ id size version key; do
+            [ -n "$id" ] || continue
+            job="$version ${key%-*}"
+            if [ -z "${newest[$job]:-}" ]; then
+              newest[$job]=$id
+            else
+              delete_cache "$id" "$size" "$key"
+            fi
+          done <<< "$caches"

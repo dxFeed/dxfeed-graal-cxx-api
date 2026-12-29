@@ -215,7 +215,8 @@ yet; drafts and pre-releases are skipped. A failure there does not touch the rel
 The tag is on origin, the release is not published and GitHub Pages are not updated.
 
 - A failure of the infrastructure (a runner, a download): rerun the failed jobs of the run (`gh run rerun <run id>
-  --failed`, or "Re-run failed jobs" on the page of the run); the tag stays.
+  --failed`, or "Re-run failed jobs" on the page of the run); the tag stays. The artifacts of a run are kept for 14
+  days; after that, rerun all its jobs.
 - A defect: fix it on the branch (a pull request, as usual) and run a draft on the fixed commit. Then move the tag of
   the release to the fixed commit, which starts the workflow again (the commit `vX.Y.Z` stays in the history):
 
