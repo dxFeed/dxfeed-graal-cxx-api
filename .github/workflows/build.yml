@@ -990,7 +990,6 @@ jobs:
           path: ${{ env.CPM_SOURCE_CACHE }}
 
       - name: Set up ccache
-        if: ${{ matrix.config.os != 'windows' }}
         timeout-minutes: 15
         uses: ./.github/actions/setup-ccache
         with:
@@ -998,10 +997,15 @@ jobs:
           key-prefix: ccache-dynamic-${{ matrix.config.name }}-
           apt-options: ${{ env.APT_OPTIONS }}
 
+      # As in the `build` job. The Visual Studio generator would also ignore the compiler launcher.
+      - name: Set up the MSVC environment
+        if: ${{ matrix.config.os == 'windows' }}
+        run: ./.github/ci/msvc-dev-env.ps1 -Compiler ${{ matrix.config.cc }}
+
       - name: Configure CMake
         run: >
-          cmake -B ${{github.workspace}}/build
-          ${{ matrix.config.os != 'windows' && env.CCACHE_LAUNCHER || '' }}
+          cmake -B ${{github.workspace}}/build ${{ matrix.config.os == 'windows' && '-G Ninja' || '' }}
+          ${{ env.CCACHE_LAUNCHER }}
           -DCMAKE_BUILD_TYPE=Release
           -DDXFCXX_WARNINGS_AS_ERRORS=ON
           -DCMAKE_C_COMPILER=${{matrix.config.cc}}
@@ -1020,7 +1024,7 @@ jobs:
         run: ctest -C Release --output-on-failure --parallel 4
 
       - name: ccache statistics
-        if: ${{ always() && matrix.config.os != 'windows' }}
+        if: ${{ always() }}
         run: ccache --show-stats
 
   # The oracle variant of the Graal Native SDK (DXFCXX_GRAAL_NATIVE_SDK_VARIANT) builds and passes the tests, and the
