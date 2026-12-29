@@ -36,7 +36,7 @@ void addEventListener(const JavaObjectHandle<DXFeedSubscription> &sub,
 ```
 
 - Call the `dxfg_v4_*` functions only: the `dxfg_*` functions without `v4_` are deprecated, and GCC and Clang fail
-  the build on them (`-Werror=deprecated-declarations`).
+  the build on them (`-Werror=deprecated-declarations`, except in the builds with the packages of a package manager).
 - A `dxfg_v4_*` function returns a status and writes its result to the last (out) parameter. The helpers of
   `src/isolated/IsolatedCommon.hpp` run it in the isolate thread and throw `JavaException` when the status means an
   error: `runGraalV4Function` for a function without a result, `runGraalV4FunctionWithResult` when `NULL` is a normal

@@ -85,6 +85,9 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release -DDXFCXX_USE_INSTALLED_DXFEED_GRAAL_NA
 
 Process and Console are fetched or taken from `third_party` only when `DXFCXX_BUILD_TOOLS=ON`, in any mode.
 
+With either switch, a call of a deprecated function is a warning of GCC and Clang, not an error as in the other builds:
+a package can be newer than this release of the C++ API and deprecate a function that the release still calls.
+
 A package manager also builds one kind of library. Three switches, all `ON` by default, choose the libraries a build
 makes and installs, and so the targets of its CMake package:
 

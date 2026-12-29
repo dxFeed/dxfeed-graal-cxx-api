@@ -20,11 +20,15 @@ target_compile_options(dxfcxx_warnings INTERFACE
         "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wshadow;-Wsign-conversion;-Wfloat-equal;-Wextra-semi>"
         "$<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/w44365>")
 # The project's own code calls only the dxfg_v4_ functions of the Graal Native SDK: a call of a deprecated function
-# (DXFG_DEPRECATED, the dxfg_ functions that have a dxfg_v4_ twin) is an error in every GCC and Clang build, with or
+# (DXFG_DEPRECATED, the dxfg_ functions that have a dxfg_v4_ twin) is an error in the GCC and Clang builds, with or
 # without DXFCXX_WARNINGS_AS_ERRORS. MSVC cannot do the same without /WX (see below), so
 # scripts/check_deprecated_sdk_calls.py checks the sources against the list of the deprecated functions of the SDK.
-target_compile_options(dxfcxx_warnings INTERFACE
-        "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Werror=deprecated-declarations>")
+# With the packages of a package manager, it is a usual warning: they can be newer than this release and deprecate
+# functions that it still calls, and the published release has to build with them.
+if (NOT DXFCXX_USE_INSTALLED_DXFEED_GRAAL_NATIVE_SDK AND NOT DXFCXX_USE_SYSTEM_DEPENDENCIES)
+    target_compile_options(dxfcxx_warnings INTERFACE
+            "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Werror=deprecated-declarations>")
+endif ()
 
 if (DXFCXX_WARNINGS_AS_ERRORS)
     # GCC reports -Wmaybe-uninitialized in third-party code inlined into ours (range-v3 with ASan in Release), even from
