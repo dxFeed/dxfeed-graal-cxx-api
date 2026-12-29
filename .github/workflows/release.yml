@@ -71,6 +71,7 @@ jobs:
           name: release-notes
           path: release-notes.md
           if-no-files-found: error
+          retention-days: 14
 
   # The reference of the ABI check (scripts/abi_check.sh): the ABI of the latest published release of the same major
   # (none until the first release of a major). Here, not in the container of the build: gh is on the runner, not in
@@ -110,6 +111,7 @@ jobs:
         with:
           name: abi-reference
           path: abi-reference.xml
+          retention-days: 14
 
   build_package_and_upload:
     name: "${{ matrix.config.name }}-${{matrix.buildType}}: Build, Package & Upload"
@@ -457,6 +459,7 @@ jobs:
           name: artifacts-abi-${{matrix.config.name}}-${{matrix.buildType}}
           path: abi-x86_64-linux.xml
           if-no-files-found: error
+          retention-days: 14
 
       # tar.gz on Linux and macOS: it keeps the links of the versioned library names for every unpacking tool (zip
       # keeps them only for unzip and bsdtar, not for Python zipfile or Midnight Commander).
@@ -503,6 +506,7 @@ jobs:
             build-${{matrix.buildType}}/*.tar.gz
             build-${{matrix.buildType}}/*.sdk-build-info.properties
           if-no-files-found: error
+          retention-days: 14
 
       - name: Upload [Lib][Win with static with MT]
         if: ${{ contains(matrix.config.os, 'win') }}
@@ -512,6 +516,7 @@ jobs:
           path: |
             build-${{matrix.buildType}}-mt/*.zip
             build-${{matrix.buildType}}-mt/*.sdk-build-info.properties
+          retention-days: 14
 
       - name: Upload [Samples][Tools]
         if: ${{ !contains(matrix.buildType, 'Deb') }}
@@ -526,6 +531,7 @@ jobs:
             build-Tools/*.tar.gz
             build-Tools/*.sdk-build-info.properties
           if-no-files-found: error
+          retention-days: 14
 
   build_docs_and_upload_and_deploy_gh_pages:
     name: "${{ matrix.config.name }}: Build Docs & Upload"
@@ -598,6 +604,7 @@ jobs:
           name: artifacts-docs
           path: |
             ${{github.workspace}}/docs/*.zip
+          retention-days: 14
 
       # Deployed by deploy_gh_pages, after the release is published.
       - name: Upload docs as gh pages artifact
@@ -740,6 +747,7 @@ jobs:
           path: |
             build-bundle/*.zip
           if-no-files-found: error
+          retention-days: 14
 
   # The -static-mt archives need no Visual C++ Redistributable: no DLL imports the dynamic C runtime, and the check
   # program linked in the two ways of the archive (.github/ci/static-mt-check) runs in a container without it.

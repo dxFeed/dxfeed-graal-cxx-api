@@ -565,6 +565,7 @@ jobs:
         with:
           name: abi-reference
           path: abi-reference.xml
+          retention-days: 14
 
   # The ABI of the shared library as the release builds it (Oracle Linux 8, gcc-toolset-14, RelWithDebInfo, the
   # options of the Linux [Lib] build of release.yml) against the latest release of the major: an incompatible change
@@ -641,6 +642,7 @@ jobs:
           name: abi-x86_64-linux
           path: abi-x86_64-linux.xml
           if-no-files-found: ignore
+          retention-days: 14
 
   # One report of the symbols jobs of all platforms and of the abi job: what is changed, removed and added, and whether
   # it breaks the ABI (scripts/symbols.py report). It goes to the summary of the run and the artifact
