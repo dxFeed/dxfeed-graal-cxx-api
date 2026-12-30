@@ -1254,6 +1254,26 @@ int tearDownLeakCanary() {
     return 0;
 }
 
+/**
+ * Lets the threads of the isolate become idle before main() returns; only with ASan of MSVC. For the scenarios that
+ * return right after dxfcpp::shutdown() or after the creation of the isolate.
+ *
+ * ExitProcess() ends the other threads of the process. If one of them holds a lock of the ASan runtime at that moment,
+ * the process hangs: the main thread waits for the lock when it frees memory while the DLLs are unloaded. It is a
+ * defect of the runtime, so the other builds check the immediate exit. The pause is short on purpose: after shutdown()
+ * the threads are idle in less than 50 ms, and one of them wakes up again after 400-500 ms.
+ *
+ * @param result The result of the scenario.
+ * @return The same result.
+ */
+int pauseWithMsvcAsan(int result) {
+#if defined(_MSC_VER) && defined(__SANITIZE_ADDRESS__)
+    std::this_thread::sleep_for(200ms);
+#endif
+
+    return result;
+}
+
 } // namespace
 
 int main(int argc, char *argv[]) {
@@ -1316,7 +1336,7 @@ int main(int argc, char *argv[]) {
         }
 
         if (scenario == "shutdown-from-listener") {
-            return shutdownFromListener();
+            return pauseWithMsvcAsan(shutdownFromListener());
         }
 
         if (scenario == "error-manager") {
@@ -1324,11 +1344,11 @@ int main(int argc, char *argv[]) {
         }
 
         if (scenario == "release-after-shutdown") {
-            return releaseAfterShutdown();
+            return pauseWithMsvcAsan(releaseAfterShutdown());
         }
 
         if (scenario == "detach-after-shutdown") {
-            return detachAfterShutdown();
+            return pauseWithMsvcAsan(detachAfterShutdown());
         }
 
         if (scenario == "versions-once") {
@@ -1344,7 +1364,7 @@ int main(int argc, char *argv[]) {
         }
 
         if (scenario == "versions-failed-creation") {
-            return versionsFailedCreation();
+            return pauseWithMsvcAsan(versionsFailedCreation());
         }
 
         if (scenario == "teardown") {
