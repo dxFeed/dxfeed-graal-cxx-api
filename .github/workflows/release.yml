@@ -126,13 +126,6 @@ jobs:
             cores: 4
             cc: 'cl'
             cxx: 'cl'
-          - name: macos-15-intel-xcode-16-4
-            image: macos-15-intel
-            os: macos
-            cores: 4
-            xcode: '16.4'
-            cc: 'clang'
-            cxx: 'clang++'
           # Linux: Oracle Linux 8 (glibc 2.28) with GCC Toolset 14. The packages need glibc 2.28 and the libstdc++ of
           # GCC 8; the toolset links the newer parts of libstdc++ statically.
           - name: oraclelinux-8-gcc-toolset-14
@@ -868,14 +861,6 @@ jobs:
             library: bin/dxFeedGraalCxxApi.dll
             dxfc: bin/dxFeedGraalCApi.dll
             symbols: windows
-          - name: macos-15-intel-xcode-16-4
-            image: macos-15-intel
-            os: macos
-            xcode: '16.4'
-            python: python3
-            library: lib/libdxFeedGraalCxxApi.dylib
-            dxfc: lib/libdxFeedGraalCApi.dylib
-            symbols: macos-x86_64
           - name: oraclelinux-8-gcc-toolset-14
             image: ubuntu-24.04
             container: oraclelinux:8

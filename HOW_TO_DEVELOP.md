@@ -35,8 +35,9 @@ void addEventListener(const JavaObjectHandle<DXFeedSubscription> &sub,
 }
 ```
 
-- Call the `dxfg_v4_*` functions only: the `dxfg_*` functions without `v4_` are deprecated, and GCC and Clang fail
-  the build on them (`-Werror=deprecated-declarations`, except in the builds with the packages of a package manager).
+- Do not call the functions that the SDK marks as deprecated: GCC and Clang fail the build on them
+  (`-Werror=deprecated-declarations`, except in the builds with the packages of a package manager). All functions have
+  the prefix `dxfg_v4_` since the SDK 4.0.0.
 - A `dxfg_v4_*` function returns a status and writes its result to the last (out) parameter. The helpers of
   `src/isolated/IsolatedCommon.hpp` run it in the isolate thread and throw `JavaException` when the status means an
   error: `runGraalV4Function` for a function without a result, `runGraalV4FunctionWithResult` when `NULL` is a normal
@@ -323,15 +324,14 @@ The shared library is built with hidden visibility: with gcc and clang it export
 - Nothing else is exported: no `DXFCPP_EXPORT` in `src/`.
 
 The exported symbols are listed in `abi/symbols-linux.txt` (x86-64), `abi/symbols-linux-aarch64.txt`,
-`abi/symbols-macos.txt` (arm64), `abi/symbols-macos-x86_64.txt` and `abi/symbols-windows.txt`: the own symbols demangled
-one per line and the number of the `std::` instantiations (on macOS arm64 it is 0: the compiler keeps their typeinfo
-hidden there). The `symbols` CI jobs compare the Release library (without `DXFCXX_EXPORT_INTERNALS`) with
-the list of their OS and fail on any difference. The `symbols-report` job puts what changed on all platforms into one
-report: changed signatures (the old and the new one side by side), removed and added symbols, and the verdict whether
-the change breaks the ABI, with the result of the `abi` job (abidiff, Linux). The report is in the summary of the run
-and, in a pull request, in a comment that each run updates; there it compares with the lists of the base branch, so it
-keeps showing the changes after you take the lists. A removed or changed symbol is a breaking change of the ABI:
-it needs a new major version.
+`abi/symbols-macos.txt` (arm64) and `abi/symbols-windows.txt`: the own symbols demangled one per line and the number of
+the `std::` instantiations (on macOS it is 0: the compiler keeps their typeinfo hidden there). The `symbols` CI jobs
+compare the Release library (without `DXFCXX_EXPORT_INTERNALS`) with the list of their OS and fail on any difference.
+The `symbols-report` job puts what changed on all platforms into one report: changed signatures (the old and the new one
+side by side), removed and added symbols, and the verdict whether the change breaks the ABI, with the result of the
+`abi` job (abidiff, Linux). The report is in the summary of the run and, in a pull request, in a comment that each run
+updates; there it compares with the lists of the base branch, so it keeps showing the changes after you take the lists.
+A removed or changed symbol is a breaking change of the ABI: it needs a new major version.
 
 When the change is intended, take the lists of the latest CI run of your commit into `abi/` (needs the
 [GitHub CLI](https://cli.github.com/), `gh auth login`), check the report it prints and commit the lists:

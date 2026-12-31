@@ -11,8 +11,8 @@ and [dxFeed Java API](https://docs.dxfeed.com/dxfeed/api/overview-summary.html) 
 the [Overview](#overview) section.<br>
 
 [![Build](https://github.com/dxFeed/dxfeed-graal-cxx-api/actions/workflows/build.yml/badge.svg?branch=main&event=push)](https://github.com/dxFeed/dxfeed-graal-cxx-api/actions/workflows/build.yml?query=branch%3Amain+event%3Apush)
-![Graal Native SDK](https://img.shields.io/badge/Graal%20Native%20SDK-v3.21.1-yellow)
-![Platform](https://img.shields.io/badge/platform-win--x64%20%7C%20linux--x64%20%7C%20linux--aarch64%20%7C%20osx--x64%20%7C%20osx--aarch64-lightgrey)
+![Graal Native SDK](https://img.shields.io/badge/Graal%20Native%20SDK-v4.0.0-yellow)
+![Platform](https://img.shields.io/badge/platform-win--x64%20%7C%20linux--x64%20%7C%20linux--aarch64%20%7C%20osx--aarch64-lightgrey)
 ![](https://img.shields.io/badge/C++%20standard-C++20-blueviolet) ![](https://img.shields.io/badge/C%20standard-C11-blueviolet)
 [![Release](https://img.shields.io/github/v/release/dxFeed/dxfeed-graal-cxx-api)](https://github.com/dxFeed/dxfeed-graal-cxx-api/releases/latest)
 [![License](https://img.shields.io/badge/license-MPL--2.0-orange)](https://github.com/dxFeed/dxfeed-graal-cxx-api/blob/master/LICENSE)
@@ -201,8 +201,9 @@ A symlink on `libpthread.so`, `libpthread.so.0`, or `libcoreclr.so` must exist.
 
 | OS             | Version | Architectures |
 |----------------|---------|---------------|
-| [macOS][macOS] | 10.15+  | x64           |
 | [macOS][macOS] | 11+     | Arm64         |
+
+The last version for macOS x64 (Intel Macs) is 9.3.
 
 [macOS]: https://support.apple.com/macos
 
@@ -277,8 +278,8 @@ set its `INSTALL_RPATH` (for example, `$ORIGIN/../lib`).
 ### With vcpkg or Conan
 
 [vcpkg](https://vcpkg.io) and [Conan 2](https://conan.io) build the API from its sources and bring its dependencies,
-the dxFeed Graal Native SDK included. The packages support Windows x64, Linux and macOS (x64 and arm64). A package has
-one kind of library, shared or static, and the [C API](#c-api) of the same kind when you ask for it:
+the dxFeed Graal Native SDK included. The packages support Windows x64, Linux (x64 and arm64) and macOS arm64. A package
+has one kind of library, shared or static, and the [C API](#c-api) of the same kind when you ask for it:
 
 |                | Shared library                                | Static library                                          | C API               |
 |----------------|-----------------------------------------------|---------------------------------------------------------|---------------------|
@@ -626,7 +627,7 @@ what the endpoint restores after a reconnect are in [Troubleshooting](TROUBLESHO
 
 When a question goes to the support, start with these lines of the output of the program:
 
-- `[dxfcpp] INFO #1 DXEndpoint: dxFeed Graal C++ API v9.0.0, dxFeed Graal Native SDK 3.21.1, Windows x86_64(16 cores)`:
+- `[dxfcpp] INFO #1 DXEndpoint: dxFeed Graal C++ API v9.0.0, dxFeed Graal Native SDK 4.0.0, Windows x86_64(16 cores)`:
   the versions and the platform, written to `stderr` once per process when the first
   endpoint is created (through `ErrorManager`, see its documentation to redirect or turn off the output);
 - `Using QDS-<version>, (C) Devexperts`: the version of QD inside the SDK;

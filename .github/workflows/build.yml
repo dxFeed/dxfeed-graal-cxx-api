@@ -48,7 +48,8 @@ env:
   # The CMake options that make the compiler launcher ccache; only the CI passes them.
   CCACHE_LAUNCHER: -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
   # The commit of dxFeed/vcpkg-registry whose ports the package-mode and vcpkg-port jobs take.
-  VCPKG_REGISTRY_REF: fc8852a2828c1842361695b155c54d5fc1c7eb3b
+  # Now it is a commit of dxFeed/vcpkg-registry#12: the port of the SDK 4.0.0 goes to main there with the API 9.4.0.
+  VCPKG_REGISTRY_REF: 478b254f4b1fd62656c10a13490f72dcf473dccf
 
 jobs:
   # What to run: the short set of the pull requests or the full matrix, both from .github/ci/build-matrix.json, and

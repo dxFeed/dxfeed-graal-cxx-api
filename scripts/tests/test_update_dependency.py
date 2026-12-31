@@ -419,7 +419,7 @@ class RealFilesTest(unittest.TestCase):
         cmake = sbom.cmake_variables((self.root / "CMakeLists.txt").read_text(encoding="utf-8"))
         sdk_archives = [m["archive"] for m in ud.SDK_HASH_LINE.finditer((ud.ROOT / "CMakeLists.txt")
                                                                          .read_text(encoding="utf-8"))]
-        self.assertGreaterEqual(len(sdk_archives), 20)
+        self.assertGreaterEqual(len(sdk_archives), 15)
         for dependency in ud.AUTOMATIC.values():
             with self.subTest(dependency.key):
                 current = cmake[dependency.variable]

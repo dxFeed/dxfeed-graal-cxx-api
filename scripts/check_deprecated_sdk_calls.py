@@ -3,9 +3,10 @@
 
 """Checks that the sources mention no deprecated function of the Graal Native SDK.
 
-The deprecated functions are those with a non-empty "deprecated" entry in dxfg-api.json of the SDK (the dxfg_ functions
-that have a dxfg_v4_ twin). A name is found as a whole identifier, in the code and in the comments alike. GCC and Clang
-fail the build on such a call (-Werror=deprecated-declarations); this check covers MSVC, where C4996 is disabled.
+The deprecated functions are those with a non-empty "deprecated" entry in dxfg-api.json of the SDK; there may be none,
+as in the SDK 4.0.0, which removed the ones of 3.x. A name is found as a whole identifier, in the code and in the
+comments alike. GCC and Clang fail the build on such a call (-Werror=deprecated-declarations); this check covers MSVC,
+where C4996 is disabled.
 
 Usage: python3 scripts/check_deprecated_sdk_calls.py <dxfg-api.json> <directory or file>...
 Exit code: 0 if nothing is found, 1 if a deprecated function is found, 2 on an error.
@@ -33,7 +34,7 @@ def load_deprecated(api_path):
 
     functions = api.get("functions") if isinstance(api, dict) else None
 
-    if not isinstance(functions, list):
+    if not isinstance(functions, list) or not functions:
         raise CheckError(f"{api_path} has no list of functions")
 
     deprecated = {}
@@ -86,10 +87,6 @@ def main(argv):
 
     try:
         deprecated = load_deprecated(argv[1])
-
-        if not deprecated:
-            raise CheckError(f"{argv[1]} lists no deprecated function")
-
         found = find(deprecated, argv[2:])
     except CheckError as error:
         print(f"error: {error}", file=sys.stderr)

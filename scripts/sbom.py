@@ -55,7 +55,6 @@ SDK_PLATFORMS = {
     "x86_64-windows": "amd64-windows",
     "x86_64-linux": "amd64-linux",
     "aarch64-linux": "aarch64-linux",
-    "x86_64-osx": "x86_64-osx",
     "aarch64-osx": "aarch64-osx",
 }
 
