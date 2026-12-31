@@ -461,6 +461,39 @@ class ReportMainTest(unittest.TestCase):
             text = report.read_text(encoding="utf-8")
             self.assertIn("| linux | 0 | 0 | 0 | 3 |\n| linux-aarch64 | 0 | 0 | 0 | 5 |", text)
 
+    def test_platform_removed_from_the_lists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            for name in ("base", "abi", "ci"):
+                (root / name).mkdir()
+                (root / name / "symbols-linux.txt").write_text(symbols.render("linux", {"dxfc_a"}, 3))
+            (root / "base" / "symbols-macos-x86_64.txt").write_text(symbols.render("macos", {"dxfc_a"}, 5))
+            output, report = root / "github-output", root / "report.md"
+
+            def run():
+                output.write_text("")
+                code = symbols.main(["report", str(root / "ci"), "--abi-dir", str(root / "abi"), "--base-dir",
+                                     str(root / "base"), "--output", str(report), "--github-output", str(output)])
+                self.assertEqual(code, 0)
+                return output.read_text(encoding="utf-8"), report.read_text(encoding="utf-8")
+
+            flags, text = run()
+            self.assertEqual(flags, "verdict=no\ncomment=true\n")
+            self.assertIn("Not supported any more, no list in `abi/`: macos-x86_64.", text)
+            self.assertNotIn("| macos-x86_64 |", text)
+            # The list is still in abi/: the job of the platform failed.
+            (root / "abi" / "symbols-macos-x86_64.txt").write_text(symbols.render("macos", {"dxfc_a"}, 5))
+            flags, text = run()
+            self.assertEqual(flags, "verdict=unknown\ncomment=true\n")
+            self.assertIn("| macos-x86_64 | | | | no list |", text)
+            self.assertNotIn("Not supported any more", text)
+            # The CI still makes the list: the platform is compared.
+            (root / "abi" / "symbols-macos-x86_64.txt").unlink()
+            (root / "ci" / "symbols-macos-x86_64.txt").write_text(symbols.render("macos", {"dxfc_a"}, 5))
+            flags, text = run()
+            self.assertEqual(flags, "verdict=no\ncomment=false\n")
+            self.assertIn("| macos-x86_64 | 0 | 0 | 0 | 5 |", text)
+
 
 class WorkflowTest(unittest.TestCase):
     def test_the_job_finds_its_comment_by_the_marker(self):
