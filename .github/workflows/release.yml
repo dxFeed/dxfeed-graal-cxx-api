@@ -482,6 +482,11 @@ jobs:
         working-directory: build-Tools
         run: cpack -G ${{ contains(matrix.config.os, 'win') && 'ZIP' || 'TGZ' }} -C ${{matrix.buildType}} --config ./dxFeedGraalCxxApiPackConfig.cmake
 
+      # The archives must run on the macOS that README.md names, not only on the version of the runner.
+      - name: Check the minimum macOS version of the packages
+        if: ${{ contains(matrix.config.os, 'macos') }}
+        run: python3 scripts/macos_version.py build-*/*.tar.gz
+
       # The build-info of the Graal Native SDK archive that each build downloaded (the GraalVM and the JDK that built the
       # SDK library), next to every archive of the build: publish_release makes the SBOMs with it (scripts/sbom.py).
       - name: Record the Graal Native SDK of the archives
