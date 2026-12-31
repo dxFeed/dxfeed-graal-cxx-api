@@ -1,6 +1,6 @@
 * **\[MDAPI-825]\[C++]** Migrated to Graal Native SDK
-  [v3.21.1](https://github.com/dxFeed/dxfeed-graal-native-sdk/releases/tag/v3.21.1) (QDS 3.360). It is the minimum
-  version of the SDK now.
+  [v3.21.2](https://github.com/dxFeed/dxfeed-graal-native-sdk/releases/tag/v3.21.2) (QDS 3.360). The minimum
+  version of the SDK is 3.21.1 now.
     * New order sources of the TMX exchanges: `OrderSource::TSX`, `OrderSource::tsx`, `OrderSource::TSXV` and
       `OrderSource::tsxv`. `TSX` and `TSXV` are full order books.
     * Endpoints of the roles `STREAM_FEED`, `STREAM_PUBLISHER` and `LOCAL_HUB` take the defaults of their properties
@@ -18,4 +18,6 @@
     * A record description with an id above 10000 is treated as corrupted; the system property
       `com.devexperts.qd.qtp.maxRecordId` changes the limit.
     * The library of the SDK is faster, but larger: about 94 MB instead of 55 MB on Linux, Windows and macOS arm64.
-    * **Deprecated:** macOS x64. The next version of the SDK, 3.22.0, has no library for it.
+    * **Deprecated:** macOS x64 (Intel Macs) and iOS below 15.0. This is the last minor version of the API that supports
+      them: the next one moves to the Graal Native SDK 4.0.0, which has no library for macOS x64 and needs iOS 15.0. A
+      program for these platforms stays on this minor version.
