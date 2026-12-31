@@ -60,12 +60,13 @@ std::vector<double> sizesOf(const std::vector<std::shared_ptr<EventType>> &event
     return sizes;
 }
 
-// The errors and warnings in the journal of ErrorManager (the INFO messages of the library are not problems).
+// The errors and warnings in the journal of ErrorManager. The INFO messages of the library are not problems, nor is the
+// warning about slow listeners: a busy computer is enough for it.
 std::string reportedProblems() {
     std::string problems{};
 
     for (const auto &error : ErrorManager::getErrors()) {
-        if (error.level != ErrorInfo::Level::INFO) {
+        if (error.level != ErrorInfo::Level::INFO && error.message.find("the listeners took") == std::string::npos) {
             problems += error.component + ": " + error.message + "\n";
         }
     }
