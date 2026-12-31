@@ -58,7 +58,7 @@ function(dxfcxx_add_portals result_var)
     else ()
         CPMAddPackage(NAME portals
                 GITHUB_REPOSITORY ttldtor/portals
-                GIT_TAG d2b401e3f05fe512265080b25348b899aa3f49d2 # v0.14.1
+                GIT_TAG f773a690b4345d1d829d6a27b9ff97474ecae456 # v0.18.0
                 EXCLUDE_FROM_ALL YES)
     endif ()
 
