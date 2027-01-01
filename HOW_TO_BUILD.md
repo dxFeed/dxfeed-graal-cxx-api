@@ -17,6 +17,11 @@ cmake --build . --config Release
 
 or use the `scripts/build.sh` or `scripts/build.cmd`. Make sure that you use `command prompt for VS` on Win.
 
+On macOS, the library is built for macOS 14.0 and later, the minimum of the arm64 Graal Native SDK, whatever the version
+of the build machine is; `-DCMAKE_OSX_DEPLOYMENT_TARGET=<version>` changes it. A project that adds the library as a
+subproject and a toolchain file (vcpkg and Conan have one) choose the version themselves. A build directory that was
+configured before v9.3.0 keeps its version: delete it or pass the option.
+
 ## Graal Native SDK variants
 
 The releases of the Graal Native SDK have, besides the regular archives (GraalVM Community), variants built by Oracle

@@ -201,8 +201,8 @@ A symlink on `libpthread.so`, `libpthread.so.0`, or `libcoreclr.so` must exist.
 
 | OS             | Version | Architectures |
 |----------------|---------|---------------|
-| [macOS][macOS] | 10.15+  | x64           |
-| [macOS][macOS] | 11+     | Arm64         |
+| [macOS][macOS] | 14+     | x64           |
+| [macOS][macOS] | 14+     | Arm64         |
 
 [macOS]: https://support.apple.com/macos
 
