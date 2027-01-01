@@ -3,7 +3,6 @@
     {"name": "win2022-vs2022", "image": "windows-2022", "os": "windows", "cores": 4, "cc": "cl", "cxx": "cl"},
     {"name": "win2025-vs2026", "image": "windows-2025-vs2026", "os": "windows", "cores": 4, "cc": "cl", "cxx": "cl"},
     {"name": "win2022-vs2022-clang-cl", "image": "windows-2022", "os": "windows", "cores": 4, "cc": "clang-cl", "cxx": "clang-cl"},
-    {"name": "macos-15-intel-xcode-16-4", "image": "macos-15-intel", "os": "macos", "cores": 4, "xcode": "16.4", "cc": "clang", "cxx": "clang++"},
     {"name": "ubuntu-24.04-clang-22", "image": "ubuntu-24.04", "os": "linux", "cores": 4, "cc": "clang-22", "cxx": "clang++-22", "llvm_version": "22"},
     {"name": "ubuntu-24.04-clang-21", "image": "ubuntu-24.04", "os": "linux", "cores": 4, "cc": "clang-21", "cxx": "clang++-21", "llvm_version": "21"},
     {"name": "ubuntu-24.04-clang-18", "image": "ubuntu-24.04", "os": "linux", "cores": 4, "cc": "clang-18", "cxx": "clang++-18"},
@@ -21,9 +20,7 @@
     {"name": "win2022-vs2022", "sanitizers": "UBSAN", "reason": "MSVC does not support UndefinedBehaviorSanitizer"},
     {"name": "win2025-vs2026", "sanitizers": "UBSAN", "reason": "MSVC does not support UndefinedBehaviorSanitizer"},
     {"name": "win2022-vs2022-clang-cl", "sanitizers": "ASAN", "reason": "the sanitizers are checked with MSVC and on Linux"},
-    {"name": "win2022-vs2022-clang-cl", "sanitizers": "UBSAN", "reason": "the sanitizers are checked with MSVC and on Linux"},
-    {"name": "macos-15-intel-xcode-16-4", "sanitizers": "ASAN", "reason": "the Intel Graal Native SDK is not compatible with the Xcode sanitizer runtime"},
-    {"name": "macos-15-intel-xcode-16-4", "sanitizers": "UBSAN", "reason": "the Intel Graal Native SDK is not compatible with the Xcode sanitizer runtime"}
+    {"name": "win2022-vs2022-clang-cl", "sanitizers": "UBSAN", "reason": "the sanitizers are checked with MSVC and on Linux"}
   ],
   "pullRequest": [
     {"name": "ubuntu-24.04-gcc-14", "buildType": "Release", "sanitizers": "NO_SAN"},
@@ -54,7 +51,6 @@
       {"name": "oraclelinux-8-gcc-toolset-14", "image": "ubuntu-24.04", "container": "oraclelinux:8", "os": "linux", "cc": "gcc", "cxx": "g++", "python": "python3.11", "library": "build/libdxFeedGraalCxxApi.so", "dxfc": "build/libdxFeedGraalCApi.so", "symbols": "linux"},
       {"name": "oraclelinux-8-arm-gcc-toolset-14", "image": "ubuntu-24.04-arm", "container": "oraclelinux:8", "os": "linux", "cc": "gcc", "cxx": "g++", "python": "python3.11", "library": "build/libdxFeedGraalCxxApi.so", "dxfc": "build/libdxFeedGraalCApi.so", "symbols": "linux-aarch64"},
       {"name": "macos-15-xcode-16-4", "image": "macos-15", "os": "macos", "xcode": "16.4", "cc": "clang", "cxx": "clang++", "python": "python3", "library": "build/libdxFeedGraalCxxApi.dylib", "dxfc": "build/libdxFeedGraalCApi.dylib", "symbols": "macos"},
-      {"name": "macos-15-intel-xcode-16-4", "image": "macos-15-intel", "os": "macos", "xcode": "16.4", "cc": "clang", "cxx": "clang++", "python": "python3", "library": "build/libdxFeedGraalCxxApi.dylib", "dxfc": "build/libdxFeedGraalCApi.dylib", "symbols": "macos-x86_64"},
       {"name": "win2022-vs2022", "image": "windows-2022", "os": "windows", "cc": "cl", "cxx": "cl", "python": "python", "library": "build/Release/dxFeedGraalCxxApi.dll", "dxfc": "build/Release/dxFeedGraalCApi.dll", "symbols": "windows"}
     ],
     "headers": [

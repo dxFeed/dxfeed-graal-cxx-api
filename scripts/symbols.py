@@ -24,8 +24,9 @@ the other new ones added. Changed and removed symbols break the ABI.
 report: the Markdown report of the CI run for all platforms: the lists of the symbols jobs (symbols-<os>.txt anywhere
 under <lists dir>) against the lists of the base branch (--base-dir; default abi/), the result of the abi job, the
 verdict "breaks the ABI: yes, no or unknown" and, when abi/symbols-<os>.txt differ from the CI lists, how to take
-them; so the report of a pull request keeps showing its changes after the lists are taken. fetch: takes the lists of
-the latest CI run of the current commit (gh), prints the same report and writes them to abi/; the commit is left to the
+them; so the report of a pull request keeps showing its changes after the lists are taken. A platform whose list the
+pull request removes from abi/ is named under the table and does not count in the verdict. fetch: takes the lists of the
+latest CI run of the current commit (gh), prints the same report and writes them to abi/; the commit is left to the
 developer.
 
 The names come from nm (ELF: nm -D --defined-only, Mach-O: nm -gU) and are demangled with c++filt; the names of a DLL
@@ -435,14 +436,14 @@ def summary_of(differences, abi, label):
     return summary + "."
 
 
-def report(differences, abi=None, limit=None, accept=None, pending=None, marker=True):
+def report(differences, abi=None, limit=None, accept=None, pending=None, marker=True, dropped=()):
     """The Markdown report.
 
     differences: {platform: Difference, or None when the CI has no list of the platform}; abi: AbiResult or None (no
     section); limit: the maximum length (a comment of a pull request takes 65536 characters), reached by cutting the
     lines of the sections; accept: the lines of the section how to take the lists, shown for the platforms of pending
     (their lists in abi/ differ from the CI; None: the platforms that differ in differences); marker: the first line
-    REPORT_MARKER, by which the job finds its comment."""
+    REPORT_MARKER, by which the job finds its comment; dropped: the platforms that are not supported any more."""
     order = list(differences)
     present = [name for name in order if differences[name] is not None]
     if pending is None:
@@ -474,6 +475,8 @@ def report(differences, abi=None, limit=None, accept=None, pending=None, marker=
                else f"{difference.std_before} -> {difference.std_after}")
         head.append(f"| {name} | {len(difference.changed)} | {len(difference.removed)} | {len(difference.added)} "
                     f"| {std} |")
+    if dropped:
+        head += ["", f"Not supported any more, no list in `abi/`: {', '.join(dropped)}."]
 
     # The sections: (title, fence language, lines, details): the lines can be cut to the limit.
     sections = []
@@ -555,6 +558,13 @@ def differences_of(lists, abi_dir, fallback_dir=None):
     listed.update(find_lists(abi_dir, recursive=False))
     return {name: Difference(read_list(listed[name]), read_list(lists[name])) if name in lists else None
             for name in sorted(listed)}
+
+
+def dropped_platforms(lists, base_dir, abi_dir):
+    """The platforms of base_dir with a list neither in abi_dir nor in the CI: the pull request removes them. When only
+    the CI has no list, its job failed; when only abi_dir has none, the job of the platform still runs."""
+    current = find_lists(abi_dir, recursive=False)
+    return [name for name in find_lists(base_dir, recursive=False) if name not in current and name not in lists]
 
 
 def run_command(command):
@@ -648,22 +658,24 @@ def main(argv=None):
         if args.command == "report":
             lists = find_lists(args.lists)
             base_dir = args.base_dir or args.abi_dir
-            differences = differences_of(lists, base_dir, args.abi_dir)
+            dropped = dropped_platforms(lists, base_dir, args.abi_dir)
+            differences = {name: difference for name, difference
+                           in differences_of(lists, base_dir, args.abi_dir).items() if name not in dropped}
             if not differences:
                 raise SymbolsError(f"{base_dir}: no lists symbols-<os>.txt")
             pending = [name for name, difference in differences_of(lists, args.abi_dir).items()
                        if difference is not None and difference.differs]
             abi = (AbiResult.from_ci(args.abi_report, args.abi_baseline) if args.abi_report or args.abi_baseline
                    else None)
-            text = report(differences, abi, args.limit, ACCEPT_FROM_CI, pending)
+            text = report(differences, abi, args.limit, ACCEPT_FROM_CI, pending, dropped=dropped)
             if args.output:
                 pathlib.Path(args.output).write_text(text, encoding="utf-8", newline="\n")
             else:
                 sys.stdout.write(text)
             if args.github_output:
                 verdict = verdict_of(differences, abi)
-                comment = verdict != "no" or bool(pending) or any(d is not None and d.differs
-                                                                   for d in differences.values())
+                comment = verdict != "no" or bool(pending) or bool(dropped) or any(
+                    d is not None and d.differs for d in differences.values())
                 with open(args.github_output, "a", encoding="utf-8") as output:
                     output.write(f"verdict={verdict}\ncomment={str(comment).lower()}\n")
             return 0

@@ -111,7 +111,7 @@ class ParseArchiveTest(unittest.TestCase):
             name("Release"): (sbom.LIB, "x86_64-windows", "Release"),
             name("Debug-static-mt"): (sbom.LIB_MT, "x86_64-windows", "Debug"),
             name("RelWithDebInfo", "aarch64-linux", extension=".tar.gz"): (sbom.LIB, "aarch64-linux", "RelWithDebInfo"),
-            name("Samples", "x86_64-osx", extension=".tar.gz"): (sbom.SAMPLES, "x86_64-osx", ""),
+            name("Samples", "aarch64-osx", extension=".tar.gz"): (sbom.SAMPLES, "aarch64-osx", ""),
             name("Tools", "aarch64-osx", extension=".tar.gz"): (sbom.TOOLS, "aarch64-osx", ""),
             name("Docs", platform=""): (sbom.DOCS, "", ""),
             name("Full-Source-Bundle"): (sbom.BUNDLE, "x86_64-windows", ""),
@@ -169,8 +169,8 @@ class GenerateTest(unittest.TestCase):
         self.archive(name("Release"), "amd64-windows")
         self.archive(name("Debug"), "amd64-windows")
         self.archive(name("Release-static-mt"), "amd64-windows")
-        self.archive(name("Release", "x86_64-osx", extension=".tar.gz"), "x86_64-osx", info=build_info(
-            "x86_64-osx", graalvm="25.0.1", java="25.0.1"))
+        self.archive(name("Release", "aarch64-osx", extension=".tar.gz"), "aarch64-osx", info=build_info(
+            "aarch64-osx", graalvm="25.0.1", java="25.0.1"))
         self.archive(name("Samples", "x86_64-linux", extension=".tar.gz"), "amd64-linux", "build-Samples")
         self.archive(name("Tools", "x86_64-linux", extension=".tar.gz"), "amd64-linux", "build-Tools")
         self.archive(name("Docs", platform=""))
@@ -243,8 +243,8 @@ class GenerateTest(unittest.TestCase):
         self.assertEqual(components["utf8proc"]["purl"], f"pkg:github/juliastrings/utf8proc@v{utf8proc}")
 
     def test_portals_only_with_the_sample_that_uses_it(self):
-        without = name("Samples", "x86_64-osx", extension=".tar.gz")
-        self.archive(without, "x86_64-osx", "build-Samples", programs=("bin/DxFeedConnect",))
+        without = name("Samples", "aarch64-osx", extension=".tar.gz")
+        self.archive(without, "aarch64-osx", "build-Samples", programs=("bin/DxFeedConnect",))
         with_exe = name("Samples")
         self.archive(with_exe, "amd64-windows", "build-Samples",
                      programs=("bin/DxFeedConnect.exe", "bin/MarketDepthModelSample.exe"))
@@ -301,7 +301,7 @@ class GenerateTest(unittest.TestCase):
     def test_graalvm_and_jdk_from_the_build_info(self):
         self.release()
         self.generate()
-        osx = {c["name"]: c for c in walk([self.sdk(self.load(name("Release", "x86_64-osx", extension=".tar.gz")))])}
+        osx = {c["name"]: c for c in walk([self.sdk(self.load(name("Release", "aarch64-osx", extension=".tar.gz")))])}
         self.assertEqual(osx["GraalVM Community"]["version"], "25.0.1")  # not graalvm.version of the pom (99.0.0)
         self.assertEqual(osx["JDK"]["version"], "25.0.1")
         windows = {c["name"]: c for c in walk([self.sdk(self.load(name("Release")))])}

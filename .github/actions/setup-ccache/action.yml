@@ -30,10 +30,9 @@ runs:
         key: ${{ inputs.key-prefix }}${{ github.sha }}
         restore-keys: ${{ inputs.key-prefix }}
 
-    # On macOS and Windows the binary of the ccache release, with a pinned version and SHA-256. The macOS one is
-    # universal: Homebrew builds no bottles for Intel macOS any more. On Windows GITHUB_PATH puts it before the ccache
-    # that may come with other tools of the runner, and the tar of Windows unpacks the archive: not every Git Bash has
-    # unzip.
+    # On macOS and Windows the binary of the ccache release, with a pinned version and SHA-256. On Windows GITHUB_PATH
+    # puts it before the ccache that may come with other tools of the runner, and the tar of Windows unpacks the
+    # archive: not every Git Bash has unzip.
     - shell: bash
       env:
         APT_OPTIONS: ${{ inputs.apt-options }}

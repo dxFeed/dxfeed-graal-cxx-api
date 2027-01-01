@@ -104,13 +104,23 @@ class CheckDeprecatedSdkCallsTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("no such file or directory", err)
 
-    def test_an_api_without_deprecated_functions_is_an_error(self):
+    def test_an_api_without_deprecated_functions_passes(self):
         self.api.write_text(json.dumps({"functions": [{"name": "dxfg_v4_DXFeedSubscription_close"}]}), encoding="utf-8")
+        (self.sources / "Sub.cpp").write_text("dxfg_v4_DXFeedSubscription_close(thread, sub);\n", encoding="utf-8")
 
-        code, _, err = self.run_check(self.sources)
+        code, out, err = self.run_check(self.sources)
 
-        self.assertEqual(code, 2)
-        self.assertIn("lists no deprecated function", err)
+        self.assertEqual((code, out, err), (0, "", ""))
+
+    def test_an_api_without_functions_is_an_error(self):
+        for api in ({}, {"functions": []}):
+            with self.subTest(api):
+                self.api.write_text(json.dumps(api), encoding="utf-8")
+
+                code, _, err = self.run_check(self.sources)
+
+                self.assertEqual(code, 2)
+                self.assertIn("has no list of functions", err)
 
     def test_an_unreadable_api_is_an_error(self):
         self.api.write_text("{", encoding="utf-8")
