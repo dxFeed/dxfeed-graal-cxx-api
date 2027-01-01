@@ -19,6 +19,17 @@ set(DXFCXX_VERSION "v9.2.0" CACHE STRING "The dxFeed Graal CXX API package versi
 
 dxfcxx_ParseVersion(${DXFCXX_VERSION} DXFCXX_MAJOR_VERSION DXFCXX_MINOR_VERSION DXFCXX_PATCH_VERSION DXFCXX_SUFFIX_VERSION)
 
+# The minimum macOS of the library: the one of the arm64 Graal Native SDK. Without it, the compiler takes the version of
+# the build machine. Another value comes from -DCMAKE_OSX_DEPLOYMENT_TARGET or MACOSX_DEPLOYMENT_TARGET; a parent
+# project and a toolchain (vcpkg and Conan have one) choose their own. scripts/macos_version.py checks the packages.
+if (CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR
+        AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET
+        AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET}
+        AND NOT CMAKE_TOOLCHAIN_FILE
+        AND NOT CMAKE_SYSTEM_NAME)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "The minimum macOS version (ignored on the other systems)")
+endif ()
+
 # The numbers of DXFCXX_VERSION without the suffix (-rcN, -draftN): the version of the package and of the shared library.
 project(dxFeedGraalCxxApi VERSION ${DXFCXX_MAJOR_VERSION}.${DXFCXX_MINOR_VERSION}.${DXFCXX_PATCH_VERSION})
 
@@ -33,11 +44,11 @@ if (DXFEED_GRAAL_NATIVE_SDK_VERSION VERSION_LESS DXFEED_GRAAL_NATIVE_SDK_MINIMUM
 endif ()
 set(FMTLIB_VERSION "12.2.1")
 set(BOOST_VERSION "1.93.0")
-set(UTFCPP_VERSION "5.0.1")
+set(UTFCPP_VERSION "5.0.2")
 set(DATE_VERSION "3.0.6")
 set(PROCESS_VERSION "3.0.2")
 set(CONSOLE_VERSION "1.0.1")
-set(PORTALS_VERSION "0.14.1")
+set(PORTALS_VERSION "0.18.0")
 set(BITS_VERSION "1.0.0")
 set(RANGE_VERSION "0.12")
 set(DOCTEST_VERSION "2.5.3")

@@ -201,7 +201,7 @@ A symlink on `libpthread.so`, `libpthread.so.0`, or `libcoreclr.so` must exist.
 
 | OS             | Version | Architectures |
 |----------------|---------|---------------|
-| [macOS][macOS] | 11+     | Arm64         |
+| [macOS][macOS] | 14+     | Arm64         |
 
 The last version for macOS x64 (Intel Macs) is 9.3.
 

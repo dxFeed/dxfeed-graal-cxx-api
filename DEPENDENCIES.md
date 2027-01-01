@@ -6,7 +6,7 @@
   - [Bundles](https://dxfeed.jfrog.io/artifactory/maven-open/com/dxfeed/graal-native-sdk/) 
 - \[opt] [Boost](https://github.com/boostorg/boost) v1.93.0
   - Boost.Stacktrace 1.0
-- [utfcpp](https://github.com/nemtrif/utfcpp) v5.0.1
+- [utfcpp](https://github.com/nemtrif/utfcpp) v5.0.2
 - [fmt](https://github.com/fmtlib/fmt) v12.2.1
 - [GLFW](https://github.com/glfw/glfw) v3.5.1 (UI Samples)
 - [Dear ImGui](https://github.com/ocornut/imgui) v1.93.1 (UI Samples)
@@ -18,10 +18,11 @@
 - [Console](https://github.com/ttldtor/Console) v1.0.1 (Tools)
 - [CPM.cmake](https://github.com/cpm-cmake/CPM.cmake) v0.40.2
 - [bits](https://github.com/ttldtor/bits) v1.0.0 (header-only, private: not installed)
-- [Portals](https://github.com/ttldtor/portals) v0.14.1 (the terminal samples: MarketDepthModelSample, DXFeedCandleChartTuiSample and
+- [Portals](https://github.com/ttldtor/portals) v0.18.0 (the terminal samples: MarketDepthModelSample, DXFeedCandleChartTuiSample and
   DXFeedTimeAndSalesTuiSample; needs Windows or Linux, CMake 3.24 and C++23, the samples are skipped otherwise)
   - utf8proc v2.12.0, Boost.PFR 1.92.0, Lyra 1.8.0, Monocypher 4.0.3, the lexers of Lexilla, the WHATWG Encoding
-    indexes and the Textual palettes (bundled with Portals)
+    indexes, the Textual palettes, the hyphenation patterns of hyph-utf8 and the spinner frames of cli-kit (bundled
+    with Portals)
 - [config](https://github.com/ttldtor/config) v1.0.3
 - [nanobench](https://github.com/martinus/nanobench) v4.7.0 (Tests::Benchmarks)
 

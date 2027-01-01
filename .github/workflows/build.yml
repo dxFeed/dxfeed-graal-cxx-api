@@ -138,10 +138,11 @@ jobs:
 
                 case "$file" in
                   # The tests of the scripts also read the release notes, the places of the version, the versions and
-                  # the licenses of the dependencies (sbom.py) and the inventory of the scripts and the CI files.
+                  # the licenses of the dependencies (sbom.py), the inventory of the scripts and the CI files, and the
+                  # macOS version in README.md (macos_version.py).
                   scripts/* | .github/* | SCRIPTS_AND_CI.md | release-notes/* | ReleaseNotes.md | CMakeLists.txt | \
                     docs/Doxyfile | include/dxfeed_graal_cpp_api/detail/Conf.hpp | deps.json | DEPENDENCIES.md | \
-                    THIRD_PARTY_LICENSES.md | third_party/*) scripts=true ;;
+                    THIRD_PARTY_LICENSES.md | README.md | third_party/*) scripts=true ;;
                 esac
 
                 case "$file" in
@@ -393,6 +394,11 @@ jobs:
         working-directory: ${{github.workspace}}/build
         run: cpack -G ${{ contains(matrix.config.os, 'win') && 'ZIP' || 'TGZ' }} -C ${{matrix.buildType}} --config ./dxFeedGraalCxxApiPackConfig.cmake
 
+      # The archives must run on the macOS that README.md names, not only on the version of the runner.
+      - name: Check the minimum macOS version of the packages
+        if: ${{ matrix.config.os == 'macos' && matrix.buildType == 'Release' && matrix.sanitizers == 'NO_SAN' }}
+        run: python3 scripts/macos_version.py build/*.tar.gz
+
       - name: Pack artifacts (Win MT)
         if: ${{ contains(matrix.config.os, 'win') && matrix.buildType == 'Release' && matrix.sanitizers == 'NO_SAN' }}
         working-directory: ${{github.workspace}}/build-mt
@@ -434,7 +440,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # release.py, release.cmake (in a git repository) and their agreement; symbols.py; check_deprecated_sdk_calls.py;
-      # sbom.py; c_api_version.py
+      # sbom.py; c_api_version.py; macos_version.py
       - name: Test scripts/release.py, scripts/release.cmake, scripts/symbols.py, scripts/check_deprecated_sdk_calls.py, scripts/sbom.py and scripts/c_api_version.py
         run: python3 -m unittest discover -s scripts/tests -v
 
