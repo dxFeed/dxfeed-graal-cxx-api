@@ -1,0 +1,26 @@
+{
+  "upstream": "https://github.com/hyphenation/tex-hyphen",
+  "revision": "5684c0f51c0b81133db2efbe60a408b4155a3ff5",
+  "languages": {
+    "en-us": {
+      "source": "hyph-en-us.tex",
+      "sourceSha256": "f4ffcd96c5cbc886bdad23f95dcae8edc3cd3620eae62f7946eceda97c4e68f8",
+      "generated": "en_us.inc",
+      "generatedSha256": "7ede65776ef03b38784ca5a0566260828f6542b81a21e885a2e1bfad6d463b8f",
+      "nodes": 8500,
+      "weights": 25973,
+      "leftMin": 2,
+      "rightMin": 3
+    },
+    "ru": {
+      "source": "hyph-ru.tex",
+      "sourceSha256": "ce988fcc66e5e29d7474df5ab5b489d3f52a50ebccf570997f992d84221b922a",
+      "generated": "ru.inc",
+      "generatedSha256": "807049ad9f6b6bb417ad2664c8e1190b301859d2dd54e5552c2c9c6efe570ebb",
+      "nodes": 7946,
+      "weights": 24334,
+      "leftMin": 2,
+      "rightMin": 2
+    }
+  }
+}
